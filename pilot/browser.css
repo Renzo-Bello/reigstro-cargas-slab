@@ -1,0 +1,146 @@
+html.pilot-locked body > :not(#pilot-auth, script, noscript) {
+  display: none !important;
+}
+
+#pilot-auth[hidden],
+#pilot-auth [hidden],
+.pilot-sync[hidden],
+.pilot-sync [hidden] {
+  display: none !important;
+}
+
+#pilot-auth {
+  display: grid;
+  place-items: center;
+  min-height: 100dvh;
+  padding: calc(24px + env(safe-area-inset-top)) 20px calc(24px + env(safe-area-inset-bottom));
+  background: radial-gradient(ellipse at top, var(--card-alt), var(--dark) 65%);
+}
+
+.pilot-auth-card {
+  width: min(100%, 410px);
+  padding: clamp(24px, 7vw, 36px);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--card);
+}
+
+.pilot-auth-card .pilot-brand {
+  margin: 0 0 20px;
+  color: var(--gold);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: .13em;
+  text-transform: uppercase;
+}
+
+.pilot-auth-card h1 {
+  margin: 0 0 10px;
+  font: 600 clamp(26px, 8vw, 36px)/1.12 var(--font-display);
+}
+
+#pilot-auth-message {
+  margin: 0;
+  color: var(--text-mid);
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.pilot-auth-card form {
+  display: grid;
+  gap: 16px;
+  margin-top: 22px;
+}
+
+.pilot-auth-card label {
+  display: grid;
+  gap: 6px;
+  color: var(--text-mid);
+  font-size: 14px;
+}
+
+.pilot-auth-card input {
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-hover);
+  border-radius: 10px;
+  background: var(--dark-2);
+  color: var(--text);
+  font: 500 16px var(--font-body);
+}
+
+.pilot-auth-card button,
+.pilot-account button,
+.pilot-sync button {
+  min-height: 44px;
+  padding: 9px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--card-alt);
+  color: var(--text);
+  font: 600 13px var(--font-body);
+  cursor: pointer;
+}
+
+.pilot-auth-card button {
+  background: var(--gold);
+  color: #21190e;
+}
+
+.pilot-auth-card #pilot-onboarding-logout {
+  background: var(--card-alt);
+  color: var(--text);
+}
+
+#pilot-auth-retry {
+  margin-top: 18px;
+}
+
+.pilot-auth-card :is(input, button):focus-visible,
+.pilot-account button:focus-visible,
+.pilot-sync button:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+
+.pilot-auth-card button:disabled,
+.pilot-account button:disabled {
+  opacity: .72;
+  cursor: wait;
+}
+
+.pilot-account {
+  display: grid;
+  gap: 7px;
+  margin: 12px 16px max(14px, env(safe-area-inset-bottom));
+}
+
+.pilot-account p,
+.pilot-sync {
+  color: var(--text-mid);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.pilot-account p {
+  margin: 0;
+}
+
+.pilot-sync {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 8px 14px;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--card);
+}
+
+.pilot-target {
+  display: block;
+  color: var(--text-mid);
+  font-size: 12px;
+}

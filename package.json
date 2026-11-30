@@ -1,0 +1,13 @@
+{
+  "name": "strengthlab-piloto",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.13.0" },
+  "scripts": {
+    "start": "node --env-file-if-exists=.env.pilot pilot/server.mjs",
+    "build": "node pilot/build.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.12"
+  }
+}
