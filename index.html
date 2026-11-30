@@ -3847,6 +3847,7 @@ body.light-mode #journeyPercent {color:#765823;}
         </button>
       </div>
     </section>
+    <div id="sessionReview"></div>
   </div>
 
   <div id="view-progreso" class="panel" style="display:none;">
@@ -5841,7 +5842,7 @@ body.light-mode #journeyPercent {color:#765823;}
       var pending = sessionProgressState(current).next;
       if (pending >= 0) openFocusMode(pending);
       else {
-        var review = document.querySelector('#exerciseList .session-card');
+        var review = document.querySelector('#sessionReview .session-card');
         if (review) {
           review.scrollIntoView({behavior: slabMotionAllowed() ? 'smooth' : 'auto', block: 'center'});
           var control = review.querySelector('select');
@@ -6395,8 +6396,7 @@ body.light-mode #journeyPercent {color:#765823;}
 
     addExBtn.onclick = function() {
       arr.push(emptyExercise()); scheduleSave(); renderExercises();
-      var cards = el.querySelectorAll('.exercise-card:not(.session-card)');
-      var last = cards[cards.length - 1];
+      var last = el.lastElementChild;
       last.querySelector('.ex-inline-picker')._open();
       last.scrollIntoView({behavior: slabMotionAllowed() ? 'smooth' : 'auto', block: 'start'});
     };
@@ -6427,7 +6427,9 @@ body.light-mode #journeyPercent {color:#765823;}
       ['', 'Elegir'], ['5-6', '5–6 h'], ['6-7', '6–7 h'], ['7-8', '7–8 h'], ['8-9', '8–9 h']
     ]));
 
-    if (arr.length || session.rpeSesion || session.sueno) el.appendChild(sessionCard);
+    var review = document.getElementById('sessionReview');
+    review.replaceChildren();
+    if (arr.length || session.rpeSesion || session.sueno) review.appendChild(sessionCard);
     Array.from(el.querySelectorAll('.exercise-card')).slice(0, 5).forEach(function(item, index) { slabReveal(item, index * 35); });
 
     updateBtnHoy();
