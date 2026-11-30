@@ -1,0 +1,4 @@
+.pilot-data/
+.env.pilot
+dist/
+node_modules/
