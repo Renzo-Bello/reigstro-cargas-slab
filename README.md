@@ -1,10 +1,10 @@
 # StrengthLab · Piloto
 
-Copia independiente del Registro de Cargas. El primer commit reproduce el árbol de producción completo del commit `e892b13`. El piloto usa cuentas ficticias y una base de datos propia. Las rutinas de prueba vienen cargadas y las series realizadas se registran en la cuenta que inició sesión.
+Copia independiente del Registro de Cargas con una base de datos propia. La copia inicial reproduce el árbol de producción del commit `e892b13`. Las cuentas ficticias tienen rutinas de ejemplo y el entrenador puede invitar a clientes con su correo.
 
 ## Desarrollo local
 
-Usa Node.js 22.13 o superior. Crea `.env.pilot` con contraseñas de prueba distintas para `PILOT_ANA_PASSWORD` y `PILOT_DIEGO_PASSWORD`. Inicia el servidor con:
+Usa Node.js 22.13 o superior. Crea `.env.pilot` con contraseñas de prueba distintas para `PILOT_ANA_PASSWORD` y `PILOT_DIEGO_PASSWORD`. Configura también `PILOT_COACH_EMAIL` y `PILOT_COACH_PASSWORD` para probar el panel del entrenador.
 
 ```sh
 node --env-file=.env.pilot pilot/server.mjs
@@ -14,6 +14,8 @@ Abre `http://127.0.0.1:4173/` y entra con `ana@strengthlab.test` o `diego@streng
 
 ## Demo privada en la nube
 
-Sites mantiene el acceso externo restringido. Dentro de la demo, el formulario de StrengthLab permite probar ambos perfiles ficticios contra una base de datos D1. Las contraseñas se configuran como secretos del entorno. La compilación incluye las fotos originales del catálogo y los iconos. Las rutas de imágenes antiguas remiten a la revisión de origen.
+Sites mantiene el acceso restringido a los correos autorizados. En el panel **Clientes**, el entrenador crea una cuenta y copia su enlace personal de activación. El enlace funciona una vez, durante 48 horas. El cliente configura su contraseña y su nombre de usuario al entrar. El entrenador puede suspender el acceso de una cuenta y reactivarlo con su historial de D1.
+
+Configura las contraseñas de arranque como secretos del entorno de Sites. La compilación incluye las fotos originales del catálogo y los iconos. Las rutas de imágenes antiguas remiten a la revisión de origen.
 
 Instala las dependencias de compilación con `pnpm install --frozen-lockfile` y genera el Worker con `pnpm build`. El sistema de publicación de Sites aplica las migraciones de `drizzle/`.

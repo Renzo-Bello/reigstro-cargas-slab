@@ -59,7 +59,7 @@ html.pilot-locked body > :not(#pilot-auth, script, noscript) {
   font-size: 14px;
 }
 
-.pilot-auth-card input {
+.pilot-auth-card :is(input, select) {
   width: 100%;
   min-height: 48px;
   padding: 10px 12px;
@@ -88,7 +88,7 @@ html.pilot-locked body > :not(#pilot-auth, script, noscript) {
   color: #21190e;
 }
 
-.pilot-auth-card #pilot-onboarding-logout {
+.pilot-auth-card :is(#pilot-onboarding-logout, #pilot-invite-back, #pilot-coach-logout, .pilot-client-actions button) {
   background: var(--card-alt);
   color: var(--text);
 }
@@ -97,7 +97,7 @@ html.pilot-locked body > :not(#pilot-auth, script, noscript) {
   margin-top: 18px;
 }
 
-.pilot-auth-card :is(input, button):focus-visible,
+.pilot-auth-card :is(input, select, button):focus-visible,
 .pilot-account button:focus-visible,
 .pilot-sync button:focus-visible {
   outline: 2px solid var(--gold);
@@ -108,6 +108,114 @@ html.pilot-locked body > :not(#pilot-auth, script, noscript) {
 .pilot-account button:disabled {
   opacity: .72;
   cursor: wait;
+}
+
+#pilot-invite-back,
+.pilot-invite-session {
+  margin-top: 16px;
+}
+
+.pilot-coach-open .pilot-auth-card {
+  width: min(100%, 670px);
+}
+
+#pilot-coach h2 {
+  margin: 0;
+  font: 600 18px/1.25 var(--font-display);
+}
+
+.pilot-coach-account,
+#pilot-coach-invite,
+#pilot-coach-link {
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 18px;
+  padding-bottom: 16px;
+}
+
+.pilot-coach-account,
+#pilot-client-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+
+.pilot-coach-account {
+  margin-top: 16px;
+}
+
+.pilot-coach-account p,
+#pilot-coach-status,
+#pilot-coach-link p {
+  margin: 0;
+  color: var(--text-mid);
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+#pilot-coach-invite {
+  gap: 12px;
+  margin-top: 0;
+}
+
+#pilot-coach-invite button,
+#pilot-coach-link button {
+  justify-self: start;
+}
+
+#pilot-coach-link {
+  display: grid;
+  gap: 8px;
+}
+
+#pilot-coach-status:not(:empty) {
+  margin-top: 8px;
+}
+
+#pilot-coach-retry {
+  margin-top: 8px;
+}
+
+#pilot-client-list {
+  display: grid;
+  gap: 8px;
+  padding: 0;
+  margin: 10px 0 0;
+  list-style: none;
+}
+
+#pilot-client-list li {
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.pilot-client-identity {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+  overflow-wrap: anywhere;
+}
+
+.pilot-client-identity strong {
+  font-size: 14px;
+}
+
+.pilot-client-identity span {
+  color: var(--text-mid);
+  font-size: 12px;
+}
+
+.pilot-client-status[data-status="active"] {
+  color: var(--gold);
+}
+
+.pilot-client-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 
 .pilot-account {
