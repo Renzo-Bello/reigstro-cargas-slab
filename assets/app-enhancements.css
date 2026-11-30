@@ -777,3 +777,12 @@ body:has(.tecnica-detail-modal.open) { overflow: hidden; }
   to { opacity: 1; transform: none; }
 }
 #view-registro .seg-dropdown { background: var(--card); border-color: var(--border-hover); }
+
+/* Evita el zoom de Safari al enfocar campos en pantallas táctiles. */
+@media (any-pointer: coarse) {
+  #trainingModeSelect,
+  .insight-select,
+  .exercise-variant-panel :is(input, select, textarea) {
+    font-size: 16px;
+  }
+}
