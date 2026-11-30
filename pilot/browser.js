@@ -65,7 +65,7 @@
         </form>
         <div id="pilot-coach-link" hidden>
           <label>Enlace de un solo uso <input id="pilot-invite-url" type="text" readonly></label>
-          <p>Vence en 48 horas. Dale acceso al sitio a este correo antes de compartir el enlace.</p>
+          <p>Vence en 48 horas. Comparte este enlace con el cliente para que active su cuenta.</p>
           <button type="button" id="pilot-copy-invite">Copiar enlace</button>
         </div>
         <h2>Lista de clientes</h2>

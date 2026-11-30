@@ -14,8 +14,10 @@ const dataDir = resolve(process.env.PILOT_DATA_DIR || resolve(root, '.pilot-data
 const port = Number(process.env.PILOT_PORT || 4173);
 const host = '127.0.0.1';
 
-if (!process.env.PILOT_ANA_PASSWORD || !process.env.PILOT_DIEGO_PASSWORD) {
-  throw new Error('Configura PILOT_ANA_PASSWORD y PILOT_DIEGO_PASSWORD antes de iniciar el piloto.');
+const coachConfigured = process.env.PILOT_COACH_EMAIL && process.env.PILOT_COACH_PASSWORD;
+const demoConfigured = process.env.PILOT_ANA_PASSWORD && process.env.PILOT_DIEGO_PASSWORD;
+if (!coachConfigured && !demoConfigured) {
+  throw new Error('Configura el correo y la clave del entrenador o las contraseñas de las cuentas de ejemplo.');
 }
 
 mkdirSync(dataDir, { recursive: true, mode: 0o700 });

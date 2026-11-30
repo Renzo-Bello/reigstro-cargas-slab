@@ -1,4 +1,7 @@
 .pilot-data/
 .env.pilot
+.env.personal
+.wrangler/
+wrangler.personal.jsonc
 dist/
 node_modules/

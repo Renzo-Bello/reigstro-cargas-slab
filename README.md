@@ -19,3 +19,20 @@ Sites mantiene el acceso restringido a los correos autorizados. En el panel **Cl
 Configura las contraseñas de arranque como secretos del entorno de Sites. La compilación incluye las fotos originales del catálogo y los iconos. Las rutas de imágenes antiguas remiten a la revisión de origen.
 
 Instala las dependencias de compilación con `pnpm install --frozen-lockfile` y genera el Worker con `pnpm build`. El sistema de publicación de Sites aplica las migraciones de `drizzle/`.
+
+## Nube en una cuenta propia
+
+El Worker autentica al entrenador y a los clientes con su correo y contraseña de StrengthLab. Las cuentas, rutinas e historial se guardan en una base D1 vinculada al Worker. El panel **Clientes** permite compartir enlaces de activación, suspender el acceso y reactivarlo.
+
+1. Inicia sesión en Wrangler con la cuenta de Cloudflare que será dueña de la nube.
+2. Copia `wrangler.personal.example.jsonc` a `wrangler.personal.jsonc`. Completa el ID de tu cuenta y el de una base D1 nueva. El comando `wrangler d1 create strengthlab-personal --update-config=false --config wrangler.personal.jsonc` devuelve el ID de la base.
+3. Guarda el correo y la contraseña inicial del entrenador en `.env.personal` como `PILOT_COACH_EMAIL` y `PILOT_COACH_PASSWORD`. Usa una contraseña propia del nuevo despliegue.
+4. Aplica las migraciones y publica el Worker.
+
+```sh
+pnpm install --frozen-lockfile
+wrangler d1 migrations apply DB --remote --config wrangler.personal.jsonc
+wrangler deploy --config wrangler.personal.jsonc --secrets-file .env.personal
+```
+
+Para trasladar un historial de entrenamiento, descarga el respaldo JSON de la cuenta anterior y restáuralo en la cuenta nueva desde **Progreso → Datos**. Emite enlaces de activación desde el panel del nuevo dominio.

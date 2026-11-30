@@ -1,0 +1,22 @@
+{
+  "name": "strengthlab-nube-personal",
+  "account_id": "TU_ID_DE_CUENTA_CLOUDFLARE",
+  "main": "dist/server/index.js",
+  "compatibility_date": "2026-11-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "build": {
+    "command": "node pilot/build.mjs"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "strengthlab-personal",
+      "database_id": "TU_ID_DE_BASE_D1_PERSONAL",
+      "migrations_dir": "drizzle"
+    }
+  ],
+  "secrets": {
+    "required": ["PILOT_COACH_EMAIL", "PILOT_COACH_PASSWORD"]
+  }
+}
