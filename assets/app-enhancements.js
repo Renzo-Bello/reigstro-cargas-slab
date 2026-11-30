@@ -1,6 +1,15 @@
 /* StrengthLab startup, install and session continuity */
 (function () {
   'use strict';
+  if ('ontouchstart' in window) {
+    // Safari can also deliver a pinch through its gesture events.
+    function preventTouchZoom(event) {
+      event.preventDefault();
+    }
+    document.addEventListener('gesturestart', preventTouchZoom, { passive: false });
+    document.addEventListener('gesturechange', preventTouchZoom, { passive: false });
+  }
+
   var splash = document.getElementById('slabSplash');
   var start = Date.now();
   document.addEventListener('DOMContentLoaded', function () {

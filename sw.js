@@ -1,9 +1,9 @@
-const CACHE_NAME = 'strengthlab-shell-v17';
+const CACHE_NAME = 'strengthlab-shell-v18';
 const APP_SHELL = [
   './',
   './index.html',
-  './assets/app-enhancements.css?v=20261129-mobile-inputs',
-  './assets/app-enhancements.js?v=20261120-rir-panel',
+  './assets/app-enhancements.css?v=20261129-registro-ui',
+  './assets/app-enhancements.js?v=20261129-registro-ui',
   './assets/progress.css?v=20261125-progress-tabs',
   './assets/progress.js?v=20261125-achievements',
   './assets/muscle-atlas-data.js?v=20261125-atlas',

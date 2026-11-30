@@ -301,7 +301,7 @@
     overscroll-behavior-y: none;
   }
   button, [role="button"], a, label, select, input {
-    touch-action: manipulation;
+    touch-action: pan-x pan-y;
   }
   * { -webkit-tap-highlight-color: transparent; box-sizing: border-box; }
   html { scroll-behavior: smooth; }
@@ -1168,7 +1168,7 @@
     color: transparent; font-size: 13px; font-weight: 700;
     flex-shrink: 0;
     -webkit-tap-highlight-color: transparent;
-    touch-action: manipulation;
+    touch-action: pan-x pan-y;
     position: relative;
   }
   .serie-hevy-check::after {
@@ -2894,8 +2894,8 @@
   .panel {
     overscroll-behavior: contain;
   }
-  /* Eliminar 300ms tap delay en toda la app */
-  * { touch-action: manipulation; }
+  /* Permite desplazarse y evita el zoom por gestos dentro de la app. */
+  * { touch-action: pan-x pan-y; }
   /* GPU hint para elementos animados */
   .exercise-card, .drawer-item, .day-btn, .ob-btn-primary, .tecnica-row {
     -webkit-transform: translateZ(0);
@@ -3371,7 +3371,7 @@ body.light-mode .exercise-replacements summary { color:#765823; }
 body.light-mode #journeyPercent {color:#765823;}
 @media(prefers-reduced-motion:reduce) {#journeyFill,#journeyNext {transition:none;}}
 </style>
-<link rel="stylesheet" href="assets/app-enhancements.css?v=20261129-mobile-inputs">
+<link rel="stylesheet" href="assets/app-enhancements.css?v=20261129-registro-ui">
 <style>
 .home .home-nutrition {margin-top:18px;}
 .home .home-nutrition .home-card-heading {margin-bottom:10px;}
@@ -3838,9 +3838,14 @@ body.light-mode #journeyPercent {color:#765823;}
     <section class="register-workout" aria-labelledby="registerExercisesTitle">
       <div class="register-exercises-heading">
         <div><h2 id="registerExercisesTitle">Ejercicios del día</h2><p id="registerCalories" hidden></p></div>
-        <button id="registerAddExercise" type="button">+ Añadir ejercicio</button>
       </div>
       <div id="exerciseList"></div>
+      <div class="register-workout-footer">
+        <button id="registerAddExercise" type="button">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+          Añadir ejercicio
+        </button>
+      </div>
     </section>
   </div>
 
@@ -5935,6 +5940,8 @@ body.light-mode #journeyPercent {color:#765823;}
   function renderExercises() {
     updateSessionJourney();
     var el = document.getElementById('exerciseList'); el.innerHTML = '';
+    var addExBtn = document.getElementById('registerAddExercise');
+    addExBtn.classList.remove('is-next');
     var arr = ensureDay(STATE.month, STATE.week, STATE.day);
     updateRegisterCalories(arr);
 
@@ -6124,6 +6131,13 @@ body.light-mode #journeyPercent {color:#765823;}
       modeBar.className = 'register-series-heading';
       var seriesTitle = document.createElement('h3');
       seriesTitle.textContent = 'Series';
+      var seriesStatus = document.createElement('div');
+      seriesStatus.className = 'register-series-status';
+      var seriesCount = document.createElement('span');
+      seriesCount.setAttribute('aria-hidden', 'true');
+      var seriesProgress = document.createElement('progress');
+      seriesProgress.setAttribute('aria-label', 'Series completadas');
+      seriesStatus.append(seriesCount, seriesProgress);
       var modeBtns = document.createElement('div');
       modeBtns.className = 'register-intensity-control';
       modeBtns.setAttribute('role', 'group');
@@ -6135,6 +6149,7 @@ body.light-mode #journeyPercent {color:#765823;}
       modeBtns.append(btnRPE, btnRIR);
       modeBar.append(seriesTitle, modeBtns);
       card.appendChild(modeBar);
+      card.appendChild(seriesStatus);
 
       // ── Contenedor de filas de series (Hevy-style) ──
       var seriesContainer = document.createElement('div');
@@ -6147,14 +6162,24 @@ body.light-mode #journeyPercent {color:#765823;}
       }
       applyModeStyle();
 
+      function updateSeriesProgress() {
+        var total = ex.series.length;
+        var completed = ex.series.filter(function(set) { return set.done; }).length;
+        seriesCount.textContent = completed + ' de ' + total + (total === 1 ? ' serie' : ' series');
+        seriesProgress.max = total;
+        seriesProgress.value = completed;
+        var finished = completed === total;
+        seriesStatus.classList.toggle('is-complete', finished);
+        if (idx === arr.length - 1) addExBtn.classList.toggle('is-next', finished);
+      }
+
       function buildSerieRow(serie, sIdx) {
-        var isDone   = !!serie.done;
         var isWarmup = !!serie.warmup;
         var prevSeries = getPrevSeriesData(ex.nombre);
         var prevS = prevSeries[sIdx] || null;
 
         var row = document.createElement('div');
-        row.className = 'serie-hevy-row' + (isDone ? ' serie-done' : '') + (isWarmup ? ' serie-warmup' : '');
+        row.className = 'serie-hevy-row' + (isWarmup ? ' serie-warmup' : '');
 
         var numCell = document.createElement('div');
         numCell.className = 'serie-hevy-num';
@@ -6260,15 +6285,20 @@ body.light-mode #journeyPercent {color:#765823;}
         var chk = document.createElement('button');
         chk.type = 'button';
         chk.className = 'serie-hevy-check';
-        chk.setAttribute('aria-pressed', String(isDone));
-        chk.textContent = isDone ? '✓ Serie completada' : 'Completar serie';
+        function paintSetCompletion() {
+          row.classList.toggle('serie-done', !!serie.done);
+          chk.setAttribute('aria-pressed', String(!!serie.done));
+          chk.textContent = serie.done ? '✓ Serie completada' : 'Terminar serie';
+        }
+        paintSetCompletion();
         chk.onclick = function() {
-          var wasDone = serie.done;
           serie.done = !serie.done;
           if (navigator.vibrate && serie.done) navigator.vibrate(25);
-          scheduleSave(); rebuildSeriesRows();
-          seriesContainer.children[sIdx].querySelector('.serie-hevy-check').focus({preventScroll: true});
-          if (!wasDone && serie.done) {
+          scheduleSave();
+          paintSetCompletion();
+          updateSeriesProgress();
+          if (document.getElementById('sessionIndex').open) updateSessionJourney();
+          if (serie.done) {
             startRestTimer(ex.nombre, sIdx + 1);
             var thisOrm = calcOrm1RM(serie.peso, serie.reps);
             if (thisOrm && ex.nombre && ex.nombre.trim()) {
@@ -6303,6 +6333,7 @@ body.light-mode #journeyPercent {color:#765823;}
 
       function rebuildSeriesRows() {
         if (document.getElementById('sessionIndex').open) updateSessionJourney();
+        updateSeriesProgress();
         seriesContainer.innerHTML = '';
         ex.series.forEach(function(serie, sIdx) {
           seriesContainer.appendChild(buildSerieRow(serie, sIdx));
@@ -6362,19 +6393,12 @@ body.light-mode #journeyPercent {color:#765823;}
       el.appendChild(card);
     });
 
-    var addExBtn = document.getElementById('registerAddExercise');
     addExBtn.onclick = function() {
       arr.push(emptyExercise()); scheduleSave(); renderExercises();
-      setTimeout(function() {
-        var cards = el.querySelectorAll('.exercise-card:not(.session-card)');
-        var last = cards[cards.length - 1];
-        if (last) {
-          last.scrollIntoView({ behavior: 'smooth', block: 'start' });
-          // Abrir inline picker en la nueva card
-          var picker = last.querySelector('.ex-inline-picker');
-          if (picker && picker._open) picker._open();
-        }
-      }, 60);
+      var cards = el.querySelectorAll('.exercise-card:not(.session-card)');
+      var last = cards[cards.length - 1];
+      last.querySelector('.ex-inline-picker')._open();
+      last.scrollIntoView({behavior: slabMotionAllowed() ? 'smooth' : 'auto', block: 'start'});
     };
     var session = ensureSession(STATE.month, STATE.week, STATE.day);
     var sessionCard = document.createElement('section'); sessionCard.className = 'exercise-card session-card';
@@ -8774,7 +8798,7 @@ body.light-mode #journeyPercent {color:#765823;}
       var chkBtn = document.createElement('button');
       chkBtn.type = 'button';
       chkBtn.className = 'focus-check-btn' + (serie.done ? ' done-btn' : '');
-      chkBtn.setAttribute('aria-label', (serie.done ? 'Serie completada: ' : 'Completar serie ') + (sIdx + 1));
+      chkBtn.setAttribute('aria-label', (serie.done ? 'Serie completada: ' : 'Terminar serie ') + (sIdx + 1));
       chkBtn.setAttribute('aria-pressed', String(!!serie.done));
       chkBtn.textContent = serie.done ? '✓' : '';
       chkBtn.onclick = function() {
@@ -9217,7 +9241,7 @@ body.light-mode #journeyPercent {color:#765823;}
   } catch(e) {}
 })();
 </script>
-<script src="assets/app-enhancements.js?v=20261120-rir-panel"></script>
+<script src="assets/app-enhancements.js?v=20261129-registro-ui"></script>
 </body>
 </html>
   <!-- ═══════════════════════════════════════
