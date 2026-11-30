@@ -5654,6 +5654,9 @@ body.light-mode #journeyPercent {color:#765823;}
 
   function findExercise(name) {
     var entry = EXERCISE_DB_INDEX[(name || '').toLowerCase().trim()];
+    if (!entry && replacementKey(name) === 'curl de biceps con mancuernas') {
+      entry = EXERCISE_DB_INDEX['curl bíceps'];
+    }
     return Array.isArray(entry) ? null : entry;
   }
 

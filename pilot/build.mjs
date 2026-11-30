@@ -13,6 +13,15 @@ const inlineAssets = Object.fromEntries(await Promise.all(localFiles.map(async k
   key, await readFile(new URL(key, root), 'utf8'),
 ])));
 
+const photoFolder = 'assets/exercise-photos/';
+const mediaFiles = ['favicon-32.png', 'favicon.png', 'og-image.png'];
+for (const entry of await readdir(new URL(photoFolder, root), { withFileTypes: true })) {
+  if (entry.isFile() && entry.name.endsWith('.webp')) mediaFiles.push(photoFolder + entry.name);
+}
+const inlineMedia = Object.fromEntries(await Promise.all(mediaFiles.map(async key => [
+  key, (await readFile(new URL(key, root))).toString('base64'),
+])));
+
 await mkdir(new URL('dist/server/', root), { recursive: true });
 await build({
   absWorkingDir: decodeURIComponent(root.pathname),
@@ -22,5 +31,8 @@ await build({
   format: 'esm',
   platform: 'browser',
   minify: true,
-  define: { __PILOT_ASSETS__: JSON.stringify(inlineAssets) },
+  define: {
+    __PILOT_ASSETS__: JSON.stringify(inlineAssets),
+    __PILOT_MEDIA__: JSON.stringify(inlineMedia),
+  },
 });

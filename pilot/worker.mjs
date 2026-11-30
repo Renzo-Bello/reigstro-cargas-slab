@@ -2,7 +2,8 @@ import { handlePilotApi } from './api.mjs';
 import { appAsset } from './assets.mjs';
 
 const inlineAssets = __PILOT_ASSETS__;
-// Only unmodified public media uses this immutable baseline. Pilot code and data are independent.
+const inlineMedia = __PILOT_MEDIA__;
+// Legacy media URLs still point to immutable public assets from the original snapshot.
 const publicMedia = 'https://raw.githubusercontent.com/Renzo-Bello/reigstro-cargas-slab/e892b137896321c8bb803ccd9c15f0ad14a0fe76/';
 
 export default {
@@ -21,19 +22,23 @@ export default {
         },
       });
     }
-    const target = publicMedia + asset.key.split('/').map(encodeURIComponent).join('/');
-    try {
-      const media = await fetch(target, { method: request.method, redirect: 'error' });
-      if (!media.ok) return new Response('Recurso no disponible.', { status: media.status === 404 ? 404 : 502 });
-      return new Response(media.body, {
+    if (Object.hasOwn(inlineMedia, asset.key)) {
+      const body = request.method === 'HEAD'
+        ? null
+        : Uint8Array.from(atob(inlineMedia[asset.key]), character => character.charCodeAt(0));
+      return new Response(body, {
         headers: {
           'Content-Type': asset.contentType,
-          'Cache-Control': 'public, max-age=86400',
+          'Cache-Control': 'private, max-age=3600',
           'X-Content-Type-Options': 'nosniff',
         },
       });
-    } catch {
-      return new Response('Recurso no disponible.', { status: 502 });
     }
+    if (!asset.contentType.startsWith('image/')) return new Response('No encontrado.', { status: 404 });
+    const target = publicMedia + asset.key.split('/').map(encodeURIComponent).join('/');
+    return new Response(null, {
+      status: 307,
+      headers: { Location: target, 'Referrer-Policy': 'no-referrer' },
+    });
   },
 };

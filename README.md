@@ -14,6 +14,6 @@ Abre `http://127.0.0.1:4173/` y entra con `ana@strengthlab.test` o `diego@streng
 
 ## Demo privada en la nube
 
-Sites mantiene el acceso externo restringido. Dentro de la demo, el formulario de StrengthLab permite probar ambos perfiles ficticios contra una base de datos D1. Las contraseñas se configuran como secretos del entorno. Los archivos multimedia públicos que ya existían se cargan fijados a la revisión de origen.
+Sites mantiene el acceso externo restringido. Dentro de la demo, el formulario de StrengthLab permite probar ambos perfiles ficticios contra una base de datos D1. Las contraseñas se configuran como secretos del entorno. La compilación incluye las fotos originales del catálogo y los iconos. Las rutas de imágenes antiguas remiten a la revisión de origen.
 
 Instala las dependencias de compilación con `pnpm install --frozen-lockfile` y genera el Worker con `pnpm build`. El sistema de publicación de Sites aplica las migraciones de `drizzle/`.
