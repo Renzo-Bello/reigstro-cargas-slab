@@ -218,6 +218,71 @@ html.pilot-locked body > :not(#pilot-auth, script, noscript) {
   gap: 6px;
 }
 
+#pilot-coach .pilot-client-actions button:first-child {
+  background: var(--gold);
+  color: #21190e;
+}
+
+#pilot-coach-routine {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+
+.pilot-routine-header,
+.pilot-routine-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+#pilot-routine-client,
+#pilot-routine-status {
+  margin: 6px 0 10px;
+  color: var(--text-mid);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.pilot-routine-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+#pilot-routine-exercises {
+  display: grid;
+  gap: 10px;
+}
+
+.pilot-routine-row {
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.pilot-routine-row legend {
+  padding: 0 5px;
+  color: var(--text-mid);
+  font-size: 13px;
+}
+
+.pilot-routine-name,
+.pilot-routine-remove {
+  grid-column: 1 / -1;
+}
+
+#pilot-coach-routine :is(#pilot-routine-close, #pilot-routine-add, #pilot-routine-reload, .pilot-routine-remove) {
+  background: var(--card-alt);
+  color: var(--text);
+}
+
 .pilot-account {
   display: grid;
   gap: 7px;

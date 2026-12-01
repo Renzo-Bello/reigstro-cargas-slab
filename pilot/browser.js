@@ -72,6 +72,34 @@
         <p id="pilot-coach-status" role="status"></p>
         <button type="button" id="pilot-coach-retry" hidden>Actualizar lista</button>
         <ul id="pilot-client-list"></ul>
+        <section id="pilot-coach-routine" aria-labelledby="pilot-routine-title" hidden>
+          <div class="pilot-routine-header">
+            <div>
+              <h2 id="pilot-routine-title" tabindex="-1">Asignar rutina</h2>
+              <p id="pilot-routine-client"></p>
+            </div>
+            <button id="pilot-routine-close" type="button">Volver a clientes</button>
+          </div>
+          <form id="pilot-routine-slot">
+            <fieldset class="pilot-routine-fields">
+              <label>Modo <select name="mode"><option value="gimnasio">Gimnasio</option><option value="casa">Casa</option></select></label>
+              <label>Trimestre <select name="quarter"><option>1</option><option>2</option><option>3</option></select></label>
+              <label>Mes del trimestre <select name="month"><option>1</option><option>2</option><option>3</option></select></label>
+              <label>Semana del mes <select name="week"><option>1</option><option>2</option><option>3</option><option>4</option></select></label>
+              <label>Día <select name="day"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></label>
+            </fieldset>
+          </form>
+          <p id="pilot-routine-status" role="status"></p>
+          <button type="button" id="pilot-routine-reload" hidden>Volver a cargar el día</button>
+          <form id="pilot-routine-form" hidden>
+            <datalist id="pilot-routine-catalog"></datalist>
+            <div id="pilot-routine-exercises"></div>
+            <div class="pilot-routine-actions">
+              <button type="button" id="pilot-routine-add">Añadir ejercicio</button>
+              <button type="submit" id="pilot-routine-save">Guardar rutina</button>
+            </div>
+          </form>
+        </section>
       </section>
       <button type="button" id="pilot-auth-retry" hidden>Reintentar</button>
     </div>`;
@@ -94,6 +122,22 @@
   const clientList = document.getElementById('pilot-client-list');
   const inviteResult = document.getElementById('pilot-coach-link');
   const inviteUrl = document.getElementById('pilot-invite-url');
+  const routineEditor = document.getElementById('pilot-coach-routine');
+  const routineHeading = document.getElementById('pilot-routine-title');
+  const routineClose = document.getElementById('pilot-routine-close');
+  const routineSlot = document.getElementById('pilot-routine-slot');
+  const routineStatus = document.getElementById('pilot-routine-status');
+  const routineReload = document.getElementById('pilot-routine-reload');
+  const routineForm = document.getElementById('pilot-routine-form');
+  const routineExercises = document.getElementById('pilot-routine-exercises');
+  const routineAdd = document.getElementById('pilot-routine-add');
+  const routineSave = document.getElementById('pilot-routine-save');
+  let routineClient;
+  let routineTrigger;
+  let routineLocation;
+  let routineVersion;
+  let routineOriginal = [];
+  let routineBusy = false;
 
   const account = document.createElement('section');
   account.className = 'pilot-account';
@@ -372,6 +416,7 @@
       identity.append(status);
       const actions = document.createElement('div');
       actions.className = 'pilot-client-actions';
+      actions.append(clientAction('Asignar rutina', client.email, button => openRoutine(client, button)));
       if (client.status === 'invited') {
         actions.append(clientAction('Generar otro enlace', client.email, button => reissue(client, button)));
       }
@@ -384,6 +429,176 @@
     });
     clientList.replaceChildren(...rows);
   }
+
+  function routineRows() {
+    return Array.from(routineExercises.children, row => {
+      const value = key => row.querySelector('[name="' + key + '"]').value.trim();
+      return {
+        name: value('name'),
+        sets: Number(value('sets')),
+        reps: value('reps'),
+        weight: value('weight'),
+        rpe: value('rpe'),
+      };
+    });
+  }
+
+  function routineDirty() {
+    return !routineForm.hidden && JSON.stringify(routineRows()) !== JSON.stringify(routineOriginal);
+  }
+
+  function leaveRoutineEdits() {
+    return !routineDirty() || window.confirm('¿Salir de este día con cambios sin guardar?');
+  }
+
+  function updateRoutineButtons() {
+    routineAdd.disabled = routineBusy || routineExercises.children.length >= 20;
+    routineSave.disabled = routineBusy || routineVersion === undefined || !routineDirty();
+  }
+
+  function numberRoutineRows() {
+    Array.from(routineExercises.children).forEach((row, index) => {
+      row.querySelector('legend').textContent = 'Ejercicio ' + (index + 1);
+      row.querySelector('button').setAttribute('aria-label', 'Quitar ejercicio ' + (index + 1));
+    });
+    updateRoutineButtons();
+  }
+
+  function routineRow(exercise) {
+    const row = document.createElement('fieldset');
+    const effort = Array.from({length:11}, (_,index) => {
+      const value = String(5 + index / 2);
+      return '<option value="' + value + '">' + value.replace('.', ',') + '</option>';
+    }).join('');
+    row.className = 'pilot-routine-fields pilot-routine-row';
+    row.innerHTML = `
+      <legend></legend>
+      <label class="pilot-routine-name">Nombre <input name="name" type="text" list="pilot-routine-catalog" maxlength="100" required></label>
+      <label>Series <input name="sets" type="number" min="1" max="12" required></label>
+      <label>Repeticiones <input name="reps" type="text" maxlength="12" placeholder="8–10" required></label>
+      <label>Peso objetivo (kg) <input name="weight" inputmode="decimal" maxlength="7" placeholder="Opcional"></label>
+      <label>RPE objetivo <select name="rpe"><option value="">Opcional</option>${effort}</select></label>
+      <button type="button" class="pilot-routine-remove">Quitar ejercicio</button>`;
+    for (const name of ['name','sets','reps','weight','rpe']) row.querySelector('[name="' + name + '"]').value = exercise[name];
+    row.querySelector('button').addEventListener('click', () => {
+      const next = row.nextElementSibling || row.previousElementSibling;
+      row.remove();
+      numberRoutineRows();
+      (next?.querySelector('[name="name"]') || routineAdd).focus();
+    });
+    return row;
+  }
+
+  function routineLocationValues() {
+    return Object.fromEntries(new FormData(routineSlot));
+  }
+
+  function setRoutineBusy(busy) {
+    routineBusy = busy;
+    routineSlot.querySelector('fieldset').disabled = busy;
+    routineClose.disabled = busy;
+    routineReload.disabled = busy;
+    for (const row of routineExercises.children) row.disabled = busy;
+    numberRoutineRows();
+  }
+
+  function showRoutineDay(payload, messageText) {
+    routineVersion = payload.editable ? payload.version : undefined;
+    routineForm.hidden = !payload.editable;
+    routineExercises.replaceChildren(...payload.exercises.map(routineRow));
+    routineOriginal = routineRows();
+    routineStatus.textContent = messageText || (payload.editable
+      ? payload.exercises.length ? '' : 'Añade los ejercicios de este día.'
+      : 'Este día ya tiene un entrenamiento registrado. Elige otro día para asignar una rutina.');
+  }
+
+  async function loadRoutine() {
+    routineLocation = routineLocationValues();
+    routineVersion = undefined;
+    routineForm.hidden = true;
+    routineReload.hidden = true;
+    routineStatus.textContent = 'Cargando día…';
+    setRoutineBusy(true);
+    try {
+      const params = new URLSearchParams({ clientId:routineClient.id, ...routineLocation });
+      showRoutineDay(await request('coach/routine?' + params));
+    } catch (error) {
+      if (isSessionChange(error)) lockAndReload();
+      else if (error.code === 'routine_logged') {
+        routineStatus.textContent = 'El registro de este día requiere revisión. Elige otro día para asignar la rutina.';
+      } else {
+        routineStatus.textContent = 'No pudimos cargar este día. Inténtalo de nuevo.';
+        routineReload.hidden = false;
+      }
+    } finally {
+      setRoutineBusy(false);
+    }
+  }
+
+  function openRoutine(client, button) {
+    if (routineBusy || !leaveRoutineEdits()) return;
+    routineClient = client;
+    routineTrigger = button;
+    document.getElementById('pilot-routine-client').textContent = client.username || client.email;
+    routineSlot.reset();
+    routineEditor.hidden = false;
+    routineHeading.focus();
+    loadRoutine();
+  }
+
+  routineSlot.addEventListener('change', () => {
+    if (routineBusy) return;
+    if (!leaveRoutineEdits()) {
+      for (const [name,value] of Object.entries(routineLocation)) routineSlot.elements[name].value = value;
+      return;
+    }
+    loadRoutine();
+  });
+  routineReload.addEventListener('click', () => {
+    if (!routineBusy && leaveRoutineEdits()) loadRoutine();
+  });
+  routineClose.addEventListener('click', () => {
+    if (routineBusy || !leaveRoutineEdits()) return;
+    routineEditor.hidden = true;
+    routineForm.hidden = true;
+    (routineTrigger?.isConnected ? routineTrigger : coachInvite.querySelector('input')).focus();
+  });
+  routineAdd.addEventListener('click', () => {
+    if (routineBusy || routineExercises.children.length >= 20) return;
+    const row = routineRow({name:'', sets:3, reps:'', weight:'', rpe:''});
+    routineExercises.append(row);
+    numberRoutineRows();
+    row.querySelector('[name="name"]').focus();
+  });
+  routineForm.addEventListener('input', updateRoutineButtons);
+  routineForm.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (routineBusy || routineVersion === undefined || !routineDirty()) return;
+    const exercises = routineRows();
+    if (!exercises.length && routineOriginal.length && !window.confirm('¿Quitar todos los ejercicios asignados a este día?')) return;
+    const plan = {clientId:routineClient.id, ...routineLocation, version:routineVersion, exercises};
+    routineStatus.textContent = 'Guardando rutina…';
+    setRoutineBusy(true);
+    try {
+      const payload = await request('coach/routine', 'PUT', plan);
+      showRoutineDay(payload, exercises.length ? 'Rutina guardada para este día.' : 'Rutina retirada de este día.');
+    } catch (error) {
+      if (isSessionChange(error)) lockAndReload();
+      else if (error.code === 'routine_logged' || error.code === 'state_conflict') {
+        routineVersion = undefined;
+        routineReload.hidden = false;
+        routineStatus.textContent = error.code === 'routine_logged'
+          ? 'Se guardó un entrenamiento en este día. Elige otro día para asignar la rutina.'
+          : 'El plan cambió mientras lo editabas. Vuelve a cargar este día.';
+      } else {
+        routineStatus.textContent = error.status === 400
+          ? 'Revisa los nombres, las series y las repeticiones. Puedes escribir un número o un rango de 1 a 99.'
+          : 'No pudimos guardar la rutina. Inténtalo de nuevo.';
+      }
+    } finally {
+      setRoutineBusy(false);
+    }
+  });
 
   async function refreshClients(successMessage) {
     const refresh = ++clientRefresh;

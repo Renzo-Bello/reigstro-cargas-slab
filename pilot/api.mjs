@@ -398,6 +398,139 @@ function readClientId(value) {
   return value;
 }
 
+function boundedInteger(value, maximum) {
+  const number = typeof value === 'string' && /^\d+$/.test(value) ? Number(value) : value;
+  return Number.isInteger(number) && number >= 1 && number <= maximum ? number : null;
+}
+
+function routineSlot(input) {
+  const clientId = readClientId(input.clientId);
+  const { mode } = input;
+  const quarter = boundedInteger(input.quarter, 3);
+  const month = boundedInteger(input.month, 3);
+  const week = boundedInteger(input.week, 4);
+  const day = boundedInteger(input.day, 5);
+  if (!quarter || !month || !week || !day || !['gimnasio', 'casa'].includes(mode)) {
+    throw invalid('invalid_routine_slot', 'Selecciona el modo, trimestre, mes, semana y día.');
+  }
+  const key = 'slab-registro-plan' + (quarter > 1 ? '-t' + quarter : '') + (mode === 'casa' ? '-casa' : '');
+  return { clientId, key, dayKey: `m${month}w${week}d${day}` };
+}
+
+function hasEntry(value) {
+  return value !== null && value !== undefined && String(value).trim() !== '';
+}
+
+function canEditRoutine(plan, dayKey) {
+  const exercises = plan[dayKey];
+  const balance = plan[dayKey + '_session'];
+  if (balance && (typeof balance !== 'object' || Object.values(balance).some(hasEntry))) return false;
+  if (exercises === undefined) return true;
+  if (!Array.isArray(exercises)) return false;
+  return !exercises.some(exercise => {
+    if (!exercise || exercise.hecho || exercise.cambioVariante || exercise.seriesAnterioresVariante ||
+        [exercise.nota, exercise.peso, exercise.reps, exercise.rpeReal].some(hasEntry)) return true;
+    if (exercise.series === undefined) return false;
+    return !Array.isArray(exercise.series) || exercise.series.some(set =>
+      !set || set.done || [set.peso, set.reps, set.rpeReal].some(hasEntry));
+  });
+}
+
+function routineView(plan, dayKey, version) {
+  const editable = canEditRoutine(plan, dayKey);
+  const exercises = editable ? (plan[dayKey] || []).filter(exercise => hasEntry(exercise.nombre)).map(exercise => {
+    const set = exercise.series?.[0] || {};
+    return {
+      name: exercise.nombre,
+      sets: exercise.series?.length || boundedInteger(exercise.sets, 12) || 1,
+      reps: set.targetReps || '',
+      weight: set.targetPeso || '',
+      rpe: set.rpe || '',
+    };
+  }) : [];
+  return { exercises, version, editable };
+}
+
+function nativeRoutine(exercises) {
+  if (!Array.isArray(exercises) || exercises.length > 20) {
+    throw invalid('invalid_routine', 'Puedes asignar hasta 20 ejercicios por día.');
+  }
+  return exercises.map(row => {
+    const name = typeof row?.name === 'string' ? row.name.trim() : '';
+    const sets = boundedInteger(row?.sets, 12);
+    const range = typeof row?.reps === 'string' ? /^(\d{1,2})(?:\s*[-–]\s*(\d{1,2}))?$/.exec(row.reps.trim()) : null;
+    const minimum = Number(range?.[1]);
+    const maximum = Number(range?.[2] ?? range?.[1]);
+    const weight = typeof row?.weight === 'string' ? row.weight.trim().replace(',', '.') : null;
+    const rpe = typeof row?.rpe === 'string' ? row.rpe.trim().replace(',', '.') : null;
+    if (!name || name.length > 100 || /[\r\n]/.test(name) || !sets || !range || minimum < 1 || maximum < minimum ||
+        weight === null || (weight !== '' && (!/^\d{1,4}(?:\.\d{1,2})?$/.test(weight) || Number(weight) > 9999)) ||
+        rpe === null || (rpe !== '' && !/^(?:[5-9](?:\.[05])?|10(?:\.0)?)$/.test(rpe))) {
+      throw invalid('invalid_routine', 'Revisa el ejercicio, las series, las repeticiones y los objetivos.');
+    }
+    const targetReps = minimum === maximum ? String(minimum) : `${minimum}–${maximum}`;
+    const series = Array.from({ length: sets }, () => ({
+      assigned: true, targetReps, targetPeso: weight,
+      peso: '', reps: '', rpe: rpe === '' ? '' : String(Number(rpe)), rpeReal: '', done: false, warmup: false,
+    }));
+    return { nombre: name, assigned: true, nota: '', hecho: false, rirMode: false, series };
+  });
+}
+
+async function coachRoutine(request, env, url) {
+  const db = env.DB;
+  const coach = await requireSession(request, db, url, 'coach');
+  const reading = request.method === 'GET';
+  const input = reading ? Object.fromEntries(url.searchParams) : await readJson(request, 16384);
+  const { clientId, key, dayKey } = routineSlot(input);
+  await getClient(db, coach, clientId);
+  const stored = await db.prepare(`
+    SELECT value, version FROM pilot_state WHERE user_id = ? AND key = ? AND ${activeCoachSession}
+  `).bind(clientId, key, coach.token_hash).first();
+  const version = stored?.version ?? 0;
+  let plan;
+  try {
+    plan = stored ? JSON.parse(stored.value) : {};
+  } catch {
+    plan = null;
+  }
+  if (!plan || typeof plan !== 'object' || Array.isArray(plan)) {
+    throw new ApiError(409, 'routine_logged', 'El plan existente requiere revisión antes de editarlo.');
+  }
+  if (reading) {
+    if (!stored) await requireSession(request, db, url, 'coach');
+    return json(routineView(plan, dayKey, version));
+  }
+  if (!canEditRoutine(plan, dayKey)) {
+    throw new ApiError(409, 'routine_logged', 'Este día ya tiene un entrenamiento registrado.');
+  }
+  const conflict = new ApiError(409, 'state_conflict', 'El plan cambió. Vuelve a cargar el día.');
+  if (input.version !== version) throw conflict;
+  const assigned = nativeRoutine(input.exercises);
+  if (assigned.length) plan[dayKey] = assigned;
+  else delete plan[dayKey];
+  const serialized = JSON.stringify(plan);
+  if (encoder.encode(serialized).byteLength > maxValueBytes) {
+    throw new ApiError(413, 'state_too_large', 'El plan es demasiado grande para guardar.');
+  }
+  const saved = version === 0
+    ? await db.prepare(`
+        INSERT INTO pilot_state (user_id, key, value, version)
+        SELECT id, ?, ?, 1 FROM pilot_users WHERE id = ? AND role = 'client' AND ${activeCoachSession}
+        ON CONFLICT (user_id, key) DO NOTHING RETURNING version
+      `).bind(key, serialized, clientId, coach.token_hash).first()
+    : await db.prepare(`
+        UPDATE pilot_state SET value = ?, version = version + 1
+        WHERE user_id = ? AND key = ? AND version = ? AND ${activeCoachSession}
+        RETURNING version
+      `).bind(serialized, clientId, key, version, coach.token_hash).first();
+  if (!saved) {
+    await requireSession(request, db, url, 'coach');
+    throw conflict;
+  }
+  return json(routineView(plan, dayKey, saved.version));
+}
+
 async function coachInvite(request, env, url) {
   const db = env.DB;
   const coach = await requireSession(request, db, url, 'coach');
@@ -533,6 +666,7 @@ const routes = new Map([
   ['/api/onboarding', ['PUT', onboard]],
   ['/api/state', ['PUT', putState]],
   ['/api/coach/clients', ['GET', coachClients]],
+  ['/api/coach/routine', ['GET, PUT', coachRoutine]],
   ['/api/coach/invite', ['POST', coachInvite]],
   ['/api/coach/access', ['POST', coachAccess]],
   ['/api/coach/reissue', ['POST', coachReissue]],
@@ -545,7 +679,7 @@ export async function handlePilotApi(request, env) {
     const route = routes.get(url.pathname);
     if (!route) throw new ApiError(404, 'not_found', 'La ruta no está disponible.');
     const [method, handler] = route;
-    if (request.method !== method) {
+    if (!method.split(', ').includes(request.method)) {
       return json({ error: 'Método no permitido.', code: 'method_not_allowed' }, 405, { Allow: method });
     }
     if (method !== 'GET') enforceSameOrigin(request, url);
