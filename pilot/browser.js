@@ -15,7 +15,9 @@
   let checkingSession;
   let appRevealed = false;
   let inviteToken = readInvite();
+  let recoveryToken = readRecovery();
   let issuedClientId;
+  let recoveryClientId;
   let clientRefresh = 0;
   let resolveAuth;
   let saveBeforeExit = () => {};
@@ -31,6 +33,16 @@
         <label>Correo <input name="email" type="email" autocomplete="username" maxlength="254" required></label>
         <label>Contraseña <input name="password" type="password" autocomplete="current-password" maxlength="512" required></label>
         <button type="submit">Iniciar sesión</button>
+        <button type="button" id="pilot-password-forgot" class="pilot-auth-link">Olvidé mi contraseña</button>
+      </form>
+      <form id="pilot-password-request" hidden>
+        <label>Correo <input name="email" type="email" autocomplete="email" maxlength="254" required></label>
+        <button type="submit">Solicitar recuperación</button>
+      </form>
+      <form id="pilot-password-reset" hidden>
+        <label>Nueva contraseña <input name="password" type="password" autocomplete="new-password" minlength="12" maxlength="512" required></label>
+        <label>Repite tu contraseña <input name="repeatPassword" type="password" autocomplete="new-password" minlength="12" maxlength="512" required></label>
+        <button type="submit">Guardar nueva contraseña</button>
       </form>
       <form id="pilot-onboarding" hidden>
         <label>Nombre de usuario <input name="username" type="text" autocomplete="nickname" minlength="2" maxlength="40" required></label>
@@ -46,10 +58,17 @@
         <button id="pilot-invite-logout" type="button">Cerrar sesión y continuar</button>
       </div>
       <button type="button" id="pilot-invite-back" hidden>Volver a mi cuenta</button>
+      <div id="pilot-recovery-session" class="pilot-invite-session" hidden>
+        <button id="pilot-recovery-logout" type="button">Cerrar sesión y continuar</button>
+      </div>
+      <button type="button" id="pilot-password-back" class="pilot-auth-link" hidden>Volver al inicio de sesión</button>
       <section id="pilot-coach" aria-label="Gestionar clientes" hidden>
         <div class="pilot-coach-account">
           <p id="pilot-coach-email"></p>
-          <button type="button" id="pilot-coach-logout">Cerrar sesión</button>
+          <div class="pilot-account-actions">
+            <button type="button" id="pilot-coach-password">Cambiar contraseña</button>
+            <button type="button" id="pilot-coach-logout">Cerrar sesión</button>
+          </div>
         </div>
         <form id="pilot-coach-invite">
           <h2>Invitar cliente</h2>
@@ -68,9 +87,15 @@
           <p>Vence en 48 horas. Comparte este enlace con el cliente para que active su cuenta.</p>
           <button type="button" id="pilot-copy-invite">Copiar enlace</button>
         </div>
+        <div id="pilot-coach-recovery" hidden>
+          <label>Enlace de recuperación <input id="pilot-recovery-url" type="text" readonly autocomplete="off"></label>
+          <p id="pilot-recovery-recipient"></p>
+          <p id="pilot-recovery-copy-status" role="status"></p>
+          <button type="button" id="pilot-copy-recovery">Copiar enlace de recuperación</button>
+        </div>
         <h2>Lista de clientes</h2>
         <p id="pilot-coach-status" role="status"></p>
-        <button type="button" id="pilot-coach-retry" hidden>Actualizar lista</button>
+        <button type="button" id="pilot-coach-retry">Actualizar lista</button>
         <ul id="pilot-client-list"></ul>
         <section id="pilot-coach-routine" aria-labelledby="pilot-routine-title" hidden>
           <div class="pilot-routine-header">
@@ -107,6 +132,12 @@
   const heading = gate.querySelector('h1');
   const message = gate.querySelector('[role="status"]');
   const login = document.getElementById('pilot-login');
+  const forgotPassword = document.getElementById('pilot-password-forgot');
+  const passwordRequest = document.getElementById('pilot-password-request');
+  const passwordReset = document.getElementById('pilot-password-reset');
+  const passwordBack = document.getElementById('pilot-password-back');
+  const recoverySession = document.getElementById('pilot-recovery-session');
+  const recoveryLogout = document.getElementById('pilot-recovery-logout');
   const onboarding = document.getElementById('pilot-onboarding');
   const onboardingLogout = document.getElementById('pilot-onboarding-logout');
   const retry = document.getElementById('pilot-auth-retry');
@@ -117,11 +148,16 @@
   const coach = document.getElementById('pilot-coach');
   const coachInvite = document.getElementById('pilot-coach-invite');
   const coachLogout = document.getElementById('pilot-coach-logout');
+  const coachPassword = document.getElementById('pilot-coach-password');
   const coachStatus = document.getElementById('pilot-coach-status');
   const coachRetry = document.getElementById('pilot-coach-retry');
   const clientList = document.getElementById('pilot-client-list');
   const inviteResult = document.getElementById('pilot-coach-link');
   const inviteUrl = document.getElementById('pilot-invite-url');
+  const recoveryResult = document.getElementById('pilot-coach-recovery');
+  const recoveryUrl = document.getElementById('pilot-recovery-url');
+  const recoveryRecipient = document.getElementById('pilot-recovery-recipient');
+  const recoveryCopyStatus = document.getElementById('pilot-recovery-copy-status');
   const routineEditor = document.getElementById('pilot-coach-routine');
   const routineHeading = document.getElementById('pilot-routine-title');
   const routineClose = document.getElementById('pilot-routine-close');
@@ -141,9 +177,33 @@
 
   const account = document.createElement('section');
   account.className = 'pilot-account';
-  account.innerHTML = '<p id="pilot-account-email"></p><button type="button">Cerrar sesión</button>';
+  account.innerHTML = `
+    <p id="pilot-account-email"></p>
+    <button type="button" id="pilot-client-password">Cambiar contraseña</button>
+    <button type="button" id="pilot-client-logout">Cerrar sesión</button>`;
   document.getElementById('drawer').append(account);
-  const logout = account.querySelector('button');
+  const logout = document.getElementById('pilot-client-logout');
+  const clientPassword = document.getElementById('pilot-client-password');
+  const passwordDialog = document.createElement('dialog');
+  passwordDialog.id = 'pilot-password-dialog';
+  passwordDialog.className = 'pilot-auth-card';
+  passwordDialog.setAttribute('aria-labelledby', 'pilot-password-title');
+  passwordDialog.innerHTML = `
+    <h2 id="pilot-password-title">Cambiar contraseña</h2>
+    <p id="pilot-password-status" role="status"></p>
+    <form>
+      <label>Contraseña actual <input name="currentPassword" type="password" autocomplete="current-password" maxlength="512" required autofocus></label>
+      <label>Nueva contraseña <input name="password" type="password" autocomplete="new-password" minlength="12" maxlength="512" required></label>
+      <label>Repite tu contraseña <input name="repeatPassword" type="password" autocomplete="new-password" minlength="12" maxlength="512" required></label>
+      <div class="pilot-account-actions">
+        <button type="submit">Guardar nueva contraseña</button>
+        <button type="button" class="pilot-secondary">Cancelar</button>
+      </div>
+    </form>`;
+  document.body.append(passwordDialog);
+  const passwordChange = passwordDialog.querySelector('form');
+  const passwordStatus = passwordDialog.querySelector('[role="status"]');
+  const passwordCancel = passwordDialog.querySelector('button[type="button"]');
   const sync = document.createElement('div');
   sync.className = 'pilot-sync';
   sync.hidden = true;
@@ -156,6 +216,11 @@
     gate.hidden = false;
     gate.classList.toggle('pilot-coach-open', stage === 'coach');
     login.hidden = stage !== 'login';
+    passwordRequest.hidden = stage !== 'password-request';
+    passwordReset.hidden = stage !== 'password-reset';
+    recoverySession.hidden = stage !== 'password-with-session';
+    passwordBack.hidden = !stage.startsWith('password-');
+    passwordBack.textContent = user ? 'Volver a mi cuenta' : 'Volver al inicio de sesión';
     onboarding.hidden = stage !== 'onboarding';
     acceptInvite.hidden = stage !== 'invite';
     inviteSession.hidden = stage !== 'invite-with-session';
@@ -167,6 +232,10 @@
       onboarding: 'Configura tu cuenta',
       invite: 'Activa tu cuenta',
       'invite-with-session': 'Invitación a StrengthLab',
+      'password-request': 'Recupera tu contraseña',
+      'password-requested': 'Solicitud recibida',
+      'password-reset': 'Crea una nueva contraseña',
+      'password-with-session': 'Recupera tu contraseña',
       coach: 'Clientes',
     }[stage] || 'Tu entrenamiento';
     message.textContent = text;
@@ -204,19 +273,30 @@
     return new URLSearchParams(location.hash.slice(1)).get('invitar');
   }
 
-  function clearInvite() {
+  function readRecovery() {
+    return new URLSearchParams(location.hash.slice(1)).get('recuperar');
+  }
+
+  function clearAuthLink() {
+    recoveryToken = null;
     inviteToken = null;
     history.replaceState(history.state, '', location.pathname + location.search);
   }
 
   function revealApp() {
     appRevealed = true;
-    if (inviteToken !== null || !user?.onboarded || user.role === 'coach') return;
+    if (inviteToken !== null || recoveryToken !== null || !user?.onboarded || user.role === 'coach') return;
     gate.hidden = true;
     root.classList.remove('pilot-locked');
   }
 
   function showCurrentRoute() {
+    if (recoveryToken !== null) {
+      root.classList.add('pilot-locked');
+      if (user) show('password-with-session', 'Cierra tu sesión para usar el enlace de recuperación.');
+      else show('password-reset', 'Elige una contraseña de al menos 12 caracteres.');
+      return;
+    }
     if (inviteToken !== null) {
       root.classList.add('pilot-locked');
       if (user) show('invite-with-session', 'Ya tienes una sesión abierta. Ciérrala para usar esta invitación.');
@@ -224,7 +304,14 @@
       return;
     }
     if (!user) {
-      show('login', 'Inicia sesión con la cuenta que te asignó tu entrenador.');
+      let passwordChanged;
+      try {
+        passwordChanged = sessionStorage.getItem('strengthlab-password-changed');
+        sessionStorage.removeItem('strengthlab-password-changed');
+      } catch {}
+      show('login', passwordChanged
+        ? 'Contraseña actualizada. Inicia sesión con tu nueva contraseña.'
+        : 'Inicia sesión con la cuenta que te asignó tu entrenador.');
       return;
     }
     if (user.role === 'coach') {
@@ -288,6 +375,9 @@
     confirmed.clear();
     conflicts.clear();
     hideIssuedInvite();
+    hideIssuedRecovery();
+    passwordDialog.close();
+    passwordChange.reset();
     clientList.replaceChildren();
     saveBeforeExit = () => {};
     hasAppChanges = () => false;
@@ -323,6 +413,141 @@
     }
   });
 
+  forgotPassword.addEventListener('click', () => {
+    login.elements.password.value = '';
+    passwordRequest.elements.email.value = login.elements.email.value;
+    show('password-request', 'Escribe el correo que usas para entrar a StrengthLab.');
+    passwordRequest.elements.email.focus();
+  });
+
+  passwordRequest.addEventListener('submit', async event => {
+    event.preventDefault();
+    const submit = passwordRequest.querySelector('button');
+    if (submit.disabled) return;
+    submit.disabled = true;
+    passwordBack.disabled = true;
+    try {
+      await request('password/request', 'POST', {email: passwordRequest.elements.email.value.trim()});
+      if (!passwordRequest.hidden) {
+        show('password-requested', 'Si hay una cuenta activa con ese correo, tu entrenador verá la solicitud y podrá compartirte un enlace.');
+      }
+      passwordRequest.reset();
+    } catch {
+      if (!passwordRequest.hidden) message.textContent = 'No pudimos enviar la solicitud. Inténtalo de nuevo en unos minutos.';
+    } finally {
+      submit.disabled = false;
+      passwordBack.disabled = false;
+      if (!passwordBack.hidden && passwordRequest.hidden) passwordBack.focus();
+    }
+  });
+
+  passwordReset.addEventListener('submit', async event => {
+    event.preventDefault();
+    const {password, repeatPassword} = passwordReset.elements;
+    if (password.value !== repeatPassword.value) {
+      message.textContent = 'Las contraseñas deben coincidir.';
+      repeatPassword.focus();
+      return;
+    }
+    const token = recoveryToken;
+    const submit = passwordReset.querySelector('button');
+    if (submit.disabled || token === null) return;
+    submit.disabled = true;
+    passwordBack.disabled = true;
+    try {
+      await request('password/reset', 'POST', {token, password: password.value});
+      if (recoveryToken !== token) return;
+      clearAuthLink();
+      show('login', 'Contraseña actualizada. Inicia sesión con tu nueva contraseña.');
+      login.elements.email.focus();
+    } catch (error) {
+      if (recoveryToken !== token) return;
+      if (error.code === 'invalid_password_link') {
+        clearAuthLink();
+        show('login', 'Este enlace venció o ya fue usado. Solicita un enlace nuevo.');
+        forgotPassword.focus();
+      } else {
+        message.textContent = error.code === 'invalid_password'
+          ? 'Elige una contraseña de 12 a 512 caracteres.'
+          : 'No pudimos guardar tu contraseña. Inténtalo de nuevo.';
+      }
+    } finally {
+      passwordReset.reset();
+      submit.disabled = false;
+      passwordBack.disabled = false;
+    }
+  });
+
+  passwordBack.addEventListener('click', () => {
+    if (recoveryToken !== null) clearAuthLink();
+    passwordRequest.reset();
+    passwordReset.reset();
+    showCurrentRoute();
+    if (!login.hidden) login.elements.email.focus();
+  });
+
+  function openPasswordChange() {
+    passwordChange.reset();
+    passwordStatus.textContent = 'Usa una contraseña de al menos 12 caracteres. Tendrás que volver a iniciar sesión en tus dispositivos.';
+    passwordDialog.showModal();
+  }
+
+  clientPassword.addEventListener('click', openPasswordChange);
+  coachPassword.addEventListener('click', openPasswordChange);
+  passwordCancel.addEventListener('click', () => passwordDialog.close());
+  passwordDialog.addEventListener('keydown', event => {
+    if (event.key === 'Escape') event.stopPropagation();
+  });
+  passwordDialog.addEventListener('cancel', event => {
+    if (passwordCancel.disabled) event.preventDefault();
+  });
+  passwordDialog.addEventListener('close', () => passwordChange.reset());
+
+  passwordChange.addEventListener('submit', async event => {
+    event.preventDefault();
+    const {currentPassword, password, repeatPassword} = passwordChange.elements;
+    if (password.value !== repeatPassword.value) {
+      passwordStatus.textContent = 'Las contraseñas deben coincidir.';
+      repeatPassword.focus();
+      return;
+    }
+    const submit = passwordChange.querySelector('[type="submit"]');
+    if (submit.disabled) return;
+    if (routineBusy || routineDirty()) {
+      passwordStatus.textContent = 'Guarda los cambios en la rutina antes de cambiar la contraseña.';
+      return;
+    }
+    submit.disabled = true;
+    passwordCancel.disabled = true;
+    try {
+      saveBeforeExit();
+      await flush();
+      if (!user) return;
+      if (pending.size) {
+        passwordStatus.textContent = 'Sincroniza los cambios pendientes de tu registro antes de cambiar la contraseña.';
+        return;
+      }
+      await request('password/change', 'POST', {currentPassword: currentPassword.value, password: password.value});
+      try { sessionStorage.setItem('strengthlab-password-changed', '1'); } catch {}
+      accountChanged(null);
+      lockAndReload();
+    } catch (error) {
+      if (isSessionChange(error)) lockAndReload();
+      else if (error.code === 'invalid_current_password') {
+        passwordStatus.textContent = 'La contraseña actual no coincide.';
+        currentPassword.value = '';
+        currentPassword.focus();
+      } else {
+        passwordStatus.textContent = error.code === 'invalid_password'
+          ? 'Elige una contraseña de 12 a 512 caracteres.'
+          : 'No pudimos cambiar tu contraseña. Inténtalo de nuevo.';
+      }
+    } finally {
+      submit.disabled = false;
+      passwordCancel.disabled = false;
+    }
+  });
+
   acceptInvite.addEventListener('submit', async event => {
     event.preventDefault();
     const {password, repeatPassword} = acceptInvite.elements;
@@ -335,7 +560,7 @@
     submit.disabled = true;
     try {
       const payload = await request('invite/accept', 'POST', {token: inviteToken, password: password.value});
-      clearInvite();
+      clearAuthLink();
       adopt(payload);
       accountChanged(user.email);
     } catch (error) {
@@ -354,14 +579,16 @@
   });
 
   inviteBack.addEventListener('click', () => {
-    clearInvite();
+    clearAuthLink();
     acceptInvite.reset();
     showCurrentRoute();
   });
 
   window.addEventListener('hashchange', () => {
     inviteToken = readInvite();
+    recoveryToken = readRecovery();
     acceptInvite.reset();
+    passwordReset.reset();
     showCurrentRoute();
   });
 
@@ -377,6 +604,25 @@
     issuedClientId = client.id;
     inviteUrl.value = link.href;
     inviteResult.hidden = false;
+  }
+
+  function hideIssuedRecovery() {
+    recoveryClientId = undefined;
+    recoveryUrl.value = '';
+    recoveryRecipient.textContent = '';
+    recoveryCopyStatus.textContent = '';
+    recoveryResult.hidden = true;
+  }
+
+  function showIssuedRecovery(client, token) {
+    const link = new URL(location.pathname, location.origin);
+    link.hash = new URLSearchParams({recuperar: token}).toString();
+    recoveryClientId = client.id;
+    recoveryUrl.value = link.href;
+    recoveryRecipient.textContent = 'Vence en 60 minutos y solo se puede usar una vez. Compártelo con ' + client.email + '.';
+    recoveryCopyStatus.textContent = '';
+    recoveryResult.hidden = false;
+    document.getElementById('pilot-copy-recovery').focus();
   }
 
   function clientStatus(status) {
@@ -414,11 +660,20 @@
       status.className = 'pilot-client-status';
       status.dataset.status = client.status;
       identity.append(status);
+      if (client.status === 'active' && client.passwordRequested) {
+        const passwordRequested = document.createElement('span');
+        passwordRequested.className = 'pilot-password-requested';
+        passwordRequested.textContent = 'Solicitó recuperar su contraseña';
+        identity.append(passwordRequested);
+      }
       const actions = document.createElement('div');
       actions.className = 'pilot-client-actions';
       actions.append(clientAction('Asignar rutina', client.email, button => openRoutine(client, button)));
       if (client.status === 'invited') {
         actions.append(clientAction('Generar otro enlace', client.email, button => reissue(client, button)));
+      }
+      if (client.status === 'active') {
+        actions.append(clientAction('Generar enlace de recuperación', client.email, button => issueRecovery(client, button)));
       }
       if (client.status === 'active' || client.status === 'invited' || client.status === 'suspended') {
         const active = client.status === 'suspended';
@@ -602,11 +857,14 @@
 
   async function refreshClients(successMessage) {
     const refresh = ++clientRefresh;
-    coachRetry.hidden = true;
+    coachRetry.disabled = true;
     if (!successMessage) coachStatus.textContent = 'Cargando clientes…';
     try {
       const {clients} = await request('coach/clients');
       if (user?.role !== 'coach' || refresh !== clientRefresh) return;
+      if (recoveryClientId && !clients.some(client => client.id === recoveryClientId && client.status === 'active')) {
+        hideIssuedRecovery();
+      }
       renderClients(clients);
       coachStatus.textContent = successMessage || (clients.length ? '' : 'Todavía no tienes clientes.');
     } catch (error) {
@@ -616,8 +874,9 @@
         coachStatus.textContent = successMessage
           ? successMessage + ' La lista está pendiente de actualizar.'
           : 'No pudimos cargar la lista de clientes.';
-        coachRetry.hidden = false;
       }
+    } finally {
+      if (refresh === clientRefresh) coachRetry.disabled = false;
     }
   }
 
@@ -654,6 +913,7 @@
     coachAction(button, async () => {
       await request('coach/access', 'POST', {clientId: client.id, active});
       if (issuedClientId === client.id) hideIssuedInvite();
+      if (recoveryClientId === client.id) hideIssuedRecovery();
       await refreshClients(active ? 'Acceso reactivado.' : 'Acceso suspendido.');
     }, 'No pudimos actualizar el acceso. Inténtalo de nuevo.');
   }
@@ -667,16 +927,30 @@
     }, 'No pudimos generar otro enlace. Actualiza la lista e inténtalo de nuevo.');
   }
 
+  function issueRecovery(client, button) {
+    coachAction(button, async () => {
+      const {client: updated, token} = await request('coach/password-link', 'POST', {clientId: client.id});
+      showIssuedRecovery(updated, token);
+      await refreshClients('Enlace de recuperación generado para ' + updated.email + '.');
+    }, 'No pudimos generar el enlace. Actualiza la lista e inténtalo de nuevo.');
+  }
+
   coachRetry.addEventListener('click', () => refreshClients());
-  document.getElementById('pilot-copy-invite').addEventListener('click', async () => {
+  async function copyCoachLink(input, status) {
     try {
-      await navigator.clipboard.writeText(inviteUrl.value);
-      coachStatus.textContent = 'Enlace copiado.';
+      await navigator.clipboard.writeText(input.value);
+      status.textContent = 'Enlace copiado.';
     } catch {
-      inviteUrl.focus();
-      inviteUrl.select();
-      coachStatus.textContent = 'Selecciona y copia el enlace.';
+      input.focus();
+      input.select();
+      status.textContent = 'Selecciona y copia el enlace.';
     }
+  }
+  document.getElementById('pilot-copy-invite').addEventListener('click', () => {
+    copyCoachLink(inviteUrl, coachStatus);
+  });
+  document.getElementById('pilot-copy-recovery').addEventListener('click', () => {
+    copyCoachLink(recoveryUrl, recoveryCopyStatus);
   });
 
   onboarding.addEventListener('submit', async event => {
@@ -774,6 +1048,7 @@
   logout.addEventListener('click', exit);
   onboardingLogout.addEventListener('click', exit);
   inviteLogout.addEventListener('click', exit);
+  recoveryLogout.addEventListener('click', exit);
   coachLogout.addEventListener('click', exit);
   retry.addEventListener('click', checkSession);
   syncRetry.addEventListener('click', flush);

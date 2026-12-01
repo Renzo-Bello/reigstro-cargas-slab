@@ -3,6 +3,8 @@ import { demoAccounts } from './fixtures.mjs';
 const encoder = new TextEncoder();
 const sessionSeconds = 7 * 24 * 60 * 60;
 const inviteSeconds = 48 * 60 * 60;
+const passwordLinkSeconds = 60 * 60;
+const passwordRequestWindow = 5 * 60;
 const loginWindow = 10 * 60;
 const loginAttempts = 20;
 const maxValueBytes = 1_000_000;
@@ -38,6 +40,12 @@ function json(body, status = 200, headers) {
 
 function invalid(code, message) {
   return new ApiError(400, code, message);
+}
+
+function validateNewPassword(password) {
+  if (typeof password !== 'string' || password.length < 12 || password.length > 512) {
+    throw invalid('invalid_password', 'Usa entre 12 y 512 caracteres para tu contraseña.');
+  }
 }
 
 function sessionRequired() {
@@ -297,6 +305,92 @@ async function login(request, env, url) {
   return issueSession(request, db, url, user, rejected);
 }
 
+async function requestPassword(request, env) {
+  const email = normalizeEmail((await readJson(request)).email);
+  if (email) {
+    await env.DB.prepare(`
+      INSERT INTO pilot_password_resets (user_id, auth_epoch, requested_at)
+      SELECT id, auth_epoch, unixepoch() FROM pilot_users
+      WHERE email = ? AND role = 'client' AND status = 'active' AND credentials_ready = 1
+      ON CONFLICT (user_id) DO UPDATE SET
+        requested_at = excluded.requested_at,
+        token_hash = CASE WHEN auth_epoch = excluded.auth_epoch THEN token_hash END,
+        expires_at = CASE WHEN auth_epoch = excluded.auth_epoch THEN expires_at END,
+        auth_epoch = excluded.auth_epoch
+      WHERE auth_epoch <> excluded.auth_epoch OR requested_at IS NULL OR requested_at <= unixepoch() - ?
+    `).bind(email, passwordRequestWindow).run();
+  }
+  return json({ ok: true });
+}
+
+function passwordChangeIdentity(userId) {
+  return `password-change:${userId}`;
+}
+
+async function rotatePassword(db, url, user, password, guard, parameters) {
+  const salt = randomHex(16);
+  const passwordHash = await hashPassword(password, salt);
+  const replaced = `EXISTS (
+    SELECT 1 FROM pilot_users WHERE id = ? AND password_salt = ? AND auth_epoch = ?
+  )`;
+  const newCredentials = [user.id, salt, user.auth_epoch + 1];
+  const results = await db.batch([
+    db.prepare(`
+      UPDATE pilot_users
+      SET password_salt = ?, password_hash = ?, auth_epoch = auth_epoch + 1
+      WHERE id = ? AND auth_epoch = ? AND status = 'active' AND credentials_ready = 1 AND ${guard}
+    `).bind(salt, passwordHash, user.id, user.auth_epoch, ...parameters),
+    db.prepare(`DELETE FROM pilot_sessions WHERE user_id = ? AND ${replaced}`).bind(user.id, ...newCredentials),
+    db.prepare(`DELETE FROM pilot_password_resets WHERE user_id = ? AND ${replaced}`)
+      .bind(user.id, ...newCredentials),
+    db.prepare(`DELETE FROM pilot_login_limits WHERE identity IN (?, ?) AND ${replaced}`)
+      .bind(user.id, passwordChangeIdentity(user.id), ...newCredentials),
+  ]);
+  if (results[0].meta.changes !== 1) return null;
+  return json({ ok: true }, 200, { 'Set-Cookie': sessionCookie(url) });
+}
+
+async function resetPassword(request, env, url) {
+  const db = env.DB;
+  const { token, password } = await readJson(request);
+  const rejected = new ApiError(410, 'invalid_password_link', 'El enlace venció o ya se usó. Solicita uno nuevo.');
+  if (typeof token !== 'string' || !tokenPattern.test(token)) throw rejected;
+  const tokenHash = await sha256(token);
+  const validLink = `EXISTS (
+    SELECT 1 FROM pilot_password_resets
+    WHERE user_id = pilot_users.id AND auth_epoch = pilot_users.auth_epoch
+      AND token_hash = ? AND expires_at > unixepoch()
+  )`;
+  const user = await db.prepare(`
+    SELECT id, auth_epoch FROM pilot_users
+    WHERE role = 'client' AND status = 'active' AND credentials_ready = 1 AND ${validLink}
+  `).bind(tokenHash).first();
+  if (!user) throw rejected;
+  validateNewPassword(password);
+  const response = await rotatePassword(db, url, user, password, `role = 'client' AND ${validLink}`, [tokenHash]);
+  if (!response) throw rejected;
+  return response;
+}
+
+async function changePassword(request, env, url) {
+  const db = env.DB;
+  const session = await requireSession(request, db, url);
+  const { currentPassword, password } = await readJson(request, 8192);
+  validateNewPassword(password);
+  const rejected = invalid('invalid_current_password', 'La contraseña actual no coincide.');
+  if (typeof currentPassword !== 'string' || !currentPassword || currentPassword.length > 512) throw rejected;
+  const user = await findUser(db, session.email);
+  if (user?.id !== session.id || user.status !== 'active' || user.credentials_ready !== 1) throw sessionRequired();
+  await throttleLogin(db, passwordChangeIdentity(user.id));
+  if (!equalDigests(user.password_hash, await hashPassword(currentPassword, user.password_salt))) throw rejected;
+  const response = await rotatePassword(db, url, user, password, `
+    password_salt = ? AND password_hash = ? AND EXISTS (SELECT 1 ${activeSession} AND account.id = ?)
+  `, [user.password_salt, user.password_hash, session.token_hash, user.id]);
+  if (response) return response;
+  await requireSession(request, db, url);
+  throw new ApiError(409, 'password_changed', 'La contraseña cambió. Vuelve a iniciar sesión.');
+}
+
 async function getSession(request, env, url) {
   const user = await requireSession(request, env.DB, url);
   if (url.searchParams.get('check') === '1') return json({ user: publicUser(user) });
@@ -370,7 +464,10 @@ async function putState(request, env, url) {
   return json({ version: result.version });
 }
 
-const clientFields = 'id, email, username, status';
+const clientFields = `id, email, username, status, EXISTS (
+  SELECT 1 FROM pilot_password_resets
+  WHERE user_id = pilot_users.id AND auth_epoch = pilot_users.auth_epoch AND requested_at IS NOT NULL
+) AS passwordRequested`;
 
 async function coachClients(request, env, url) {
   const coach = await requireSession(request, env.DB, url, 'coach');
@@ -591,6 +688,28 @@ async function coachReissue(request, env, url) {
   return json({ client: await getClient(db, coach, id), token });
 }
 
+async function coachPasswordLink(request, env, url) {
+  const db = env.DB;
+  const coach = await requireSession(request, db, url, 'coach');
+  const id = readClientId((await readJson(request)).clientId);
+  const token = randomHex(32);
+  const tokenHash = await sha256(token);
+  const result = await db.prepare(`
+    INSERT INTO pilot_password_resets (user_id, auth_epoch, token_hash, expires_at)
+    SELECT id, auth_epoch, ?, unixepoch() + ? FROM pilot_users
+    WHERE id = ? AND role = 'client' AND status = 'active' AND credentials_ready = 1 AND ${activeCoachSession}
+    ON CONFLICT (user_id) DO UPDATE SET auth_epoch = excluded.auth_epoch, requested_at = NULL,
+      token_hash = excluded.token_hash, expires_at = excluded.expires_at
+    RETURNING user_id
+  `).bind(tokenHash, passwordLinkSeconds, id, coach.token_hash).first();
+  if (!result) {
+    await requireSession(request, db, url, 'coach');
+    await getClient(db, coach, id);
+    throw new ApiError(409, 'client_not_active', 'La cuenta del cliente debe estar activa.');
+  }
+  return json({ client: await getClient(db, coach, id), token });
+}
+
 async function coachAccess(request, env, url) {
   const db = env.DB;
   const coach = await requireSession(request, db, url, 'coach');
@@ -617,6 +736,7 @@ async function coachAccess(request, env, url) {
       `).bind(id, coach.token_hash),
       db.prepare(`DELETE FROM pilot_sessions WHERE ${target}`).bind(id, coach.token_hash),
       db.prepare(`DELETE FROM pilot_invites WHERE ${target}`).bind(id, coach.token_hash),
+      db.prepare(`DELETE FROM pilot_password_resets WHERE ${target}`).bind(id, coach.token_hash),
     ]);
   }
   await requireSession(request, db, url, 'coach');
@@ -628,9 +748,7 @@ async function acceptInvite(request, env, url) {
   const { token, password } = await readJson(request);
   const rejected = new ApiError(410, 'invalid_invite', 'El enlace venció o ya no está disponible. Solicita un nuevo enlace.');
   if (typeof token !== 'string' || !tokenPattern.test(token)) throw rejected;
-  if (typeof password !== 'string' || password.length < 12 || password.length > 512) {
-    throw invalid('invalid_password', 'Usa entre 12 y 512 caracteres para tu contraseña.');
-  }
+  validateNewPassword(password);
   const inviteHash = await sha256(token);
   const user = await db.prepare(`
     SELECT u.id, u.auth_epoch FROM pilot_invites i JOIN pilot_users u ON u.id = i.user_id
@@ -663,6 +781,9 @@ const routes = new Map([
   ['/api/session', ['GET', getSession]],
   ['/api/login', ['POST', login]],
   ['/api/logout', ['POST', logout]],
+  ['/api/password/request', ['POST', requestPassword]],
+  ['/api/password/reset', ['POST', resetPassword]],
+  ['/api/password/change', ['POST', changePassword]],
   ['/api/onboarding', ['PUT', onboard]],
   ['/api/state', ['PUT', putState]],
   ['/api/coach/clients', ['GET', coachClients]],
@@ -670,6 +791,7 @@ const routes = new Map([
   ['/api/coach/invite', ['POST', coachInvite]],
   ['/api/coach/access', ['POST', coachAccess]],
   ['/api/coach/reissue', ['POST', coachReissue]],
+  ['/api/coach/password-link', ['POST', coachPasswordLink]],
   ['/api/invite/accept', ['POST', acceptInvite]],
 ]);
 

@@ -36,3 +36,5 @@ wrangler deploy --config wrangler.personal.jsonc --secrets-file .env.personal
 ```
 
 Para trasladar un historial de entrenamiento, descarga el respaldo JSON de la cuenta anterior y restáuralo en la cuenta nueva desde **Progreso → Datos**. Emite enlaces de activación desde el panel del nuevo dominio.
+
+Un cliente que olvida su contraseña puede pedir recuperación en el inicio de sesión. En **Clientes**, el entrenador genera y comparte un enlace de un solo uso, válido durante una hora. Las cuentas con sesión iniciada pueden cambiar su contraseña desde su menú. Recuperar o cambiar la contraseña cierra las sesiones anteriores.
