@@ -127,6 +127,14 @@ html,body {width:100%;min-width:0;overflow-x:hidden;overflow-x:clip}
 .install-nudge span {font:400 10px var(--font-body);color:var(--text-mid);margin-top:3px}
 .install-nudge button {border:0;border-radius:9px;background:var(--gold);color:var(--dark);font:600 11px var(--font-body);padding:10px 13px;min-height:40px}
 .install-nudge .install-nudge-close {background:transparent;color:var(--text-mid);font-size:19px;padding:4px 7px}
+/* Pantalla completa: botón del encabezado (solo donde el navegador lo permite) */
+.btn-fullscreen {flex-shrink:0;display:flex;align-items:center;justify-content:center;width:38px;height:44px;padding:0;border:0;border-radius:12px;background:transparent;color:var(--text-dim);cursor:pointer;-webkit-tap-highlight-color:transparent}
+.btn-fullscreen[hidden] {display:none}
+.btn-fullscreen svg {width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.btn-fullscreen .fs-exit,.btn-fullscreen[aria-pressed="true"] .fs-enter {display:none}
+.btn-fullscreen[aria-pressed="true"] .fs-exit {display:block}
+.btn-fullscreen:hover,.btn-fullscreen[aria-pressed="true"] {color:var(--gold);background:var(--gold-glow)}
+.btn-fullscreen:focus-visible {outline:2px solid var(--gold);outline-offset:2px}
 @keyframes installNudgeIn {from{opacity:0;transform:translate(-50%,10px)}to{opacity:1;transform:translate(-50%,0)}}
 .serie-hevy-row.serie-done {animation:serieDone .22s ease-out}
 .serie-hevy-row.serie-done .num-inner {box-shadow:0 0 0 3px rgba(201,169,110,.12)}

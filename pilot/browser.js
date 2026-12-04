@@ -63,6 +63,7 @@
       </div>
       <button type="button" id="pilot-password-back" class="pilot-auth-link" hidden>Volver al inicio de sesión</button>
       <section id="pilot-coach" aria-label="Gestionar clientes" hidden>
+        <div class="pilot-coach-side">
         <div class="pilot-coach-account">
           <p id="pilot-coach-email"></p>
           <div class="pilot-account-actions">
@@ -97,6 +98,8 @@
         <p id="pilot-coach-status" role="status"></p>
         <button type="button" id="pilot-coach-retry">Actualizar lista</button>
         <ul id="pilot-client-list"></ul>
+        </div>
+        <div class="pilot-coach-main">
         <section id="pilot-coach-routine" aria-labelledby="pilot-routine-title" hidden>
           <div class="pilot-routine-header">
             <div>
@@ -105,6 +108,7 @@
             </div>
             <button id="pilot-routine-close" type="button">Volver a clientes</button>
           </div>
+          <div class="pilot-routine-setup">
           <section class="pilot-schedule" aria-labelledby="pilot-schedule-title">
             <h3 id="pilot-schedule-title">1. Días que entrena</h3>
             <div id="pilot-schedule-days" class="pilot-schedule-days" role="group" aria-labelledby="pilot-schedule-title"></div>
@@ -121,6 +125,7 @@
               <label class="pilot-routine-weekday">Día <select name="day"><option value="1">Lunes</option></select></label>
             </fieldset>
           </form>
+          </div>
           <p id="pilot-routine-status" role="status"></p>
           <button type="button" id="pilot-routine-reload" hidden>Volver a cargar el día</button>
           <form id="pilot-routine-form" hidden>
@@ -178,6 +183,8 @@
             </div>
           </section>
         </section>
+        <p class="pilot-coach-empty">Elige un cliente de la lista y pulsa «Asignar rutina».</p>
+        </div>
       </section>
       <button type="button" id="pilot-auth-retry" hidden>Reintentar</button>
     </div>`;

@@ -3379,8 +3379,8 @@ body.light-mode .exercise-replacements summary { color:#765823; }
 body.light-mode #journeyPercent {color:#765823;}
 @media(prefers-reduced-motion:reduce) {#journeyFill,#journeyNext {transition:none;}}
 </style>
-<link rel="stylesheet" href="assets/app-enhancements.css?v=20261204-rutina-excel">
-<link rel="stylesheet" href="pilot/browser.css?v=dia-2">
+<link rel="stylesheet" href="assets/app-enhancements.css?v=20261204-pantalla">
+<link rel="stylesheet" href="pilot/browser.css?v=pantalla-1">
 <style>
 .home .home-nutrition {margin-top:18px;}
 .home .home-nutrition .home-card-heading {margin-bottom:10px;}
@@ -3673,6 +3673,10 @@ body.light-mode #journeyPercent {color:#765823;}
       <span class="slab-mark slab-brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12v8M9 9v14M23 9v14M27 12v8M9 16h14"/><path d="m13 12 3-3 3 3"/></svg></span><h1 id="pageTitle">STRENGTHLAB</h1>
       <p id="topbarSub">by @rennzolifts</p>
     </div>
+    <button class="btn-fullscreen" id="btnFullscreen" type="button" aria-label="Pantalla completa" title="Pantalla completa" aria-pressed="false" hidden>
+      <svg class="fs-enter" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg>
+      <svg class="fs-exit" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></svg>
+    </button>
     <button class="btn-hoy" id="btnHoy" title="Ir al día de hoy">
       <span class="hoy-label">Hoy</span>
       <span class="hoy-date" id="btnHoyDate">—</span>
@@ -4286,8 +4290,8 @@ body.light-mode #journeyPercent {color:#765823;}
 
 <script src="assets/muscle-atlas-data.js?v=20261125-atlas"></script>
 <script src="assets/exercise-muscles.js"></script>
-<script src="pilot/rutina-excel.js?v=dia-2"></script>
-<script src="pilot/browser.js?v=dia-2"></script>
+<script src="pilot/rutina-excel.js?v=pantalla-1"></script>
+<script src="pilot/browser.js?v=pantalla-1"></script>
 <script>
   /* ── MODAL IMAGEN EJERCICIO ── */
   window.openExImg = function(imgUrl, nombre, musculo) {
@@ -9429,7 +9433,7 @@ body.light-mode #journeyPercent {color:#765823;}
   } catch(e) {}
 })();
 </script>
-<script src="assets/app-enhancements.js?v=20261129-registro-ui"></script>
+<script src="assets/app-enhancements.js?v=20261204-pantalla"></script>
 </body>
 </html>
   <!-- ═══════════════════════════════════════

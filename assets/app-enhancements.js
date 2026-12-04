@@ -58,16 +58,62 @@
     } catch (e) {}
   }, 120);
 
+  // Pantalla completa. Instalada, la app ya abre sin las barras del navegador (manifest).
+  // En el navegador, el botón del encabezado la activa donde se puede (Android, computadora, iPad).
+  var root = document.documentElement;
+  var fullscreenButton = document.getElementById('btnFullscreen');
+  var canFullscreen = Boolean(document.fullscreenEnabled || document.webkitFullscreenEnabled);
+  var installedMode = window.matchMedia('(display-mode: fullscreen), (display-mode: standalone)');
+  function fullscreenElement() { return document.fullscreenElement || document.webkitFullscreenElement; }
+  function updateFullscreenButton() {
+    if (!fullscreenButton) return;
+    var on = Boolean(fullscreenElement());
+    fullscreenButton.hidden = !canFullscreen || (!on && installedMode.matches);
+    fullscreenButton.setAttribute('aria-pressed', on ? 'true' : 'false');
+    fullscreenButton.setAttribute('aria-label', on ? 'Salir de pantalla completa' : 'Pantalla completa');
+    fullscreenButton.title = on ? 'Salir de pantalla completa' : 'Pantalla completa';
+  }
+  if (fullscreenButton) {
+    fullscreenButton.addEventListener('click', function () {
+      var result;
+      if (fullscreenElement()) result = (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+      else result = (root.requestFullscreen || root.webkitRequestFullscreen).call(root, { navigationUI: 'hide' });
+      if (result && typeof result.catch === 'function') result.catch(function () {});
+    });
+    document.addEventListener('fullscreenchange', updateFullscreenButton);
+    document.addEventListener('webkitfullscreenchange', updateFullscreenButton);
+    if (installedMode.addEventListener) installedMode.addEventListener('change', updateFullscreenButton);
+    updateFullscreenButton();
+  }
+
+  // En iPhone no hay botón de pantalla completa: se logra añadiéndola a la pantalla de inicio.
+  var isIos = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  var iosHintKey = 'slab-ios-fullscreen-hint';
+  var iosHintSeen = false;
+  try { iosHintSeen = localStorage.getItem(iosHintKey) === '1'; } catch (e) {}
+  if (isIos && !canFullscreen && navigator.standalone !== true && !installedMode.matches && !iosHintSeen) {
+    var iosHint = document.createElement('aside');
+    iosHint.id = 'installNudge';
+    iosHint.className = 'install-nudge';
+    iosHint.setAttribute('aria-label', 'Ver StrengthLab a pantalla completa');
+    iosHint.innerHTML = '<div><strong>Úsala a pantalla completa</strong><span>Toca Compartir y luego «Añadir a pantalla de inicio». Ábrela desde ese ícono.</span></div><button type="button" class="install-nudge-close" aria-label="Cerrar">×</button>';
+    iosHint.querySelector('.install-nudge-close').addEventListener('click', function () {
+      try { localStorage.setItem(iosHintKey, '1'); } catch (e) {}
+      iosHint.remove();
+    });
+    document.body.appendChild(iosHint);
+  }
+
   var installPrompt = null;
   window.addEventListener('beforeinstallprompt', function (event) {
     event.preventDefault();
     installPrompt = event;
-    if (window.matchMedia('(display-mode: standalone)').matches || document.getElementById('installNudge')) return;
+    if (installedMode.matches || document.getElementById('installNudge')) return;
     var nudge = document.createElement('aside');
     nudge.id = 'installNudge';
     nudge.className = 'install-nudge';
     nudge.setAttribute('aria-label', 'Instalar StrengthLab');
-    nudge.innerHTML = '<div><strong>StrengthLab en tu pantalla</strong><span>Abre tu registro como una app.</span></div><button type="button" id="installNudgeButton">Instalar</button><button type="button" class="install-nudge-close" aria-label="Cerrar">×</button>';
+    nudge.innerHTML = '<div><strong>StrengthLab en tu pantalla</strong><span>Instálala y ábrela a pantalla completa, como una app.</span></div><button type="button" id="installNudgeButton">Instalar</button><button type="button" class="install-nudge-close" aria-label="Cerrar">×</button>';
     document.body.appendChild(nudge);
     nudge.querySelector('#installNudgeButton').addEventListener('click', async function () {
       if (!installPrompt) return;
