@@ -60,6 +60,7 @@ test('blocked localStorage does not prevent initialization migration from return
 });
 test('progress refresh preserves the day list used by add/delete controls', () => {
   const c = vm.createContext({ STATE: {data: {}, month: 1, week: 1, day: 1},
+    trainingDays: [1, 2, 3, 4, 5], WEEKDAY_NAMES_LONG: ['', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes'],
     document: {getElementById: () => element()} });
   vm.runInContext(section('  function dayKey(', '  function ensureRecords(') +
     section('  function sessionProgressState(', '  function renderExercises('), c);

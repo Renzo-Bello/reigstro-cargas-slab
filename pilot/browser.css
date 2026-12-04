@@ -504,3 +504,57 @@ html.pilot-locked body > :not(#pilot-auth, #pilot-password-dialog, script, noscr
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* ── Pasos del panel: días que entrena, semana y día, tipo de día, ejercicios ── */
+.pilot-schedule {
+  display: grid;
+  gap: 8px;
+  margin: 14px 0 4px;
+}
+
+.pilot-schedule h3,
+.pilot-routine-step {
+  margin: 0;
+  font-size: 15px;
+}
+
+.pilot-routine-step {
+  margin: 16px 0 8px;
+}
+
+#pilot-routine-slot .pilot-routine-step {
+  margin-top: 8px;
+}
+
+.pilot-schedule-days {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+#pilot-coach-routine .pilot-schedule-days .pilot-suggest-chip {
+  min-width: 52px;
+}
+
+.pilot-schedule-status {
+  margin: 0;
+  color: var(--text-mid);
+  font-size: 13px;
+}
+
+.pilot-schedule-status:empty,
+#pilot-schedule-save[hidden] {
+  display: none;
+}
+
+#pilot-schedule-save {
+  justify-self: start;
+}
+
+.pilot-routine-weekday {
+  grid-column: 1 / -1;
+}
+
+#pilot-coach-routine #pilot-import {
+  margin-top: 22px;
+}

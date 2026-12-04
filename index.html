@@ -740,7 +740,7 @@
 
   /* ── DAY STRIP ── */
   .day-strip {
-    display: grid; grid-template-columns: repeat(5, 1fr);
+    display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr);
     gap: 4px; margin-bottom: 14px;
   }
   .day-btn {
@@ -3380,7 +3380,7 @@ body.light-mode #journeyPercent {color:#765823;}
 @media(prefers-reduced-motion:reduce) {#journeyFill,#journeyNext {transition:none;}}
 </style>
 <link rel="stylesheet" href="assets/app-enhancements.css?v=20261204-rutina-excel">
-<link rel="stylesheet" href="pilot/browser.css?v=dia-1">
+<link rel="stylesheet" href="pilot/browser.css?v=dia-2">
 <style>
 .home .home-nutrition {margin-top:18px;}
 .home .home-nutrition .home-card-heading {margin-bottom:10px;}
@@ -4286,8 +4286,8 @@ body.light-mode #journeyPercent {color:#765823;}
 
 <script src="assets/muscle-atlas-data.js?v=20261125-atlas"></script>
 <script src="assets/exercise-muscles.js"></script>
-<script src="pilot/rutina-excel.js?v=dia-1"></script>
-<script src="pilot/browser.js?v=dia-1"></script>
+<script src="pilot/rutina-excel.js?v=dia-2"></script>
+<script src="pilot/browser.js?v=dia-2"></script>
 <script>
   /* ── MODAL IMAGEN EJERCICIO ── */
   window.openExImg = function(imgUrl, nombre, musculo) {
@@ -4824,6 +4824,7 @@ body.light-mode #journeyPercent {color:#765823;}
   var TRAINING_DAYS_KEY = 'slab-training-days';
   var DEFAULT_TRAINING_DAYS = [1, 2, 3, 4, 5];
   var WEEKDAY_SHORT = ['', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
+  var WEEKDAY_NAMES_LONG = ['', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
   var trainingDays = DEFAULT_TRAINING_DAYS.slice();
   function validTrainingDays(value) {
     if (!Array.isArray(value) || value.length !== 5) return false;
@@ -4838,7 +4839,6 @@ body.light-mode #journeyPercent {color:#765823;}
       trainingDays = validTrainingDays(value) ? value : DEFAULT_TRAINING_DAYS.slice();
     } catch (e) { trainingDays = DEFAULT_TRAINING_DAYS.slice(); }
   }
-  function customTrainingDays() { return trainingDays.join() !== DEFAULT_TRAINING_DAYS.join(); }
   // Día del plan (1…5) que toca en un día de la semana (1 = lunes … 7 = domingo).
   function planDayForWeekday(weekday) { var i = trainingDays.indexOf(weekday); return i >= 0 ? i + 1 : null; }
 
@@ -5470,13 +5470,16 @@ body.light-mode #journeyPercent {color:#765823;}
     var el = document.getElementById('dayStrip'); el.innerHTML = '';
     var todayPos = todayPlanPosition();
     for (var d = 1; d <= 5; d++) {
+      // Un día fuera del horario del entrenador y sin ejercicios no se muestra.
+      var hasExercises = (STATE.data[dayKey(STATE.month, STATE.week, d)] || []).some(function(ex) { return ex && (ex.nombre || '').trim(); });
+      if (!trainingDays[d - 1] && !hasExercises && d !== STATE.day) continue;
       var btn = document.createElement('button'); btn.type = 'button'; btn.className = 'day-btn';
       var complete = dayComplete(STATE.month, STATE.week, d);
       var isToday = todayPos && todayPos.month === STATE.month && todayPos.week === STATE.week && todayPos.day === d;
       var numEl = document.createElement('span'); numEl.className = 'day-n'; numEl.textContent = 'Día ' + d;
       var subEl = document.createElement('span'); subEl.className = 'day-sub';
-      // Con d\u00edas propios (p. ej. viernes y s\u00e1bado) se muestra cu\u00e1l es cada D\u00eda.
-      subEl.textContent = isToday ? 'Hoy' : (customTrainingDays() && WEEKDAY_SHORT[trainingDays[d - 1]]) || '\u00a0';
+      // Cada Día muestra su día de la semana (lunes a viernes, o los que fijó el entrenador).
+      subEl.textContent = isToday ? 'Hoy' : WEEKDAY_SHORT[trainingDays[d - 1]] || '\u00a0';
       btn.setAttribute('aria-pressed', String(d === STATE.day));
       var titleText = dayTitle(STATE.month, STATE.week, d);
       if (titleText) btn.title = titleText;
@@ -5800,8 +5803,9 @@ body.light-mode #journeyPercent {color:#765823;}
     host.hidden = !progress.total;
     var label = document.getElementById('journeyLabel');
     var journeyDayTitle = dayTitle(STATE.month, STATE.week, STATE.day);
-    document.getElementById('journeyTitle').textContent = 'Semana ' + ((STATE.month - 1) * 4 + STATE.week) + ' · Día ' + STATE.day +
-      (journeyDayTitle ? ' · ' + journeyDayTitle : '');
+    var journeyWeekday = WEEKDAY_NAMES_LONG[trainingDays[STATE.day - 1]];
+    document.getElementById('journeyTitle').textContent = 'Semana ' + ((STATE.month - 1) * 4 + STATE.week) + ' · ' +
+      (journeyWeekday || 'Día ' + STATE.day) + (journeyDayTitle ? ' · ' + journeyDayTitle : '');
     var message = progress.done === progress.total && progress.total
       ? 'Sesión completada · Buen trabajo'
       : progress.done + ' de ' + progress.total + ' ejercicios completados';

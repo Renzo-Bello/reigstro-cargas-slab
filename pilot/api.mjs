@@ -467,7 +467,21 @@ async function putState(request, env, url) {
 const clientFields = `id, email, username, status, EXISTS (
   SELECT 1 FROM pilot_password_resets
   WHERE user_id = pilot_users.id AND auth_epoch = pilot_users.auth_epoch AND requested_at IS NOT NULL
-) AS passwordRequested`;
+) AS passwordRequested, (
+  SELECT value FROM pilot_state WHERE user_id = pilot_users.id AND key = 'slab-training-days'
+) AS scheduleValue`;
+
+// Días que entrena el cliente (para el panel): [1, 2, 3, 4, 5] si no hay otros.
+function clientView(row) {
+  const { scheduleValue, ...client } = row;
+  let schedule = null;
+  try {
+    schedule = trainingSchedule(JSON.parse(scheduleValue));
+  } catch {
+    schedule = null;
+  }
+  return { ...client, schedule: schedule || [1, 2, 3, 4, 5] };
+}
 
 async function coachClients(request, env, url) {
   const coach = await requireSession(request, env.DB, url, 'coach');
@@ -476,7 +490,7 @@ async function coachClients(request, env, url) {
     WHERE role = 'client' AND ${activeCoachSession}
     ORDER BY email
   `).bind(coach.token_hash).all();
-  return json({ clients: results });
+  return json({ clients: results.map(clientView) });
 }
 
 async function getClient(db, coach, id) {
@@ -485,7 +499,7 @@ async function getClient(db, coach, id) {
     WHERE id = ? AND role = 'client' AND ${activeCoachSession}
   `).bind(id, coach.token_hash).first();
   if (!client) throw new ApiError(404, 'client_not_found', 'No encontramos esa cuenta.');
-  return client;
+  return clientView(client);
 }
 
 function readClientId(value) {
@@ -735,14 +749,29 @@ async function coachRoutineImport(request, env, url) {
   }
   let planVersion = version;
   if (saved.length) planVersion = await writeClientPlan(request, db, url, coach, clientId, key, plan, version);
-  if (schedule) {
-    await db.prepare(`
-      INSERT INTO pilot_state (user_id, key, value, version)
-      SELECT id, ?, ?, 1 FROM pilot_users WHERE id = ? AND role = 'client' AND ${activeCoachSession}
-      ON CONFLICT (user_id, key) DO UPDATE SET value = excluded.value, version = pilot_state.version + 1
-    `).bind(trainingDaysKey, JSON.stringify(schedule), clientId, coach.token_hash).run();
-  }
+  if (schedule) await writeSchedule(db, coach, clientId, schedule);
   return json({ saved, skipped, version: planVersion, schedule });
+}
+
+async function writeSchedule(db, coach, clientId, schedule) {
+  await db.prepare(`
+    INSERT INTO pilot_state (user_id, key, value, version)
+    SELECT id, ?, ?, 1 FROM pilot_users WHERE id = ? AND role = 'client' AND ${activeCoachSession}
+    ON CONFLICT (user_id, key) DO UPDATE SET value = excluded.value, version = pilot_state.version + 1
+  `).bind(trainingDaysKey, JSON.stringify(schedule), clientId, coach.token_hash).run();
+}
+
+// El entrenador elige los días de la semana que entrena el cliente (de 1 a 5).
+async function coachSchedule(request, env, url) {
+  const db = env.DB;
+  const coach = await requireSession(request, db, url, 'coach');
+  const input = await readJson(request);
+  const clientId = readClientId(input.clientId);
+  const schedule = trainingSchedule(input.schedule);
+  if (!schedule) throw invalid('invalid_schedule', 'Elige al menos un día de entrenamiento.');
+  await getClient(db, coach, clientId);
+  await writeSchedule(db, coach, clientId, schedule);
+  return json({ schedule });
 }
 
 async function coachRoutine(request, env, url) {
@@ -963,6 +992,7 @@ const routes = new Map([
   ['/api/coach/clients', ['GET', coachClients]],
   ['/api/coach/routine', ['GET, PUT', coachRoutine]],
   ['/api/coach/routine-import', ['PUT', coachRoutineImport]],
+  ['/api/coach/schedule', ['PUT', coachSchedule]],
   ['/api/coach/invite', ['POST', coachInvite]],
   ['/api/coach/access', ['POST', coachAccess]],
   ['/api/coach/reissue', ['POST', coachReissue]],

@@ -105,37 +105,26 @@
             </div>
             <button id="pilot-routine-close" type="button">Volver a clientes</button>
           </div>
+          <section class="pilot-schedule" aria-labelledby="pilot-schedule-title">
+            <h3 id="pilot-schedule-title">1. Días que entrena</h3>
+            <div id="pilot-schedule-days" class="pilot-schedule-days" role="group" aria-labelledby="pilot-schedule-title"></div>
+            <p id="pilot-schedule-status" class="pilot-schedule-status" role="status"></p>
+            <button type="button" id="pilot-schedule-save" hidden>Guardar días</button>
+          </section>
           <form id="pilot-routine-slot">
+            <h3 class="pilot-routine-step">2. Semana y día</h3>
             <fieldset class="pilot-routine-fields">
               <label>Modo <select name="mode"><option value="gimnasio">Gimnasio</option><option value="casa">Casa</option></select></label>
               <label>Trimestre <select name="quarter"><option>1</option><option>2</option><option>3</option></select></label>
               <label>Mes del trimestre <select name="month"><option>1</option><option>2</option><option>3</option></select></label>
               <label>Semana del mes <select name="week"><option>1</option><option>2</option><option>3</option><option>4</option></select></label>
-              <label>Día <select name="day"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></label>
+              <label class="pilot-routine-weekday">Día <select name="day"><option value="1">Lunes</option></select></label>
             </fieldset>
           </form>
-          <section id="pilot-import" class="pilot-import" aria-labelledby="pilot-import-title">
-            <h3 id="pilot-import-title">Importar desde Excel</h3>
-            <p class="pilot-import-hint">Sube el Excel del cliente con la hoja RUTINA. Se asigna desde la semana elegida arriba (modo, trimestre, mes y semana) y en las semanas siguientes que indiques.</p>
-            <label class="pilot-import-file">Archivo de Excel (.xlsx)
-              <input id="pilot-import-file" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
-            </label>
-            <p id="pilot-import-status" role="status"></p>
-            <div id="pilot-import-preview" hidden>
-              <ol id="pilot-import-days" class="pilot-import-days"></ol>
-              <ul id="pilot-import-warnings" class="pilot-import-warnings"></ul>
-              <p id="pilot-import-schedule" class="pilot-import-schedule"></p>
-              <label>Semanas seguidas <select id="pilot-import-weeks"></select></label>
-              <p id="pilot-import-range" class="pilot-import-range"></p>
-              <div class="pilot-routine-actions">
-                <button type="button" id="pilot-import-cancel" class="pilot-secondary">Descartar</button>
-                <button type="button" id="pilot-import-save">Importar rutina</button>
-              </div>
-            </div>
-          </section>
           <p id="pilot-routine-status" role="status"></p>
           <button type="button" id="pilot-routine-reload" hidden>Volver a cargar el día</button>
           <form id="pilot-routine-form" hidden>
+            <h3 class="pilot-routine-step">3. Tipo de día</h3>
             <div class="pilot-routine-day">
               <label>Tipo de día
                 <select id="pilot-routine-daytype">
@@ -157,6 +146,11 @@
               <p id="pilot-routine-suggest-hint" class="pilot-suggest-hint"></p>
               <div id="pilot-routine-suggest-groups"></div>
             </section>
+            <section id="pilot-routine-extras" class="pilot-suggest" aria-label="Core, abdomen y cardio">
+              <p class="pilot-suggest-hint">También puedes sumar core, abdomen o cardio.</p>
+              <div id="pilot-routine-extra-groups"></div>
+            </section>
+            <h3 class="pilot-routine-step">4. Ejercicios</h3>
             <datalist id="pilot-routine-catalog"></datalist>
             <div id="pilot-routine-exercises"></div>
             <div class="pilot-routine-actions">
@@ -164,6 +158,25 @@
               <button type="submit" id="pilot-routine-save">Guardar rutina</button>
             </div>
           </form>
+          <section id="pilot-import" class="pilot-import" aria-labelledby="pilot-import-title">
+            <h3 id="pilot-import-title">Importar desde Excel</h3>
+            <p class="pilot-import-hint">Sube el Excel del cliente con la hoja RUTINA. Se asigna desde la semana elegida arriba (modo, trimestre, mes y semana) y en las semanas siguientes que indiques.</p>
+            <label class="pilot-import-file">Archivo de Excel (.xlsx)
+              <input id="pilot-import-file" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
+            </label>
+            <p id="pilot-import-status" role="status"></p>
+            <div id="pilot-import-preview" hidden>
+              <ol id="pilot-import-days" class="pilot-import-days"></ol>
+              <ul id="pilot-import-warnings" class="pilot-import-warnings"></ul>
+              <p id="pilot-import-schedule" class="pilot-import-schedule"></p>
+              <label>Semanas seguidas <select id="pilot-import-weeks"></select></label>
+              <p id="pilot-import-range" class="pilot-import-range"></p>
+              <div class="pilot-routine-actions">
+                <button type="button" id="pilot-import-cancel" class="pilot-secondary">Descartar</button>
+                <button type="button" id="pilot-import-save">Importar rutina</button>
+              </div>
+            </div>
+          </section>
         </section>
       </section>
       <button type="button" id="pilot-auth-retry" hidden>Reintentar</button>
@@ -220,6 +233,13 @@
   const routineSuggest = document.getElementById('pilot-routine-suggest');
   const routineSuggestHint = document.getElementById('pilot-routine-suggest-hint');
   const routineSuggestGroups = document.getElementById('pilot-routine-suggest-groups');
+  const routineExtraGroups = document.getElementById('pilot-routine-extra-groups');
+  const scheduleDays = document.getElementById('pilot-schedule-days');
+  const scheduleStatus = document.getElementById('pilot-schedule-status');
+  const scheduleSave = document.getElementById('pilot-schedule-save');
+  const weekdayLabels = ['', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
+  let scheduleDraft = [];
+  let scheduleBusy = false;
   let routineBusy = false;
 
   const account = document.createElement('section');
@@ -770,6 +790,12 @@
     'Cuerpo completo': () => true,
   };
   const groupOrder = ['Espalda', 'Pecho', 'Hombros', 'Bíceps', 'Tríceps', 'Pierna', 'Glúteos', 'Core', 'Cuerpo completo'];
+  // Core y abdomen: los del catálogo más algunos de peso corporal. Cardio: por tiempo.
+  const extraCore = ['Plancha lateral', 'Rueda abdominal', 'Dead bug', 'Crunch en el suelo'];
+  const cardioByMode = {
+    gimnasio: ['Bicicleta estática', 'Caminata inclinada en cinta', 'Trote en cinta', 'Elíptica', 'Remo ergómetro', 'Escaladora'],
+    casa: ['Caminata', 'Trote', 'Saltar la cuerda', 'Burpees', 'Jumping jacks'],
+  };
 
   // Un nombre propio ("Pierna B", "Torso A", "Push") también trae sugerencias.
   function dayTypeOf(title) {
@@ -813,8 +839,37 @@
       .find(row => plainText(row.querySelector('[name="name"]').value) === plainText(name));
   }
 
+  function suggestionGroup(label, names, kind) {
+    const box = document.createElement('div');
+    box.className = 'pilot-suggest-group';
+    const title = document.createElement('p');
+    title.className = 'pilot-suggest-label';
+    title.textContent = label;
+    const chips = document.createElement('div');
+    chips.className = 'pilot-suggest-chips';
+    chips.append(...names.map(name => {
+      const chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = 'pilot-suggest-chip';
+      chip.dataset.name = name;
+      if (kind) chip.dataset.kind = kind;
+      chip.textContent = name;
+      return chip;
+    }));
+    box.append(title, chips);
+    return box;
+  }
+
+  function renderExtras(mode) {
+    const core = catalogFor(mode).filter(ex => ex.musculo === 'Core').map(ex => ex.nombre);
+    for (const name of extraCore) if (!core.includes(name)) core.push(name);
+    routineExtraGroups.replaceChildren(
+      suggestionGroup('Core y abdomen', core),
+      suggestionGroup('Cardio', cardioByMode[mode], 'cardio'));
+  }
+
   function updateSuggestionState() {
-    for (const chip of routineSuggestGroups.querySelectorAll('.pilot-suggest-chip')) {
+    for (const chip of routineForm.querySelectorAll('.pilot-suggest-chip')) {
       chip.setAttribute('aria-pressed', String(Boolean(rowNamed(chip.dataset.name))));
     }
   }
@@ -831,25 +886,9 @@
     const groupOf = ex => ex.profile === 'deadlift' && type.startsWith('Pierna') ? 'Pierna' : ex.musculo;
     routineSuggestGroups.replaceChildren(...groupOrder.map(group => {
       const items = options.filter(ex => groupOf(ex) === group);
-      if (!items.length) return null;
-      const box = document.createElement('div');
-      box.className = 'pilot-suggest-group';
-      const label = document.createElement('p');
-      label.className = 'pilot-suggest-label';
-      label.textContent = group;
-      const chips = document.createElement('div');
-      chips.className = 'pilot-suggest-chips';
-      chips.append(...items.map(ex => {
-        const chip = document.createElement('button');
-        chip.type = 'button';
-        chip.className = 'pilot-suggest-chip';
-        chip.dataset.name = ex.nombre;
-        chip.textContent = ex.nombre;
-        return chip;
-      }));
-      box.append(label, chips);
-      return box;
+      return items.length ? suggestionGroup(group, items.map(ex => ex.nombre)) : null;
     }).filter(Boolean));
+    renderExtras(mode);
     updateSuggestionState();
   }
 
@@ -885,13 +924,21 @@
       <label>Repeticiones <input name="reps" type="text" maxlength="12" placeholder="8–10" required></label>
       <label>Peso objetivo (kg) <input name="weight" inputmode="decimal" maxlength="7" placeholder="Opcional"></label>
       <label>RPE objetivo <select name="rpe"><option value="">Opcional</option>${effort}</select></label>
-      <label>Descanso (segundos) <input name="rest" inputmode="numeric" maxlength="3" placeholder="Opcional"></label>
+      <label>Descanso <select name="rest"><option value="">Opcional</option><option value="120">2 min</option><option value="180">3 min</option><option value="240">4 min</option><option value="300">5 min</option></select></label>
       <label class="pilot-routine-note">Indicación para el cliente <input name="note" type="text" maxlength="500" placeholder="Opcional"></label>
       <input name="tipo" type="hidden"><input name="rir" type="hidden">
       <button type="button" class="pilot-routine-remove">Quitar ejercicio</button>`;
+    // Un descanso distinto (p. ej. 90 s de un Excel) se conserva como opción propia.
+    const rest = String(exercise.rest ?? '');
+    const restSelect = row.querySelector('[name="rest"]');
+    if (rest && !Array.from(restSelect.options).some(option => option.value === rest)) {
+      const seconds = Number(rest);
+      restSelect.add(new Option(Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0') + ' min', rest));
+    }
     for (const name of ['name','sets','reps','weight','rpe','rest','note','tipo','rir']) {
       row.querySelector('[name="' + name + '"]').value = exercise[name] ?? '';
     }
+    if (exercise.tipo === 'Cardio') row.querySelector('[name="reps"]').placeholder = 'Ej.: 20 min';
     row.querySelector('button').addEventListener('click', () => {
       const next = row.nextElementSibling || row.previousElementSibling;
       row.remove();
@@ -913,7 +960,7 @@
     for (const row of routineExercises.children) row.disabled = busy;
     routineDayType.disabled = busy;
     routineDayTitle.disabled = busy;
-    for (const chip of routineSuggestGroups.querySelectorAll('button')) chip.disabled = busy;
+    for (const chip of routineForm.querySelectorAll('.pilot-suggest-chip')) chip.disabled = busy;
     numberRoutineRows();
   }
 
@@ -952,12 +999,90 @@
     }
   }
 
+  /* ── Días que entrena: el Día 1 del plan es el primero de la semana, y así. ── */
+  const clientSchedule = () => routineClient?.schedule || [1, 2, 3, 4, 5];
+
+  function fillDaySelect() {
+    const select = routineSlot.elements.day;
+    const previous = select.value;
+    select.replaceChildren(...clientSchedule().map((weekday, index) =>
+      weekday ? new Option(weekdayLabels[weekday], String(index + 1)) : null).filter(Boolean));
+    if (Array.from(select.options).some(option => option.value === previous)) select.value = previous;
+  }
+
+  function renderSchedule() {
+    scheduleDays.replaceChildren(...weekdayLabels.slice(1).map((label, index) => {
+      const chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = 'pilot-suggest-chip';
+      chip.dataset.weekday = String(index + 1);
+      chip.textContent = label.slice(0, 3);
+      chip.setAttribute('aria-label', label);
+      chip.setAttribute('aria-pressed', String(scheduleDraft.includes(index + 1)));
+      chip.disabled = scheduleBusy;
+      return chip;
+    }));
+    const saved = clientSchedule().filter(Boolean);
+    const changed = scheduleDraft.join() !== saved.join();
+    scheduleSave.hidden = !changed;
+    scheduleSave.disabled = scheduleBusy || !scheduleDraft.length;
+  }
+
+  function scheduleFrom(weekdays) {
+    const ordered = [...weekdays].sort((a, b) => a - b);
+    return Array.from({length: 5}, (_, index) => ordered[index] ?? null);
+  }
+
+  scheduleDays.addEventListener('click', event => {
+    const chip = event.target.closest('[data-weekday]');
+    if (!chip || scheduleBusy) return;
+    const weekday = Number(chip.dataset.weekday);
+    if (scheduleDraft.includes(weekday)) scheduleDraft = scheduleDraft.filter(day => day !== weekday);
+    else if (scheduleDraft.length >= 5) {
+      scheduleStatus.textContent = 'La app admite hasta 5 días de entrenamiento por semana.';
+      return;
+    } else scheduleDraft = [...scheduleDraft, weekday].sort((a, b) => a - b);
+    scheduleStatus.textContent = scheduleDraft.length ? '' : 'Elige al menos un día.';
+    renderSchedule();
+  });
+
+  scheduleSave.addEventListener('click', async () => {
+    if (scheduleBusy || !scheduleDraft.length) return;
+    const before = clientSchedule();
+    const next = scheduleFrom(scheduleDraft);
+    const moved = before.map((weekday, index) => weekday && next[index] && weekday !== next[index]
+      ? weekdayLabels[weekday].toLowerCase() + ' → ' + weekdayLabels[next[index]].toLowerCase() : null).filter(Boolean);
+    if (moved.length && !window.confirm('Los días ya creados se mueven en orden (' + moved.join(', ') +
+      '). La rutina de cada uno pasa al nuevo día. ¿Guardar los días?')) return;
+    scheduleBusy = true;
+    renderSchedule();
+    scheduleStatus.textContent = 'Guardando días…';
+    try {
+      const result = await request('coach/schedule', 'PUT', {clientId: routineClient.id, schedule: next});
+      routineClient.schedule = result.schedule;
+      scheduleStatus.textContent = 'Días guardados. El cliente verá «Hoy» en esos días.';
+      const shownDay = routineSlot.elements.day.value;
+      fillDaySelect();
+      if (routineSlot.elements.day.value !== shownDay && leaveRoutineEdits()) loadRoutine();
+    } catch (error) {
+      if (isSessionChange(error)) lockAndReload();
+      else scheduleStatus.textContent = 'No pudimos guardar los días. Inténtalo de nuevo.';
+    } finally {
+      scheduleBusy = false;
+      renderSchedule();
+    }
+  });
+
   function openRoutine(client, button) {
     if (routineBusy || !leaveRoutineEdits()) return;
     routineClient = client;
     routineTrigger = button;
     document.getElementById('pilot-routine-client').textContent = client.username || client.email;
     routineSlot.reset();
+    fillDaySelect();
+    scheduleDraft = clientSchedule().filter(Boolean);
+    scheduleStatus.textContent = '';
+    renderSchedule();
     resetImport();
     routineEditor.hidden = false;
     routineHeading.focus();
@@ -998,7 +1123,7 @@
   routineDayTitle.addEventListener('input', renderSuggestions);
   // Tocar un ejercicio sugerido lo añade (en una fila vacía o al final). Tocarlo de
   // nuevo lo quita si aún no tiene datos; si ya los tiene, lleva a su fila.
-  routineSuggestGroups.addEventListener('click', event => {
+  function onSuggestionClick(event) {
     const chip = event.target.closest('.pilot-suggest-chip');
     if (!chip || routineBusy) return;
     const existing = rowNamed(chip.dataset.name);
@@ -1020,8 +1145,15 @@
       routineExercises.append(row);
     }
     row.querySelector('[name="name"]').value = chip.dataset.name;
+    if (chip.dataset.kind === 'cardio') {
+      row.querySelector('[name="sets"]').value = '1';
+      row.querySelector('[name="tipo"]').value = 'Cardio';
+      row.querySelector('[name="reps"]').placeholder = 'Ej.: 20 min';
+    }
     numberRoutineRows();
-  });
+  }
+  routineSuggestGroups.addEventListener('click', onSuggestionClick);
+  routineExtraGroups.addEventListener('click', onSuggestionClick);
   routineForm.addEventListener('input', event => {
     if (event.target.name === 'name') updateSuggestionState();
     updateRoutineButtons();
@@ -1185,7 +1317,14 @@
     importStatus.textContent = 'Importando rutina…';
     try {
       const result = await request('coach/routine-import', 'PUT', body);
-      const weekLabel = slot => 'Semana ' + ((slot.month - 1) * 4 + slot.week) + ' · Día ' + slot.day;
+      if (result.schedule) {
+        routineClient.schedule = result.schedule;
+        scheduleDraft = result.schedule.filter(Boolean);
+        renderSchedule();
+        fillDaySelect();
+      }
+      const weekLabel = slot => 'Semana ' + ((slot.month - 1) * 4 + slot.week) + ' · ' +
+        (weekdayLabels[clientSchedule()[slot.day - 1]] || 'Día ' + slot.day);
       let text = result.saved.length
         ? 'Listo: rutina asignada en ' + result.saved.length + (result.saved.length === 1 ? ' día.' : ' días.')
         : 'No se asignó ningún día.';
