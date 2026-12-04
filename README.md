@@ -24,6 +24,8 @@ Instala las dependencias de compilación con `pnpm install --frozen-lockfile` y 
 
 El Worker autentica al entrenador y a los clientes con su correo y contraseña de StrengthLab. Las cuentas, rutinas e historial se guardan en una base D1 vinculada al Worker. El panel **Clientes** permite compartir enlaces de activación, suspender el acceso y reactivarlo.
 
+Las fotos del catálogo y los íconos se publican como archivos estáticos de Cloudflare (`dist/public`), fuera del Worker. Así el Worker pesa unos 0,3 MB y queda bajo el límite del plan gratis.
+
 1. Inicia sesión en Wrangler con la cuenta de Cloudflare que será dueña de la nube.
 2. Copia `wrangler.personal.example.jsonc` a `wrangler.personal.jsonc`. Completa el ID de tu cuenta y el de una base D1 nueva. El comando `wrangler d1 create strengthlab-personal --update-config=false --config wrangler.personal.jsonc` devuelve el ID de la base.
 3. Guarda el correo y la contraseña inicial del entrenador en `.env.personal` como `PILOT_COACH_EMAIL` y `PILOT_COACH_PASSWORD`. Usa una contraseña propia del nuevo despliegue.
@@ -31,6 +33,7 @@ El Worker autentica al entrenador y a los clientes con su correo y contraseña d
 
 ```sh
 pnpm install --frozen-lockfile
+node pilot/build.mjs --static-media
 wrangler d1 migrations apply DB --remote --config wrangler.personal.jsonc
 wrangler deploy --config wrangler.personal.jsonc --secrets-file .env.personal
 ```

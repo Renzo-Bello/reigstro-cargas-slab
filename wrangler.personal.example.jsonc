@@ -2,11 +2,14 @@
   "name": "strengthlab-nube-personal",
   "account_id": "TU_ID_DE_CUENTA_CLOUDFLARE",
   "main": "dist/server/index.js",
+  "assets": {
+    "directory": "./dist/public"
+  },
   "compatibility_date": "2026-11-01",
   "workers_dev": true,
   "preview_urls": false,
   "build": {
-    "command": "node pilot/build.mjs"
+    "command": "node pilot/build.mjs --static-media"
   },
   "d1_databases": [
     {
