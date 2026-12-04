@@ -658,10 +658,7 @@ function trainingSchedule(value) {
   return value;
 }
 
-async function readClientPlan(db, coach, clientId, key) {
-  const stored = await db.prepare(`
-    SELECT value, version FROM pilot_state WHERE user_id = ? AND key = ? AND ${activeCoachSession}
-  `).bind(clientId, key, coach.token_hash).first();
+function parseClientPlan(stored) {
   let plan;
   try {
     plan = stored ? JSON.parse(stored.value) : {};
@@ -701,7 +698,8 @@ async function writeClientPlan(request, db, url, coach, clientId, key, plan, ver
 // Nunca pisa un día con entrenamiento registrado: lo informa como omitido.
 async function coachRoutineImport(request, env, url) {
   const db = env.DB;
-  const coach = await requireSession(request, db, url, 'coach');
+  const tokenHash = await cookieHash(request, url);
+  if (!tokenHash) throw sessionRequired();
   const input = await readJson(request, 262144);
   const clientId = readClientId(input.clientId);
   const quarter = boundedInteger(input.quarter, 3);
@@ -728,10 +726,9 @@ async function coachRoutineImport(request, env, url) {
     days.set(day, { exercises: entry.exercises, title });
   }
   const schedule = trainingSchedule(input.schedule);
-  await getClient(db, coach, clientId);
-
   const key = 'slab-registro-plan' + (quarter > 1 ? '-t' + quarter : '') + (input.mode === 'casa' ? '-casa' : '');
-  const { plan, version } = await readClientPlan(db, coach, clientId, key);
+  const { coach, stored } = await coachRoutineContext(request, db, tokenHash, clientId, key);
+  const { plan, version } = parseClientPlan(stored);
   const saved = [];
   const skipped = [];
   for (let index = first; index < first + weeks; index++) {
@@ -754,11 +751,12 @@ async function coachRoutineImport(request, env, url) {
 }
 
 async function writeSchedule(db, coach, clientId, schedule) {
-  await db.prepare(`
+  const result = await db.prepare(`
     INSERT INTO pilot_state (user_id, key, value, version)
     SELECT id, ?, ?, 1 FROM pilot_users WHERE id = ? AND role = 'client' AND ${activeCoachSession}
     ON CONFLICT (user_id, key) DO UPDATE SET value = excluded.value, version = pilot_state.version + 1
   `).bind(trainingDaysKey, JSON.stringify(schedule), clientId, coach.token_hash).run();
+  return result.meta.changes > 0;
 }
 
 // El entrenador elige los días de la semana que entrena el cliente (de 1 a 5).
@@ -769,35 +767,45 @@ async function coachSchedule(request, env, url) {
   const clientId = readClientId(input.clientId);
   const schedule = trainingSchedule(input.schedule);
   if (!schedule) throw invalid('invalid_schedule', 'Elige al menos un día de entrenamiento.');
-  await getClient(db, coach, clientId);
-  await writeSchedule(db, coach, clientId, schedule);
+  // La escritura ya comprueba la sesión y el cliente; solo si no guardó nada se averigua por qué.
+  if (!await writeSchedule(db, coach, clientId, schedule)) {
+    await getClient(db, coach, clientId);
+    throw sessionRequired();
+  }
   return json({ schedule });
+}
+
+// La base de datos está lejos del usuario (cada consulta suma ~120 ms), así que una
+// sola consulta trae la sesión del entrenador, el cliente y el plan que se edita.
+async function coachRoutineContext(request, db, tokenHash, clientId, key) {
+  const row = await db.prepare(`
+    SELECT account.id, account.email, account.username, account.role, auth.token_hash,
+      client.id AS client_id, state.value AS plan_value, state.version AS plan_version
+    FROM pilot_sessions auth JOIN pilot_users account ON account.id = auth.user_id
+    LEFT JOIN pilot_users client ON client.id = ? AND client.role = 'client'
+    LEFT JOIN pilot_state state ON state.user_id = client.id AND state.key = ?
+    WHERE auth.token_hash = ? AND auth.expires_at > unixepoch() AND account.status = 'active'
+  `).bind(clientId, key, tokenHash).first();
+  if (!row) throw sessionRequired();
+  const coach = { id: row.id, email: row.email, username: row.username, role: row.role, token_hash: row.token_hash };
+  if (request.method !== 'GET') enforceExpectedAccount(request, coach);
+  if (coach.role !== 'coach') throw new ApiError(403, 'role_forbidden', 'Tu cuenta no tiene acceso a esta acción.');
+  if (!row.client_id) throw new ApiError(404, 'client_not_found', 'No encontramos esa cuenta.');
+  const stored = row.plan_version === null || row.plan_version === undefined
+    ? null : { value: row.plan_value, version: row.plan_version };
+  return { coach, stored };
 }
 
 async function coachRoutine(request, env, url) {
   const db = env.DB;
-  const coach = await requireSession(request, db, url, 'coach');
+  const tokenHash = await cookieHash(request, url);
+  if (!tokenHash) throw sessionRequired();
   const reading = request.method === 'GET';
   const input = reading ? Object.fromEntries(url.searchParams) : await readJson(request, 65536);
   const { clientId, key, dayKey } = routineSlot(input);
-  await getClient(db, coach, clientId);
-  const stored = await db.prepare(`
-    SELECT value, version FROM pilot_state WHERE user_id = ? AND key = ? AND ${activeCoachSession}
-  `).bind(clientId, key, coach.token_hash).first();
-  const version = stored?.version ?? 0;
-  let plan;
-  try {
-    plan = stored ? JSON.parse(stored.value) : {};
-  } catch {
-    plan = null;
-  }
-  if (!plan || typeof plan !== 'object' || Array.isArray(plan)) {
-    throw new ApiError(409, 'routine_logged', 'El plan existente requiere revisión antes de editarlo.');
-  }
-  if (reading) {
-    if (!stored) await requireSession(request, db, url, 'coach');
-    return json(routineView(plan, dayKey, version));
-  }
+  const { coach, stored } = await coachRoutineContext(request, db, tokenHash, clientId, key);
+  const { plan, version } = parseClientPlan(stored);
+  if (reading) return json(routineView(plan, dayKey, version));
   if (!canEditRoutine(plan, dayKey)) {
     throw new ApiError(409, 'routine_logged', 'Este día ya tiene un entrenamiento registrado.');
   }

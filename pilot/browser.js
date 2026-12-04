@@ -248,6 +248,7 @@
   let scheduleDraft = [];
   let scheduleBusy = false;
   let routineBusy = false;
+  let routineSaving = false;
 
   const account = document.createElement('section');
   account.className = 'pilot-account';
@@ -319,13 +320,22 @@
     const headers = { Accept: 'application/json' };
     if (body !== undefined) headers['Content-Type'] = 'application/json';
     if (user && path !== 'login' && path !== 'invite/accept') headers['X-StrengthLab-Account'] = user.email;
-    const response = await fetch('/api/' + path, {
-      method,
-      headers,
-      credentials: 'same-origin',
-      cache: 'no-store',
-      body: body === undefined ? undefined : JSON.stringify(body),
-    });
+    // Si la red se queda colgada, la llamada termina con error en vez de dejar el panel esperando.
+    const timeout = new AbortController();
+    const timer = setTimeout(() => timeout.abort(), 25000);
+    let response;
+    try {
+      response = await fetch('/api/' + path, {
+        method,
+        headers,
+        credentials: 'same-origin',
+        cache: 'no-store',
+        signal: timeout.signal,
+        body: body === undefined ? undefined : JSON.stringify(body),
+      });
+    } finally {
+      clearTimeout(timer);
+    }
     if (!response.ok) {
       const error = new Error('Solicitud de StrengthLab no disponible');
       error.status = response.status;
@@ -876,8 +886,10 @@
   }
 
   function updateSuggestionState() {
+    const assigned = new Set(Array.from(routineExercises.querySelectorAll('[name="name"]'), input => plainText(input.value)));
     for (const chip of routineForm.querySelectorAll('.pilot-suggest-chip')) {
-      chip.setAttribute('aria-pressed', String(Boolean(rowNamed(chip.dataset.name))));
+      const pressed = String(assigned.has(plainText(chip.dataset.name)));
+      if (chip.getAttribute('aria-pressed') !== pressed) chip.setAttribute('aria-pressed', pressed);
     }
   }
 
@@ -905,7 +917,7 @@
 
   function updateRoutineButtons() {
     routineAdd.disabled = routineBusy || routineExercises.children.length >= 20;
-    routineSave.disabled = routineBusy || routineVersion === undefined || !routineDirty();
+    routineSave.disabled = routineBusy || routineSaving || routineVersion === undefined || !routineDirty();
   }
 
   function numberRoutineRows() {
@@ -986,7 +998,6 @@
   async function loadRoutine() {
     routineLocation = routineLocationValues();
     routineVersion = undefined;
-    routineForm.hidden = true;
     routineReload.hidden = true;
     routineStatus.textContent = 'Cargando día…';
     setRoutineBusy(true);
@@ -994,6 +1005,7 @@
       const params = new URLSearchParams({ clientId:routineClient.id, ...routineLocation });
       showRoutineDay(await request('coach/routine?' + params));
     } catch (error) {
+      routineForm.hidden = true;
       if (isSessionChange(error)) lockAndReload();
       else if (error.code === 'routine_logged') {
         routineStatus.textContent = 'El registro de este día requiere revisión. Elige otro día para asignar la rutina.';
@@ -1091,6 +1103,7 @@
     scheduleStatus.textContent = '';
     renderSchedule();
     resetImport();
+    routineForm.hidden = true;
     routineEditor.hidden = false;
     routineHeading.focus();
     loadRoutine();
@@ -1165,17 +1178,35 @@
     if (event.target.name === 'name') updateSuggestionState();
     updateRoutineButtons();
   });
+  // Mientras guarda, el entrenador puede seguir escribiendo: solo se bloquea cambiar de
+  // día o de cliente. Lo que cambie durante el guardado queda pendiente para guardar después.
+  function setRoutineSaving(saving) {
+    routineSaving = saving;
+    routineSlot.querySelector('fieldset').disabled = saving;
+    routineClose.disabled = saving;
+    routineReload.disabled = saving;
+    routineSave.textContent = saving ? 'Guardando…' : 'Guardar rutina';
+    routineForm.setAttribute('aria-busy', String(saving));
+    updateRoutineButtons();
+  }
+
   routineForm.addEventListener('submit', async event => {
     event.preventDefault();
-    if (routineBusy || routineVersion === undefined || !routineDirty()) return;
+    if (routineBusy || routineSaving || routineVersion === undefined || !routineDirty()) return;
     const exercises = routineRows();
     if (!exercises.length && routineOriginal.length && !window.confirm('¿Quitar todos los ejercicios asignados a este día?')) return;
-    const plan = {clientId:routineClient.id, ...routineLocation, version:routineVersion, exercises, title:currentDayTitle()};
+    const title = currentDayTitle();
+    const plan = {clientId:routineClient.id, ...routineLocation, version:routineVersion, exercises, title};
     routineStatus.textContent = 'Guardando rutina…';
-    setRoutineBusy(true);
+    setRoutineSaving(true);
     try {
       const payload = await request('coach/routine', 'PUT', plan);
-      showRoutineDay(payload, exercises.length ? 'Rutina guardada para este día.' : 'Rutina retirada de este día.');
+      routineVersion = payload.editable ? payload.version : undefined;
+      routineOriginal = exercises;
+      routineOriginalTitle = title;
+      routineStatus.textContent = routineDirty()
+        ? 'Guardado. Tienes cambios nuevos sin guardar.'
+        : exercises.length ? 'Rutina guardada para este día.' : 'Rutina retirada de este día.';
     } catch (error) {
       if (isSessionChange(error)) lockAndReload();
       else if (error.code === 'routine_logged' || error.code === 'state_conflict') {
@@ -1190,7 +1221,7 @@
           : 'No pudimos guardar la rutina. Inténtalo de nuevo.';
       }
     } finally {
-      setRoutineBusy(false);
+      setRoutineSaving(false);
     }
   });
 
