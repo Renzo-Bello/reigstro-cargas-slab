@@ -83,6 +83,7 @@ test('series deletion cancels safely and stale/repeated clicks cannot remove ano
   const c = vm.createContext({ex: {nombre:'Sentadilla', series:[a,b,d]},
     document: {createElement: element}, getPrevSeriesData: () => [],
     scheduleSave: () => saves++, rebuildSeriesRows() {}, showToast() {},
+    workSetsDone: () => false, syncAutoDone() {}, appendAssignedTarget() {},
     confirm: () => approve, navigator: {}, setTimeout() { throw Error('Delayed deletion'); } });
   vm.runInContext(section('      function buildSerieRow(', '      function rebuildSeriesRows('), c);
   const row = c.buildSerieRow(b, 1);
@@ -171,4 +172,61 @@ test('previous loads come from the nearest earlier day with recorded values', ()
   assert.equal(c.getPrevSeriesData('Elevacion de talones')[0].peso, '40');
   c.STATE.data.m2w1d1 = [exercise('45')];
   assert.equal(c.getPrevSeriesData('Elevación de talones')[0].peso, '45');
+});
+test('an exercise completes itself when its work sets are done, and reopens when one is undone', () => {
+  const c = vm.createContext({});
+  vm.runInContext(section('  function workSetsDone(', '  // Migración:'), c);
+  const ex = {hecho:false, series:[{warmup:true, done:false}, {done:true}, {done:false}]};
+  assert.equal(c.autoExerciseDone(ex, c.workSetsDone(ex)), null);
+  ex.series[2].done = true; // warm-ups do not block completion
+  assert.equal(c.autoExerciseDone(ex, false), true);
+  ex.hecho = true; ex.series[2].done = false;
+  assert.equal(c.autoExerciseDone(ex, true), false);
+  const manual = {hecho:true, series:[{done:false}, {done:false}]}; // marked by hand, sets untouched
+  assert.equal(c.autoExerciseDone(manual, false), null);
+  assert.equal(c.workSetsDone({series:[{warmup:true, done:true}]}), true);
+  assert.equal(c.workSetsDone({series:[]}), false);
+});
+test('repeat copies the latest earlier week into empty days only, with sets left to do', () => {
+  const plan = {
+    m1w1d1: [{nombre:'Sentadilla', nota:'pesada', hecho:true, rirMode:true,
+      series:[{peso:'100', reps:'5', rpe:'8', rpeReal:'9', done:true, warmup:false}]}],
+    m1w1d2: [{nombre:'Press banca', series:[{peso:'60', reps:'8', done:true}]}],
+    m1w4d1: [{nombre:'Peso muerto', series:[{peso:'140', reps:'3', done:true}]}],
+    m2w1d2: [{nombre:'Ya registrado', series:[{peso:'1', reps:'1'}]}],
+  };
+  const c = vm.createContext({STATE:{month:2, week:1, data:plan},
+    dayKey: (m, w, d) => 'm' + m + 'w' + w + 'd' + d, migrateExercise: ex => ex,
+    emptySerie: () => ({reps:'', peso:'', rpe:'', rpeReal:'', done:false, warmup:false}),
+    ensureDay(m, w, d) { const k = 'm' + m + 'w' + w + 'd' + d; return plan[k] || (plan[k] = []); } });
+  vm.runInContext(section('  /* ── Repetir semana anterior ── */', '  function buildRepeatCard('), c);
+  assert.deepEqual({...c.findRepeatSource(2, 1, 1)}, {month:1, week:4}); // crosses into the previous month
+  assert.equal(c.repeatWeekLabel({month:1, week:4}), 'Semana 4');
+  assert.equal(c.findRepeatSource(1, 1, 1), null);
+  assert.equal(c.repeatDay({month:1, week:1}, 2, 1, 2), 0); // never overwrites a day with exercises
+  assert.equal(plan.m2w1d2[0].nombre, 'Ya registrado');
+  assert.equal(c.repeatDay({month:1, week:1}, 2, 2, 1), 1);
+  const copy = plan.m2w2d1[0];
+  assert.equal(copy.nombre, 'Sentadilla');
+  assert.equal(copy.hecho, false); assert.equal(copy.nota, ''); assert.equal(copy.rirMode, true);
+  assert.deepEqual({...copy.series[0]}, {peso:'100', reps:'5', rpe:'8', rpeReal:'', done:false, warmup:false});
+  copy.series[0].peso = '105';
+  assert.equal(plan.m1w1d1[0].series[0].peso, '100'); // the source week is untouched
+});
+test('the app opens on today before the last registered day', () => {
+  assert.match(section('  async function init(', '  init();'), /todayPlanPosition\(\) \|\| (?:lastRegistered|initialTraining)Position\(\)/);
+});
+test('a coach schedule maps weekdays to plan days, and days outside it have no date', () => {
+  const c = vm.createContext({ window: {} });
+  vm.runInContext(section('  function ordinal(date) {', '  var editorialKind') +
+    'window.metrics = metrics;', c);
+  const plan = { m1w1d3: [{ nombre: 'Press militar', hecho: false }], m1w1d4: [] };
+  // Empieza el lunes 30/11; el viernes 4/12 es el Día 3 con horario lunes, miércoles y viernes.
+  const week = c.window.metrics(plan, '2026-11-30', new Date(2026, 11, 4, 9), [1, 3, 5, null, null]).weeks[0];
+  assert.deepEqual(JSON.parse(JSON.stringify(week.map(d => [d.today, d.future, d.unscheduled]))),
+    [[false, false, false], [false, false, false], [true, false, false], [false, false, true], [false, false, true]]);
+  // Sin horario del coach se mantiene lunes a viernes: el viernes es el Día 5.
+  const plain = c.window.metrics(plan, '2026-11-30', new Date(2026, 11, 4, 9)).weeks[0];
+  assert.deepEqual(JSON.parse(JSON.stringify(plain.map(d => d.today))), [false, false, false, false, true]);
+  assert.ok(section('    days.forEach(function(day, index) {', '    var today = activeWeek').includes('day.unscheduled && !day.planned) return;'));
 });

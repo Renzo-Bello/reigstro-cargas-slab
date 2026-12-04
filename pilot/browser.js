@@ -114,6 +114,25 @@
               <label>Día <select name="day"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></label>
             </fieldset>
           </form>
+          <section id="pilot-import" class="pilot-import" aria-labelledby="pilot-import-title">
+            <h3 id="pilot-import-title">Importar desde Excel</h3>
+            <p class="pilot-import-hint">Sube el Excel del cliente con la hoja RUTINA. Se asigna desde la semana elegida arriba (modo, trimestre, mes y semana) y en las semanas siguientes que indiques.</p>
+            <label class="pilot-import-file">Archivo de Excel (.xlsx)
+              <input id="pilot-import-file" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
+            </label>
+            <p id="pilot-import-status" role="status"></p>
+            <div id="pilot-import-preview" hidden>
+              <ol id="pilot-import-days" class="pilot-import-days"></ol>
+              <ul id="pilot-import-warnings" class="pilot-import-warnings"></ul>
+              <p id="pilot-import-schedule" class="pilot-import-schedule"></p>
+              <label>Semanas seguidas <select id="pilot-import-weeks"></select></label>
+              <p id="pilot-import-range" class="pilot-import-range"></p>
+              <div class="pilot-routine-actions">
+                <button type="button" id="pilot-import-cancel" class="pilot-secondary">Descartar</button>
+                <button type="button" id="pilot-import-save">Importar rutina</button>
+              </div>
+            </div>
+          </section>
           <p id="pilot-routine-status" role="status"></p>
           <button type="button" id="pilot-routine-reload" hidden>Volver a cargar el día</button>
           <form id="pilot-routine-form" hidden>
@@ -694,6 +713,10 @@
         reps: value('reps'),
         weight: value('weight'),
         rpe: value('rpe'),
+        rest: value('rest'),
+        note: value('note'),
+        tipo: value('tipo'),
+        rir: value('rir'),
       };
     });
   }
@@ -733,8 +756,13 @@
       <label>Repeticiones <input name="reps" type="text" maxlength="12" placeholder="8–10" required></label>
       <label>Peso objetivo (kg) <input name="weight" inputmode="decimal" maxlength="7" placeholder="Opcional"></label>
       <label>RPE objetivo <select name="rpe"><option value="">Opcional</option>${effort}</select></label>
+      <label>Descanso (segundos) <input name="rest" inputmode="numeric" maxlength="3" placeholder="Opcional"></label>
+      <label class="pilot-routine-note">Indicación para el cliente <input name="note" type="text" maxlength="500" placeholder="Opcional"></label>
+      <input name="tipo" type="hidden"><input name="rir" type="hidden">
       <button type="button" class="pilot-routine-remove">Quitar ejercicio</button>`;
-    for (const name of ['name','sets','reps','weight','rpe']) row.querySelector('[name="' + name + '"]').value = exercise[name];
+    for (const name of ['name','sets','reps','weight','rpe','rest','note','tipo','rir']) {
+      row.querySelector('[name="' + name + '"]').value = exercise[name] ?? '';
+    }
     row.querySelector('button').addEventListener('click', () => {
       const next = row.nextElementSibling || row.previousElementSibling;
       row.remove();
@@ -796,6 +824,7 @@
     routineTrigger = button;
     document.getElementById('pilot-routine-client').textContent = client.username || client.email;
     routineSlot.reset();
+    resetImport();
     routineEditor.hidden = false;
     routineHeading.focus();
     loadRoutine();
@@ -813,14 +842,15 @@
     if (!routineBusy && leaveRoutineEdits()) loadRoutine();
   });
   routineClose.addEventListener('click', () => {
-    if (routineBusy || !leaveRoutineEdits()) return;
+    if (routineBusy || importBusy || !leaveRoutineEdits()) return;
+    resetImport();
     routineEditor.hidden = true;
     routineForm.hidden = true;
     (routineTrigger?.isConnected ? routineTrigger : coachInvite.querySelector('input')).focus();
   });
   routineAdd.addEventListener('click', () => {
     if (routineBusy || routineExercises.children.length >= 20) return;
-    const row = routineRow({name:'', sets:3, reps:'', weight:'', rpe:''});
+    const row = routineRow({name:'', sets:3, reps:'', weight:'', rpe:'', rest:'', note:'', tipo:'', rir:''});
     routineExercises.append(row);
     numberRoutineRows();
     row.querySelector('[name="name"]').focus();
@@ -847,11 +877,165 @@
           : 'El plan cambió mientras lo editabas. Vuelve a cargar este día.';
       } else {
         routineStatus.textContent = error.status === 400
-          ? 'Revisa los nombres, las series y las repeticiones. Puedes escribir un número o un rango de 1 a 99.'
+          ? 'Revisa nombres, series y repeticiones (8, 8–12, 12/lado o 30 s) y el descanso (15 a 600 segundos).'
           : 'No pudimos guardar la rutina. Inténtalo de nuevo.';
       }
     } finally {
       setRoutineBusy(false);
+    }
+  });
+
+  /* ── Importar rutina desde Excel (hoja RUTINA) ── */
+  const importFile = document.getElementById('pilot-import-file');
+  const importStatus = document.getElementById('pilot-import-status');
+  const importPreview = document.getElementById('pilot-import-preview');
+  const importDays = document.getElementById('pilot-import-days');
+  const importWarnings = document.getElementById('pilot-import-warnings');
+  const importSchedule = document.getElementById('pilot-import-schedule');
+  const importWeeks = document.getElementById('pilot-import-weeks');
+  const importRange = document.getElementById('pilot-import-range');
+  const importCancel = document.getElementById('pilot-import-cancel');
+  const importSave = document.getElementById('pilot-import-save');
+  const weekdayNames = ['', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'];
+  let importResult = null;
+  let importBusy = false;
+
+  function resetImport(statusText = '') {
+    importResult = null;
+    importFile.value = '';
+    importPreview.hidden = true;
+    importDays.replaceChildren();
+    importWarnings.replaceChildren();
+    importStatus.textContent = statusText;
+  }
+
+  function listText(items) {
+    return items.length > 1 ? items.slice(0, -1).join(', ') + ' y ' + items.at(-1) : items.join('');
+  }
+
+  // Semana 1–12 del trimestre, como la numera la app del cliente.
+  function importStart() {
+    const location = routineLocationValues();
+    return { ...location, index: (Number(location.month) - 1) * 4 + Number(location.week) - 1 };
+  }
+
+  function updateImportRange() {
+    if (!importResult) return;
+    const start = importStart();
+    const available = 12 - start.index;
+    const previous = Math.min(Number(importWeeks.value) || 1, available);
+    importWeeks.replaceChildren(...Array.from({ length: available }, (_, i) => new Option(String(i + 1), String(i + 1))));
+    importWeeks.value = String(previous);
+    const first = start.index + 1;
+    const last = start.index + Number(importWeeks.value);
+    const mode = start.mode === 'casa' ? 'Casa' : 'Gimnasio';
+    importRange.textContent = (first === last ? 'Semana ' + first : 'Semanas ' + first + ' a ' + last) +
+      ' del trimestre ' + start.quarter + ' · ' + mode + '. Los días con entrenamientos registrados no se tocan.';
+  }
+
+  function renderImportPreview() {
+    const { days, warnings, schedule } = importResult;
+    importDays.replaceChildren(...days.map(day => {
+      const item = document.createElement('li');
+      const title = document.createElement('strong');
+      title.textContent = 'Día ' + day.number + (day.weekday ? ' · ' + weekdayNames[day.weekday] : '') + (day.title ? ' — ' + day.title : '');
+      const detail = document.createElement('span');
+      detail.textContent = day.exercises.length + (day.exercises.length === 1 ? ' ejercicio: ' : ' ejercicios: ') +
+        day.exercises.map(exercise => exercise.name + ' (' + exercise.sets + ' × ' + exercise.reps + ')').join(' · ');
+      item.append(title, detail);
+      return item;
+    }));
+    importWarnings.replaceChildren(...warnings.map(text => {
+      const item = document.createElement('li');
+      item.textContent = text;
+      return item;
+    }));
+    importSchedule.textContent = schedule
+      ? 'Entrena los ' + listText(schedule.filter(Boolean).map(day => weekdayNames[day])) + '. La app marcará «Hoy» en esos días.'
+      : 'El Excel no indica los días de la semana: la app usará lunes a viernes.';
+    importPreview.hidden = false;
+    updateImportRange();
+    const total = days.reduce((sum, day) => sum + day.exercises.length, 0);
+    importStatus.textContent = 'Revisa la rutina: ' + days.length + (days.length === 1 ? ' día, ' : ' días, ') + total + ' ejercicios.';
+  }
+
+  function setImportBusy(busy) {
+    importBusy = busy;
+    importFile.disabled = busy;
+    importWeeks.disabled = busy;
+    importCancel.disabled = busy;
+    importSave.disabled = busy;
+  }
+
+  importFile.addEventListener('change', async () => {
+    const file = importFile.files?.[0];
+    importResult = null;
+    importPreview.hidden = true;
+    if (!file) return;
+    importStatus.textContent = 'Leyendo el Excel…';
+    try {
+      const result = await window.StrengthLabExcel.parseRoutineWorkbook(await file.arrayBuffer());
+      if (importFile.files?.[0] !== file) return;
+      importResult = result;
+      renderImportPreview();
+    } catch (error) {
+      importStatus.textContent = error.code ? error.message : 'No pudimos leer el archivo. Revisa que sea un Excel (.xlsx).';
+    }
+  });
+  importWeeks.addEventListener('change', updateImportRange);
+  routineSlot.addEventListener('change', updateImportRange);
+  importCancel.addEventListener('click', () => resetImport());
+
+  importSave.addEventListener('click', async () => {
+    if (!importResult || importBusy || routineBusy) return;
+    if (routineDirty() && !window.confirm('Tienes cambios sin guardar en el día abierto. ¿Importar de todas formas?')) return;
+    const start = importStart();
+    const weeks = Number(importWeeks.value);
+    const days = importResult.days.length;
+    if (!window.confirm('¿Asignar ' + days + (days === 1 ? ' día' : ' días') + ' en ' + weeks + (weeks === 1 ? ' semana' : ' semanas') +
+        '? Reemplaza la rutina asignada que aún no tenga registros.')) return;
+    const body = {
+      clientId: routineClient.id,
+      mode: start.mode,
+      quarter: Number(start.quarter),
+      month: Number(start.month),
+      week: Number(start.week),
+      weeks,
+      schedule: importResult.schedule,
+      days: importResult.days.map(day => ({
+        day: day.number,
+        exercises: day.exercises.map(exercise => ({
+          name: exercise.name, sets: exercise.sets, reps: exercise.reps, weight: '', rpe: exercise.rpe,
+          rir: exercise.rir, rest: exercise.rest ? String(exercise.rest) : '', note: exercise.note, tipo: exercise.tipo,
+        })),
+      })),
+    };
+    setImportBusy(true);
+    importStatus.textContent = 'Importando rutina…';
+    try {
+      const result = await request('coach/routine-import', 'PUT', body);
+      const weekLabel = slot => 'Semana ' + ((slot.month - 1) * 4 + slot.week) + ' · Día ' + slot.day;
+      let text = result.saved.length
+        ? 'Listo: rutina asignada en ' + result.saved.length + (result.saved.length === 1 ? ' día.' : ' días.')
+        : 'No se asignó ningún día.';
+      if (result.skipped.length) {
+        text += ' Se omitieron ' + result.skipped.length + ' con entrenamientos registrados: ' + result.skipped.map(weekLabel).join(', ') + '.';
+      }
+      resetImport(text);
+      await loadRoutine();
+    } catch (error) {
+      if (isSessionChange(error)) lockAndReload();
+      else {
+        importStatus.textContent = {
+          state_conflict: 'El cliente guardó cambios mientras importabas. Vuelve a intentarlo.',
+          routine_logged: 'El plan de este cliente requiere revisión antes de importar.',
+          invalid_routine: 'El servidor rechazó un ejercicio. Revisa series, repeticiones, RPE y descansos del Excel.',
+          invalid_routine_slot: 'Las semanas elegidas pasan del final del trimestre.',
+          request_too_large: 'La rutina es demasiado grande. Acorta las notas del Excel.',
+        }[error.code] || 'No pudimos importar la rutina. Inténtalo de nuevo.';
+      }
+    } finally {
+      setImportBusy(false);
     }
   });
 

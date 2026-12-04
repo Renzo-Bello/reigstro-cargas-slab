@@ -21,6 +21,7 @@ const appFiles = new Set([
   'og-image.png',
   'pilot/browser.js',
   'pilot/browser.css',
+  'pilot/rutina-excel.js',
 ]);
 
 export function appAsset(pathname) {

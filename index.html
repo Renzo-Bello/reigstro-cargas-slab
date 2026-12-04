@@ -1285,7 +1285,8 @@
 
   /* ── SESSION COMPLETE MODAL ── */
   #sessionCompleteOverlay.open { display: flex !important; }
-  #sessionCompleteOverlay.open #sessionCompleteModal { transform: translateY(0); }
+  /* !important: el estilo en línea del modal (translateY(100%)) ganaba y el resumen quedaba fuera de pantalla. */
+  #sessionCompleteOverlay.open #sessionCompleteModal { transform: translateY(0) !important; }
 
   @keyframes trophyBounce {
     0%   { transform: scale(0) rotate(-15deg); }
@@ -3128,7 +3129,7 @@ body.profile-open {overflow:hidden;}
 .home-card-heading { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; margin-bottom:20px; }
 .home-card-heading h2 { font:600 15px var(--font-body); margin:0; }
 .home-card-heading>span { font:400 10px var(--font-mono); color:var(--text-mid); }
-.home-days { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:6px; }
+.home-days { display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); gap:6px; }
 .home-day { display:flex; align-items:center; flex-direction:column; gap:10px; padding:12px 0; border:1px solid var(--border); background:var(--dark-2); border-radius:12px; color:var(--text-mid); min-width:0; }
 .home-day>span { font-size:10px; }
 .home-day strong { font:500 18px var(--font-mono); }
@@ -3160,7 +3161,8 @@ body.light-mode .home-primary { background:#856329; color:#fff; }
   'use strict';
   // Calendar ordinals avoid UTC parsing and daylight-saving shifts.
   function ordinal(date) { return Math.floor(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86400000); }
-  function metrics(data, startDate, now) {
+  function metrics(data, startDate, now, trainingDays) {
+    trainingDays = trainingDays || [1, 2, 3, 4, 5];
     var start = new Date(startDate + 'T12:00:00');
     var today = ordinal(now), first = ordinal(start);
     var current = Math.floor((today - first) / 7);
@@ -3170,9 +3172,13 @@ body.light-mode .home-primary { background:#856329; color:#fff; }
       for (var d = 1; d <= 5; d++) {
         var pos = {month: Math.floor(w / 4) + 1, week: w % 4 + 1, day: d};
         var rows = (data['m' + pos.month + 'w' + pos.week + 'd' + d] || []).filter(function (ex) { return (ex.nombre || '').trim(); });
-        var due = first + w * 7 + d - 1;
-        var done = due <= today && rows.length > 0 && rows.every(function (ex) { return !!ex.hecho; });
-        days.push({position: pos, done: done, today: due === today, future: due > today, planned: rows.length});
+        // La semana empieza el lunes. Un día sin día de la semana asignado
+        // (horario del coach con menos de 5 días) no tiene fecha.
+        var weekday = trainingDays[d - 1];
+        var due = weekday ? first + w * 7 + weekday - 1 : null;
+        var done = (due === null || due <= today) && rows.length > 0 && rows.every(function (ex) { return !!ex.hecho; });
+        days.push({position: pos, done: done, today: due === today, future: due !== null && due > today,
+          unscheduled: !weekday, planned: rows.length});
         if (done) total++;
       }
       weeks.push(days);
@@ -3235,7 +3241,8 @@ body.light-mode .home-primary { background:#856329; color:#fff; }
   }
 
   function render(state, navigate) {
-    var now = new Date(), stats = metrics(state.data, state.startDate, now);
+    var trainingDays = state.trainingDays || [1, 2, 3, 4, 5];
+    var now = new Date(), stats = metrics(state.data, state.startDate, now, trainingDays);
     set('homeStreakValue', stats.streak + (stats.streak === 1 ? ' semana' : ' semanas'));
     renderEditorial(now, false); bindEditorial();
     set('homeDate', now.toLocaleDateString('es-CL', {weekday:'long', day:'numeric', month:'long'}));
@@ -3248,10 +3255,11 @@ body.light-mode .home-primary { background:#856329; color:#fff; }
     set('homeWeekCount', planned ? completed + ' de ' + planned + ' sesiones' : 'Prepara tu semana');
     var host = document.getElementById('homeWeekDays'); host.replaceChildren();
     days.forEach(function(day, index) {
+      if (day.unscheduled && !day.planned) return; // fuera del horario y sin rutina
       var button = document.createElement('button');
       button.className = 'home-day' + (day.done ? ' is-done' : '') + (day.today ? ' is-today' : '');
       var status = day.done ? 'Completada' : !day.planned ? 'Sin plan' : day.today ? 'Hoy' : day.future ? 'Próxima' : 'Pendiente';
-      var name = document.createElement('span'); name.textContent = ['Lun','Mar','Mié','Jue','Vie'][index];
+      var name = document.createElement('span'); name.textContent = day.unscheduled ? 'Día' : ['', 'Lun','Mar','Mié','Jue','Vie','Sáb','Dom'][trainingDays[index]];
       var mark = document.createElement('strong'); mark.textContent = day.done ? '✓' : String(index + 1);
       button.append(name, mark);
       button.setAttribute('aria-label', name.textContent + ': ' + status + '. Abrir registro');
@@ -3371,8 +3379,8 @@ body.light-mode .exercise-replacements summary { color:#765823; }
 body.light-mode #journeyPercent {color:#765823;}
 @media(prefers-reduced-motion:reduce) {#journeyFill,#journeyNext {transition:none;}}
 </style>
-<link rel="stylesheet" href="assets/app-enhancements.css?v=20261129-registro-ui">
-<link rel="stylesheet" href="pilot/browser.css?v=clave-1">
+<link rel="stylesheet" href="assets/app-enhancements.css?v=20261204-rutina-excel">
+<link rel="stylesheet" href="pilot/browser.css?v=rutina-1">
 <style>
 .home .home-nutrition {margin-top:18px;}
 .home .home-nutrition .home-card-heading {margin-bottom:10px;}
@@ -4278,7 +4286,8 @@ body.light-mode #journeyPercent {color:#765823;}
 
 <script src="assets/muscle-atlas-data.js?v=20261125-atlas"></script>
 <script src="assets/exercise-muscles.js"></script>
-<script src="pilot/browser.js?v=clave-1"></script>
+<script src="pilot/rutina-excel.js?v=rutina-1"></script>
+<script src="pilot/browser.js?v=rutina-1"></script>
 <script>
   /* ── MODAL IMAGEN EJERCICIO ── */
   window.openExImg = function(imgUrl, nombre, musculo) {
@@ -4484,6 +4493,23 @@ body.light-mode #journeyPercent {color:#765823;}
     target.textContent = 'Meta: ' + value + (unit || '');
     control.setAttribute('aria-description', target.textContent);
     host.appendChild(target);
+  }
+
+  // Un ejercicio queda listo cuando todas sus series efectivas están terminadas
+  // (los calentamientos no cuentan, salvo que solo haya calentamientos).
+  function workSetsDone(ex) {
+    var sets = ex.series || [];
+    var work = sets.filter(function(s) { return !s.warmup; });
+    if (!work.length) work = sets;
+    return work.length > 0 && work.every(function(s) { return s.done; });
+  }
+  // Tras cambiar una serie: true/false si el ejercicio debe marcarse o
+  // desmarcarse solo, null si se respeta lo que eligió la persona.
+  function autoExerciseDone(ex, wasAllDone) {
+    var allDone = workSetsDone(ex);
+    if (allDone && !ex.hecho) return true;
+    if (wasAllDone && !allDone && ex.hecho) return false;
+    return null;
   }
 
   // Migración: convierte ejercicios viejos (sets/reps/peso/rpe/rpeReal) al nuevo formato con array de series
@@ -4787,6 +4813,30 @@ body.light-mode #journeyPercent {color:#765823;}
   function validPlanDate(value) { return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && !isNaN(new Date(value + 'T00:00:00').getTime()) && localDateString(new Date(value + 'T00:00:00')) === value; }
   function addPlanDays(value, days) { var date = new Date(value + 'T00:00:00'); date.setDate(date.getDate() + days); return localDateString(date); }
   function calendarDaysBetween(a, b) { return Math.round((Date.UTC(a.getFullYear(), a.getMonth(), a.getDate()) - Date.UTC(b.getFullYear(), b.getMonth(), b.getDate())) / 86400000); }
+
+  /* ── Días de la semana en que entrena (los fija el entrenador al importar) ──
+     Posición = Día 1…5 del plan; valor = 1 (lunes) … 7 (domingo) o null. */
+  var TRAINING_DAYS_KEY = 'slab-training-days';
+  var DEFAULT_TRAINING_DAYS = [1, 2, 3, 4, 5];
+  var WEEKDAY_SHORT = ['', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
+  var trainingDays = DEFAULT_TRAINING_DAYS.slice();
+  function validTrainingDays(value) {
+    if (!Array.isArray(value) || value.length !== 5) return false;
+    var set = value.filter(function(d) { return d !== null; });
+    return set.length > 0 && value.every(function(d) { return d === null || (Number.isInteger(d) && d >= 1 && d <= 7); }) &&
+      set.every(function(d, i) { return i === 0 || d > set[i - 1]; });
+  }
+  async function loadTrainingDays() {
+    try {
+      var raw = await slabGetItem(TRAINING_DAYS_KEY);
+      var value = typeof raw === 'string' ? JSON.parse(raw) : raw;
+      trainingDays = validTrainingDays(value) ? value : DEFAULT_TRAINING_DAYS.slice();
+    } catch (e) { trainingDays = DEFAULT_TRAINING_DAYS.slice(); }
+  }
+  function customTrainingDays() { return trainingDays.join() !== DEFAULT_TRAINING_DAYS.join(); }
+  // Día del plan (1…5) que toca en un día de la semana (1 = lunes … 7 = domingo).
+  function planDayForWeekday(weekday) { var i = trainingDays.indexOf(weekday); return i >= 0 ? i + 1 : null; }
+
   async function loadStartDate() {
     for (var q = 1; q <= quarterCount; q++) {
       var stored = await slabGetItem(quarterStartKey(q));
@@ -4867,11 +4917,10 @@ body.light-mode #journeyPercent {color:#765823;}
     if (diffDays < 0) return null;
     var weekIdx = Math.floor(diffDays / 7);
     if (weekIdx >= 12) return null;
-    var dayOfWeek = now.getDay();
-    if (dayOfWeek === 0 || dayOfWeek === 6) return null;
+    var day = planDayForWeekday(now.getDay() || 7);
+    if (!day) return null;
     var month = Math.floor(weekIdx / 4) + 1;
     var week = (weekIdx % 4) + 1;
-    var day = dayOfWeek;
     if (month > 3 || week > 4 || day > 5) return null;
     return { month: month, week: week, day: day };
   }
@@ -5413,7 +5462,8 @@ body.light-mode #journeyPercent {color:#765823;}
       var isToday = todayPos && todayPos.month === STATE.month && todayPos.week === STATE.week && todayPos.day === d;
       var numEl = document.createElement('span'); numEl.className = 'day-n'; numEl.textContent = 'Día ' + d;
       var subEl = document.createElement('span'); subEl.className = 'day-sub';
-      subEl.textContent = isToday ? 'Hoy' : '\u00a0';
+      // Con d\u00edas propios (p. ej. viernes y s\u00e1bado) se muestra cu\u00e1l es cada D\u00eda.
+      subEl.textContent = isToday ? 'Hoy' : (customTrainingDays() && WEEKDAY_SHORT[trainingDays[d - 1]]) || '\u00a0';
       btn.setAttribute('aria-pressed', String(d === STATE.day));
       btn.setAttribute('aria-label', 'Día ' + d + (isToday ? ', hoy' : '') + (complete ? ', completado' : ''));
       btn.appendChild(numEl); btn.appendChild(subEl);
@@ -5870,6 +5920,110 @@ body.light-mode #journeyPercent {color:#765823;}
     for(var i=0;i<36;i++){if((weeks[i]||0)>=3){streak++;longestStreak=Math.max(longestStreak,streak);}else streak=0;}
     return {workouts:total,longestStreak:longestStreak};
   }
+
+  /* ── Indicaciones del entrenador (rutina importada) ── */
+  function formatRest(seconds) {
+    if (!seconds) return '';
+    var min = Math.floor(seconds / 60), sec = seconds % 60;
+    return min ? min + (sec ? ':' + String(sec).padStart(2, '0') : '') + ' min' : sec + ' s';
+  }
+  function buildCoachBrief(ex) {
+    var facts = [];
+    if (ex.coachTipo) facts.push(ex.coachTipo);
+    var target = (ex.series || []).find(function(s) { return s.targetReps; });
+    if (target) facts.push(ex.series.length + ' × ' + target.targetReps);
+    if (target && target.rpe) facts.push('RPE ' + target.rpe);
+    if (ex.coachRir) facts.push('RIR ' + ex.coachRir);
+    if (ex.coachRest) facts.push('Descanso ' + formatRest(ex.coachRest));
+    if (!ex.coachNote && !ex.coachTipo && !ex.coachRir && !ex.coachRest) return null;
+    var box = document.createElement('div'); box.className = 'coach-brief';
+    var line = document.createElement('p'); line.className = 'coach-brief-facts';
+    line.textContent = facts.join(' · ');
+    box.appendChild(line);
+    if (ex.coachNote) {
+      var note = document.createElement('p'); note.className = 'coach-brief-note';
+      note.textContent = ex.coachNote;
+      box.appendChild(note);
+    }
+    return box;
+  }
+
+  /* ── Repetir semana anterior ── */
+  function hasNamedExercises(arr) {
+    return (arr || []).some(function(e) { return e.nombre && e.nombre.trim() !== ''; });
+  }
+  // El mismo día en la semana más reciente (hacia atrás) que tenga ejercicios.
+  function findRepeatSource(m, w, d) {
+    for (var mm = m; mm >= 1; mm--) {
+      for (var ww = (mm === m ? w - 1 : 4); ww >= 1; ww--) {
+        if (hasNamedExercises(STATE.data[dayKey(mm, ww, d)])) return { month: mm, week: ww };
+      }
+    }
+    return null;
+  }
+  function repeatWeekLabel(src) {
+    return 'Semana ' + ((src.month - 1) * 4 + src.week); // misma numeración 1–12 que el selector
+  }
+  // Copia ejercicios, series, peso, repeticiones y RPE objetivo. Las series
+  // quedan sin terminar y sin RPE real ni notas, para anotar lo de hoy.
+  function cloneForRepeat(ex) {
+    var copy = JSON.parse(JSON.stringify(migrateExercise(ex)));
+    copy.hecho = false; copy.nota = '';
+    copy.series = (copy.series && copy.series.length ? copy.series : [emptySerie()]).map(function(s) {
+      s.done = false; s.rpeReal = ''; return s;
+    });
+    return copy;
+  }
+  // Nunca pisa un día que ya tiene ejercicios. Devuelve cuántos copió.
+  function repeatDay(src, m, w, d) {
+    var from = (STATE.data[dayKey(src.month, src.week, d)] || []).filter(function(e) { return e.nombre && e.nombre.trim(); });
+    var target = ensureDay(m, w, d);
+    if (!from.length || hasNamedExercises(target)) return 0;
+    target.length = 0; // conserva la misma lista (otros controles la referencian)
+    from.forEach(function(ex) { target.push(cloneForRepeat(ex)); });
+    return from.length;
+  }
+  function buildRepeatCard(src) {
+    var m = STATE.month, w = STATE.week, d = STATE.day;
+    var names = STATE.data[dayKey(src.month, src.week, d)]
+      .filter(function(e) { return e.nombre && e.nombre.trim(); })
+      .map(function(e) { return e.nombre.trim(); });
+    var card = document.createElement('section'); card.className = 'registro-repeat';
+    card.setAttribute('aria-labelledby', 'registroRepeatTitle');
+    var eyebrow = document.createElement('div'); eyebrow.className = 'registro-repeat-eyebrow';
+    eyebrow.textContent = 'Día vacío';
+    var title = document.createElement('h3'); title.className = 'registro-repeat-title'; title.id = 'registroRepeatTitle';
+    title.textContent = 'Repite el Día ' + d + ' de la ' + repeatWeekLabel(src);
+    var list = document.createElement('p'); list.className = 'registro-repeat-list';
+    list.textContent = names.length + (names.length === 1 ? ' ejercicio: ' : ' ejercicios: ') + names.join(' · ');
+    var btn = document.createElement('button'); btn.type = 'button'; btn.className = 'registro-repeat-btn';
+    btn.textContent = 'Repetir este día';
+    btn.onclick = function() {
+      var n = repeatDay(src, m, w, d);
+      scheduleSave(); renderAll();
+      if (n) showToast('Copiamos ' + n + (n === 1 ? ' ejercicio' : ' ejercicios') + ' de la ' + repeatWeekLabel(src), 'ok', 3000);
+    };
+    card.append(eyebrow, title, list, btn);
+
+    var fillable = [1, 2, 3, 4, 5].filter(function(dd) {
+      return !hasNamedExercises(STATE.data[dayKey(m, w, dd)]) && hasNamedExercises(STATE.data[dayKey(src.month, src.week, dd)]);
+    });
+    if (fillable.length > 1) {
+      var weekBtn = document.createElement('button'); weekBtn.type = 'button'; weekBtn.className = 'registro-repeat-week';
+      weekBtn.textContent = 'Copiar los ' + fillable.length + ' días de la ' + repeatWeekLabel(src);
+      weekBtn.onclick = function() {
+        var days = fillable.filter(function(dd) { return repeatDay(src, m, w, dd) > 0; }).length;
+        scheduleSave(); renderAll();
+        if (days) showToast('Copiamos ' + days + ' días de la ' + repeatWeekLabel(src), 'ok', 3000);
+      };
+      card.appendChild(weekBtn);
+    }
+    var note = document.createElement('p'); note.className = 'registro-repeat-note';
+    note.textContent = 'Se copian ejercicios, series, peso y repeticiones. Ajusta lo que cambie y marca cada serie al terminarla.';
+    card.appendChild(note);
+    return card;
+  }
+
   function renderExercises() {
     updateSessionJourney();
     var el = document.getElementById('exerciseList'); el.innerHTML = '';
@@ -5878,7 +6032,10 @@ body.light-mode #journeyPercent {color:#765823;}
     var arr = ensureDay(STATE.month, STATE.week, STATE.day);
     updateRegisterCalories(arr);
 
-    if (arr.length === 0) {
+    var repeatSource = hasNamedExercises(arr) ? null : findRepeatSource(STATE.month, STATE.week, STATE.day);
+    if (repeatSource) {
+      el.appendChild(buildRepeatCard(repeatSource));
+    } else if (arr.length === 0) {
       var emptyMsg = document.createElement('div'); emptyMsg.className = 'registro-empty';
       emptyMsg.innerHTML =
         '<div class="registro-empty-icon"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">' +
@@ -6043,6 +6200,8 @@ body.light-mode #journeyPercent {color:#765823;}
       head.appendChild(actRow);
 
       card.appendChild(head);
+      var coachBrief = buildCoachBrief(ex);
+      if (coachBrief) card.appendChild(coachBrief);
       if (ex.cambioVariante) {
         var variationNote = document.createElement('div'); variationNote.className = 'exercise-variant-note';
         variationNote.textContent = 'Variante de ' + ex.cambioVariante.anterior + ' · ' + ex.cambioVariante.motivo + (ex.cambioVariante.detalle ? ' — ' + ex.cambioVariante.detalle : '');
@@ -6125,9 +6284,11 @@ body.light-mode #journeyPercent {color:#765823;}
         typeButton.textContent = 'Calentamiento';
         typeButton.setAttribute('aria-pressed', String(isWarmup));
         typeButton.onclick = function() {
+          var wasAllDone = workSetsDone(ex);
           serie.warmup = !serie.warmup;
           scheduleSave();
           rebuildSeriesRows();
+          syncAutoDone(wasAllDone);
           seriesContainer.children[sIdx].querySelector('.register-set-type').focus({preventScroll: true});
         };
         // ── Col 2: dato anterior ──
@@ -6225,14 +6386,18 @@ body.light-mode #journeyPercent {color:#765823;}
         }
         paintSetCompletion();
         chk.onclick = function() {
+          var wasAllDone = workSetsDone(ex);
           serie.done = !serie.done;
           if (navigator.vibrate && serie.done) navigator.vibrate(25);
           scheduleSave();
           paintSetCompletion();
           updateSeriesProgress();
+          syncAutoDone(wasAllDone);
           if (document.getElementById('sessionIndex').open) updateSessionJourney();
           if (serie.done) {
-            startRestTimer(ex.nombre, sIdx + 1);
+            // Con la última serie de la sesión no hay descanso: se muestra el resumen.
+            if (dayComplete(STATE.month, STATE.week, STATE.day)) stopRestTimer();
+            else startRestTimer(ex.nombre, sIdx + 1, ex.coachRest);
             var thisOrm = calcOrm1RM(serie.peso, serie.reps);
             if (thisOrm && ex.nombre && ex.nombre.trim()) {
               var currentKey = dayKey(STATE.month, STATE.week, STATE.day);
@@ -6255,8 +6420,10 @@ body.light-mode #journeyPercent {color:#765823;}
           if (currentIndex < 0) return;
           if (ex.series.length <= 1) { showToast('Mínimo 1 serie', 'warn'); return; }
           if (!confirm('¿Eliminar la serie ' + (currentIndex + 1) + '?')) return;
+          var wasAllDone = workSetsDone(ex);
           ex.series.splice(currentIndex, 1);
           scheduleSave(); rebuildSeriesRows();
+          syncAutoDone(wasAllDone);
         };
         row.appendChild(typeButton);
         row.appendChild(delBtn);
@@ -6283,12 +6450,23 @@ body.light-mode #journeyPercent {color:#765823;}
             newSerie.peso = prev.peso || '';
             newSerie.rpe = prev.rpe || '';
           }
+          var wasAllDone = workSetsDone(ex);
           ex.series.push(newSerie); scheduleSave(); rebuildSeriesRows();
+          syncAutoDone(wasAllDone);
           var weight = seriesContainer.children[ex.series.length - 1].querySelector('.inp-peso');
           weight.focus({preventScroll: true});
           weight.scrollIntoView({behavior: slabMotionAllowed() ? 'smooth' : 'auto', block: 'center'});
         };
         seriesContainer.appendChild(addBtn);
+      }
+
+      // Marca o desmarca el ejercicio solo, usando el mismo interruptor que
+      // "Marcar como completado" para que se vea igual y dispare el resumen.
+      function syncAutoDone(wasAllDone) {
+        var next = autoExerciseDone(ex, wasAllDone);
+        if (next === null || !checkbox) return;
+        checkbox.checked = next;
+        checkbox.dispatchEvent(new Event('change'));
       }
 
       rebuildSeriesRows();
@@ -7847,7 +8025,7 @@ body.light-mode #journeyPercent {color:#765823;}
   /* ══════════════════════════════════════
      TABS — orden: Registro, Progreso, Calcular RPE, Récords
   ══════════════════════════════════════ */
-  function renderHome() { renderPersonalProfile(); SLABHome.render({data: STATE.data, startDate: _startDateStr, name: getClientName(), mode: trainingMode === 'casa' ? 'Casa' : 'Gimnasio', quarter: STATE.quarter, position: {month: STATE.month, week: STATE.week, day: STATE.day}}, function(pos) { STATE.month = pos.month; STATE.week = pos.week; STATE.day = pos.day; renderAll(); switchTab('registro'); }); }
+  function renderHome() { renderPersonalProfile(); SLABHome.render({data: STATE.data, startDate: _startDateStr, trainingDays: trainingDays, name: getClientName(), mode: trainingMode === 'casa' ? 'Casa' : 'Gimnasio', quarter: STATE.quarter, position: {month: STATE.month, week: STATE.week, day: STATE.day}}, function(pos) { STATE.month = pos.month; STATE.week = pos.week; STATE.day = pos.day; renderAll(); switchTab('registro'); }); }
   function renderAll() { renderQuarterSelectors(); renderHome(); renderNavSelector(); renderDayPills(); renderExercises(); updateBtnHoy(); renderTopbarSub(); }
   var TAB_TITLES = {
     'inicio': 'INICIO',
@@ -8576,10 +8754,12 @@ body.light-mode #journeyPercent {color:#765823;}
     document.getElementById('restTimerOverlay').classList.remove('open');
   }
 
-  function startRestTimer(exNombre, serieNum) {
+  // seconds: descanso indicado por el entrenador para este ejercicio (opcional).
+  function startRestTimer(exNombre, serieNum, seconds) {
     clearInterval(_restTimer.interval);
-    _restTimer.remaining = _restTimer.preset;
-    _restTimer.total = _restTimer.preset;
+    var rest = Number.isInteger(seconds) && seconds >= 15 && seconds <= 600 ? seconds : _restTimer.preset;
+    _restTimer.remaining = rest;
+    _restTimer.total = rest;
     _restTimer.paused = false;
     _restTimer.serieNum = serieNum || 1;
     var exEl = document.getElementById('restTimerExercise');
@@ -8744,12 +8924,20 @@ body.light-mode #journeyPercent {color:#765823;}
       chkBtn.textContent = serie.done ? '✓' : '';
       chkBtn.onclick = function() {
         var wasDone = serie.done;
+        var wasAllDone = workSetsDone(ex);
         serie.done = !serie.done;
         if (navigator.vibrate && serie.done) navigator.vibrate(25);
+        var autoDone = autoExerciseDone(ex, wasAllDone);
+        if (autoDone !== null) ex.hecho = autoDone;
         scheduleSave();
         renderFocusMode();
+        if (autoDone !== null) {
+          updateSessionJourney();
+          checkSessionComplete(STATE.month, STATE.week, STATE.day);
+        }
         if (!wasDone && serie.done) {
-          startRestTimer(ex.nombre, sIdx + 1);
+          if (dayComplete(STATE.month, STATE.week, STATE.day)) stopRestTimer();
+          else startRestTimer(ex.nombre, sIdx + 1, ex.coachRest);
         }
       };
       row.appendChild(chkBtn);
@@ -8764,7 +8952,11 @@ body.light-mode #journeyPercent {color:#765823;}
         ns.peso = prev.peso || '';
         ns.rpe = prev.rpe || '';
       }
-      ex.series.push(ns); scheduleSave(); renderFocusMode();
+      var wasAllDone = workSetsDone(ex);
+      ex.series.push(ns);
+      var autoDone = autoExerciseDone(ex, wasAllDone);
+      if (autoDone !== null) { ex.hecho = autoDone; checkSessionComplete(STATE.month, STATE.week, STATE.day); }
+      scheduleSave(); renderFocusMode();
     };
 
     // Done toggle
@@ -9031,7 +9223,7 @@ body.light-mode #journeyPercent {color:#765823;}
     })();
     // Hidratar las pantallas con los datos autorizados de la cuenta.
     await loadData();
-    await Promise.all([loadClientName(), loadStartDate(), loadPesoCorporal(), loadPersonalProfile()]);
+    await Promise.all([loadClientName(), loadStartDate(), loadPesoCorporal(), loadPersonalProfile(), loadTrainingDays()]);
     await SLABProgress.init({get:slabGetItem, set:slabSetItem, getWorkoutStats:function(){ return getWorkoutAchievementStats(); }, onWeight:async function(weight) {
       STATE.pesoCorporal = weight;
       document.getElementById('pesoCorporalInput').value = weight;
@@ -9062,14 +9254,32 @@ body.light-mode #journeyPercent {color:#765823;}
     renderClientName();
     renderTopbarSub();
     renderStartDateConfig();
-    var lastPos = initialTrainingPosition();
-    if (lastPos) {
-      STATE.month = lastPos.month; STATE.week = lastPos.week; STATE.day = lastPos.day;
+    // Registro abre el día de hoy; si hoy no es día de plan (descanso o
+    // fuera de las 12 semanas), abre el último día con registros o asignado.
+    var startPos = todayPlanPosition() || initialTrainingPosition();
+    if (startPos) {
+      STATE.month = startPos.month; STATE.week = startPos.week; STATE.day = startPos.day;
     }
     renderAll();
     pilotReady = true;
     switchTab('inicio');
     pilot.reveal();
+    watchDayChange();
+  }
+
+  // La app instalada puede quedar abierta de un día para otro: al volver a
+  // ella en una fecha nueva, se mueve al día de hoy.
+  function watchDayChange() {
+    var openedOn = new Date().toDateString();
+    document.addEventListener('visibilitychange', function() {
+      if (document.visibilityState !== 'visible') return;
+      var now = new Date().toDateString();
+      if (now === openedOn) return;
+      openedOn = now;
+      var pos = todayPlanPosition();
+      if (pos) { STATE.month = pos.month; STATE.week = pos.week; STATE.day = pos.day; }
+      renderAll();
+    });
   }
   init();
 

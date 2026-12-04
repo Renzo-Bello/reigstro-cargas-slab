@@ -324,8 +324,78 @@ html.pilot-locked body > :not(#pilot-auth, #pilot-password-dialog, script, noscr
 }
 
 .pilot-routine-name,
+.pilot-routine-note,
 .pilot-routine-remove {
   grid-column: 1 / -1;
+}
+
+/* ── Importar rutina desde Excel ── */
+.pilot-import {
+  display: grid;
+  gap: 8px;
+  margin: 14px 0;
+  padding: 12px;
+  border: 1px dashed var(--border);
+  border-radius: 10px;
+}
+
+.pilot-import h3 {
+  margin: 0;
+  font-size: 15px;
+}
+
+.pilot-import-hint,
+#pilot-import-status,
+.pilot-import-schedule,
+.pilot-import-range {
+  margin: 0;
+  color: var(--text-mid);
+  font-size: 13px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+#pilot-import-preview {
+  display: grid;
+  gap: 8px;
+}
+
+#pilot-import-preview[hidden] {
+  display: none;
+}
+
+.pilot-import-days {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding-left: 18px;
+  font-size: 13px;
+}
+
+.pilot-import-days strong,
+.pilot-import-days span {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.pilot-import-days span {
+  color: var(--text-mid);
+}
+
+.pilot-import-warnings {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--gold);
+  font-size: 13px;
+}
+
+.pilot-import-warnings:empty {
+  display: none;
+}
+
+#pilot-coach-routine #pilot-import-cancel {
+  background: var(--card-alt);
+  color: var(--text);
 }
 
 #pilot-coach-routine :is(#pilot-routine-close, #pilot-routine-add, #pilot-routine-reload, .pilot-routine-remove) {

@@ -543,9 +543,39 @@ function routineView(plan, dayKey, version) {
       reps: set.targetReps || '',
       weight: set.targetPeso || '',
       rpe: set.rpe || '',
+      rest: exercise.coachRest ? String(exercise.coachRest) : '',
+      note: exercise.coachNote || '',
+      tipo: exercise.coachTipo || '',
+      rir: exercise.coachRir || '',
     };
   }) : [];
   return { exercises, version, editable };
+}
+
+// Igual que pilot/rutina-excel.js: "8–12", "12–25/lado", "30 s", "20–40 s/lado",
+// "15 min", "AMRAP" y "Al fallo".
+const repsPattern = /^(\d{1,3})(?:\s*(?:-|–|a)\s*(\d{1,3}))?\s*(s|seg|segs|segundos|''|"|min|mins|minutos?|')?\s*(\/\s*lado|por\s+lado|c\/\s*lado)?$/i;
+const repsWords = { AMRAP: 'AMRAP', FALLO: 'Al fallo', 'AL FALLO': 'Al fallo', 'HASTA EL FALLO': 'Al fallo' };
+function targetReps(value) {
+  if (typeof value !== 'string') return null;
+  const text = value.trim();
+  const word = repsWords[text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase()];
+  if (word) return word;
+  const match = repsPattern.exec(text);
+  if (!match) return null;
+  const minimum = Number(match[1]);
+  const maximum = Number(match[2] ?? match[1]);
+  const minutes = /^(?:min|mins|minutos?|')$/i.test(match[3] || '');
+  const seconds = Boolean(match[3]) && !minutes;
+  if (minimum < 1 || maximum < minimum || (minutes ? maximum > 180 : !seconds && maximum > 99)) return null;
+  return (minimum === maximum ? String(minimum) : `${minimum}–${maximum}`) +
+    (minutes ? ' min' : seconds ? ' s' : '') + (match[4] ? '/lado' : '');
+}
+
+function optionalText(value, maximum) {
+  if (value === undefined || value === null) return '';
+  if (typeof value !== 'string' || value.length > maximum) return null;
+  return value.replace(/\s+/g, ' ').trim();
 }
 
 function nativeRoutine(exercises) {
@@ -555,30 +585,156 @@ function nativeRoutine(exercises) {
   return exercises.map(row => {
     const name = typeof row?.name === 'string' ? row.name.trim() : '';
     const sets = boundedInteger(row?.sets, 12);
-    const range = typeof row?.reps === 'string' ? /^(\d{1,2})(?:\s*[-–]\s*(\d{1,2}))?$/.exec(row.reps.trim()) : null;
-    const minimum = Number(range?.[1]);
-    const maximum = Number(range?.[2] ?? range?.[1]);
+    const reps = targetReps(row?.reps);
     const weight = typeof row?.weight === 'string' ? row.weight.trim().replace(',', '.') : null;
     const rpe = typeof row?.rpe === 'string' ? row.rpe.trim().replace(',', '.') : null;
-    if (!name || name.length > 100 || /[\r\n]/.test(name) || !sets || !range || minimum < 1 || maximum < minimum ||
+    const rir = optionalText(row?.rir, 4);
+    const restText = optionalText(row?.rest === undefined || row?.rest === null ? '' : String(row.rest), 4);
+    const rest = restText ? Number(restText) : 0;
+    const note = optionalText(row?.note, 500);
+    const tipo = optionalText(row?.tipo, 30);
+    if (!name || name.length > 100 || /[\r\n]/.test(name) || !sets || !reps ||
         weight === null || (weight !== '' && (!/^\d{1,4}(?:\.\d{1,2})?$/.test(weight) || Number(weight) > 9999)) ||
-        rpe === null || (rpe !== '' && !/^(?:[5-9](?:\.[05])?|10(?:\.0)?)$/.test(rpe))) {
+        rpe === null || (rpe !== '' && !/^(?:[5-9](?:\.[05])?|10(?:\.0)?)$/.test(rpe)) ||
+        rir === null || (rir !== '' && !/^[0-5](?:\.5)?$/.test(rir)) ||
+        restText === null || (restText !== '' && (!/^\d{1,3}$/.test(restText) || rest < 15 || rest > 600)) ||
+        note === null || tipo === null) {
       throw invalid('invalid_routine', 'Revisa el ejercicio, las series, las repeticiones y los objetivos.');
     }
-    const targetReps = minimum === maximum ? String(minimum) : `${minimum}–${maximum}`;
     const series = Array.from({ length: sets }, () => ({
-      assigned: true, targetReps, targetPeso: weight,
+      assigned: true, targetReps: reps, targetPeso: weight,
       peso: '', reps: '', rpe: rpe === '' ? '' : String(Number(rpe)), rpeReal: '', done: false, warmup: false,
     }));
-    return { nombre: name, assigned: true, nota: '', hecho: false, rirMode: false, series };
+    const exercise = { nombre: name, assigned: true, nota: '', hecho: false, rirMode: false, series };
+    // Indicaciones del entrenador: el cliente las ve, pero no las edita.
+    if (tipo) exercise.coachTipo = tipo;
+    if (rir) exercise.coachRir = rir;
+    if (rest) exercise.coachRest = rest;
+    if (note) exercise.coachNote = note;
+    return exercise;
   });
+}
+
+// Días de la semana en que entrena el cliente: posición = Día 1…5 del plan,
+// valor = 1 (lunes) … 7 (domingo) o null. Los días con valor van en orden.
+const trainingDaysKey = 'slab-training-days';
+function trainingSchedule(value) {
+  if (value === undefined || value === null) return null;
+  if (!Array.isArray(value) || value.length !== 5 ||
+      value.some(day => day !== null && (!Number.isInteger(day) || day < 1 || day > 7))) {
+    throw invalid('invalid_schedule', 'Revisa los días de entrenamiento.');
+  }
+  const set = value.filter(day => day !== null);
+  if (!set.length || set.some((day, index) => index && day <= set[index - 1])) {
+    throw invalid('invalid_schedule', 'Revisa los días de entrenamiento.');
+  }
+  return value;
+}
+
+async function readClientPlan(db, coach, clientId, key) {
+  const stored = await db.prepare(`
+    SELECT value, version FROM pilot_state WHERE user_id = ? AND key = ? AND ${activeCoachSession}
+  `).bind(clientId, key, coach.token_hash).first();
+  let plan;
+  try {
+    plan = stored ? JSON.parse(stored.value) : {};
+  } catch {
+    plan = null;
+  }
+  if (!plan || typeof plan !== 'object' || Array.isArray(plan)) {
+    throw new ApiError(409, 'routine_logged', 'El plan existente requiere revisión antes de editarlo.');
+  }
+  return { plan, version: stored?.version ?? 0, stored: Boolean(stored) };
+}
+
+async function writeClientPlan(request, db, url, coach, clientId, key, plan, version) {
+  const serialized = JSON.stringify(plan);
+  if (encoder.encode(serialized).byteLength > maxValueBytes) {
+    throw new ApiError(413, 'state_too_large', 'El plan es demasiado grande para guardar.');
+  }
+  const saved = version === 0
+    ? await db.prepare(`
+        INSERT INTO pilot_state (user_id, key, value, version)
+        SELECT id, ?, ?, 1 FROM pilot_users WHERE id = ? AND role = 'client' AND ${activeCoachSession}
+        ON CONFLICT (user_id, key) DO NOTHING RETURNING version
+      `).bind(key, serialized, clientId, coach.token_hash).first()
+    : await db.prepare(`
+        UPDATE pilot_state SET value = ?, version = version + 1
+        WHERE user_id = ? AND key = ? AND version = ? AND ${activeCoachSession}
+        RETURNING version
+      `).bind(serialized, clientId, key, version, coach.token_hash).first();
+  if (!saved) {
+    await requireSession(request, db, url, 'coach');
+    throw new ApiError(409, 'state_conflict', 'El plan cambió. Vuelve a intentarlo.');
+  }
+  return saved.version;
+}
+
+// Importa una semana de rutina (Día 1…5) en una o varias semanas seguidas.
+// Nunca pisa un día con entrenamiento registrado: lo informa como omitido.
+async function coachRoutineImport(request, env, url) {
+  const db = env.DB;
+  const coach = await requireSession(request, db, url, 'coach');
+  const input = await readJson(request, 262144);
+  const clientId = readClientId(input.clientId);
+  const quarter = boundedInteger(input.quarter, 3);
+  const month = boundedInteger(input.month, 3);
+  const week = boundedInteger(input.week, 4);
+  const weeks = boundedInteger(input.weeks, 12);
+  if (!quarter || !month || !week || !weeks || !['gimnasio', 'casa'].includes(input.mode)) {
+    throw invalid('invalid_routine_slot', 'Selecciona el modo, trimestre, mes, semana y cuántas semanas.');
+  }
+  const first = (month - 1) * 4 + week - 1;
+  if (first + weeks > 12) {
+    throw invalid('invalid_routine_slot', 'Las semanas elegidas pasan del final del trimestre.');
+  }
+  if (!Array.isArray(input.days) || !input.days.length || input.days.length > 5) {
+    throw invalid('invalid_routine', 'El Excel debe traer entre 1 y 5 días.');
+  }
+  const days = new Map();
+  for (const entry of input.days) {
+    const day = boundedInteger(entry?.day, 5);
+    if (!day || days.has(day) || !Array.isArray(entry.exercises) || !entry.exercises.length) {
+      throw invalid('invalid_routine', 'Revisa los días del Excel.');
+    }
+    days.set(day, entry.exercises);
+  }
+  const schedule = trainingSchedule(input.schedule);
+  await getClient(db, coach, clientId);
+
+  const key = 'slab-registro-plan' + (quarter > 1 ? '-t' + quarter : '') + (input.mode === 'casa' ? '-casa' : '');
+  const { plan, version } = await readClientPlan(db, coach, clientId, key);
+  const saved = [];
+  const skipped = [];
+  for (let index = first; index < first + weeks; index++) {
+    const m = Math.floor(index / 4) + 1;
+    const w = index % 4 + 1;
+    for (const [day, exercises] of days) {
+      const dayKey = `m${m}w${w}d${day}`;
+      const slot = { month: m, week: w, day };
+      if (!canEditRoutine(plan, dayKey)) { skipped.push(slot); continue; }
+      // Cada día recibe su propia copia, para que registrar uno no cambie otro.
+      plan[dayKey] = nativeRoutine(exercises);
+      saved.push(slot);
+    }
+  }
+  let planVersion = version;
+  if (saved.length) planVersion = await writeClientPlan(request, db, url, coach, clientId, key, plan, version);
+  if (schedule) {
+    await db.prepare(`
+      INSERT INTO pilot_state (user_id, key, value, version)
+      SELECT id, ?, ?, 1 FROM pilot_users WHERE id = ? AND role = 'client' AND ${activeCoachSession}
+      ON CONFLICT (user_id, key) DO UPDATE SET value = excluded.value, version = pilot_state.version + 1
+    `).bind(trainingDaysKey, JSON.stringify(schedule), clientId, coach.token_hash).run();
+  }
+  return json({ saved, skipped, version: planVersion, schedule });
 }
 
 async function coachRoutine(request, env, url) {
   const db = env.DB;
   const coach = await requireSession(request, db, url, 'coach');
   const reading = request.method === 'GET';
-  const input = reading ? Object.fromEntries(url.searchParams) : await readJson(request, 16384);
+  const input = reading ? Object.fromEntries(url.searchParams) : await readJson(request, 65536);
   const { clientId, key, dayKey } = routineSlot(input);
   await getClient(db, coach, clientId);
   const stored = await db.prepare(`
@@ -788,6 +944,7 @@ const routes = new Map([
   ['/api/state', ['PUT', putState]],
   ['/api/coach/clients', ['GET', coachClients]],
   ['/api/coach/routine', ['GET, PUT', coachRoutine]],
+  ['/api/coach/routine-import', ['PUT', coachRoutineImport]],
   ['/api/coach/invite', ['POST', coachInvite]],
   ['/api/coach/access', ['POST', coachAccess]],
   ['/api/coach/reissue', ['POST', coachReissue]],

@@ -4,7 +4,7 @@ import { build } from 'esbuild';
 const root = new URL('..', import.meta.url);
 const localFiles = [
   'index.html', 'sw.js', 'manifest.webmanifest', 'app-icon.svg',
-  'pilot/browser.js', 'pilot/browser.css',
+  'pilot/browser.js', 'pilot/browser.css', 'pilot/rutina-excel.js',
 ];
 for (const entry of await readdir(new URL('assets/', root), { withFileTypes: true })) {
   if (entry.isFile() && /\.(css|js)$/.test(entry.name)) localFiles.push('assets/' + entry.name);
