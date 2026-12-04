@@ -3380,7 +3380,7 @@ body.light-mode #journeyPercent {color:#765823;}
 @media(prefers-reduced-motion:reduce) {#journeyFill,#journeyNext {transition:none;}}
 </style>
 <link rel="stylesheet" href="assets/app-enhancements.css?v=20261204-rutina-excel">
-<link rel="stylesheet" href="pilot/browser.css?v=rutina-1">
+<link rel="stylesheet" href="pilot/browser.css?v=dia-1">
 <style>
 .home .home-nutrition {margin-top:18px;}
 .home .home-nutrition .home-card-heading {margin-bottom:10px;}
@@ -4286,8 +4286,8 @@ body.light-mode #journeyPercent {color:#765823;}
 
 <script src="assets/muscle-atlas-data.js?v=20261125-atlas"></script>
 <script src="assets/exercise-muscles.js"></script>
-<script src="pilot/rutina-excel.js?v=rutina-1"></script>
-<script src="pilot/browser.js?v=rutina-1"></script>
+<script src="pilot/rutina-excel.js?v=dia-1"></script>
+<script src="pilot/browser.js?v=dia-1"></script>
 <script>
   /* ── MODAL IMAGEN EJERCICIO ── */
   window.openExImg = function(imgUrl, nombre, musculo) {
@@ -4483,6 +4483,11 @@ body.light-mode #journeyPercent {color:#765823;}
 
   function dayKey(m, w, d) { return 'm' + m + 'w' + w + 'd' + d; }
   function sessionKey(m, w, d) { return dayKey(m, w, d) + '_session'; }
+  // Nombre del día que puso el entrenador (p. ej. «Jalón»), guardado junto a la rutina.
+  function dayTitle(m, w, d) {
+    var title = STATE.data && STATE.data[dayKey(m, w, d) + '_title'];
+    return typeof title === 'string' ? title.trim().slice(0, 40) : '';
+  }
   function emptySerie() { return { reps: '', peso: '', rpe: '', rpeReal: '', done: false, warmup: false }; }
   function emptyExercise() { return { nombre: '', series: [emptySerie()], nota: '', hecho: false, rirMode: false }; }
 
@@ -5076,6 +5081,14 @@ body.light-mode #journeyPercent {color:#765823;}
       return trainingMode === 'gimnasio' ? !ex.homeOnly : HOME_EXERCISES.indexOf(ex.nombre) !== -1;
     });
   }
+  // El panel del entrenador sugiere ejercicios por tipo de día (Jalón, Empuje…)
+  // con el mismo catálogo y la misma lista de casa que ve el cliente.
+  window.SLAB_CATALOG = {
+    exercises: EXERCISE_DB.map(function(ex) {
+      return { nombre: ex.nombre, musculo: ex.musculo, profile: ex.muscleProfile || '', homeOnly: !!ex.homeOnly };
+    }),
+    home: HOME_EXERCISES.slice()
+  };
 
   // Índice de búsqueda
   var EXERCISE_DB_INDEX = {};
@@ -5465,7 +5478,9 @@ body.light-mode #journeyPercent {color:#765823;}
       // Con d\u00edas propios (p. ej. viernes y s\u00e1bado) se muestra cu\u00e1l es cada D\u00eda.
       subEl.textContent = isToday ? 'Hoy' : (customTrainingDays() && WEEKDAY_SHORT[trainingDays[d - 1]]) || '\u00a0';
       btn.setAttribute('aria-pressed', String(d === STATE.day));
-      btn.setAttribute('aria-label', 'Día ' + d + (isToday ? ', hoy' : '') + (complete ? ', completado' : ''));
+      var titleText = dayTitle(STATE.month, STATE.week, d);
+      if (titleText) btn.title = titleText;
+      btn.setAttribute('aria-label', 'Día ' + d + (titleText ? ', ' + titleText : '') + (isToday ? ', hoy' : '') + (complete ? ', completado' : ''));
       btn.appendChild(numEl); btn.appendChild(subEl);
       if (d === STATE.day) btn.classList.add('day-active');
       if (isToday && d !== STATE.day) btn.classList.add('day-today');
@@ -5784,7 +5799,9 @@ body.light-mode #journeyPercent {color:#765823;}
     var progress = sessionProgressState(arr);
     host.hidden = !progress.total;
     var label = document.getElementById('journeyLabel');
-    document.getElementById('journeyTitle').textContent = 'Semana ' + ((STATE.month - 1) * 4 + STATE.week) + ' · Día ' + STATE.day;
+    var journeyDayTitle = dayTitle(STATE.month, STATE.week, STATE.day);
+    document.getElementById('journeyTitle').textContent = 'Semana ' + ((STATE.month - 1) * 4 + STATE.week) + ' · Día ' + STATE.day +
+      (journeyDayTitle ? ' · ' + journeyDayTitle : '');
     var message = progress.done === progress.total && progress.total
       ? 'Sesión completada · Buen trabajo'
       : progress.done + ' de ' + progress.total + ' ejercicios completados';

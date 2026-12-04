@@ -549,7 +549,8 @@ function routineView(plan, dayKey, version) {
       rir: exercise.coachRir || '',
     };
   }) : [];
-  return { exercises, version, editable };
+  const title = editable && typeof plan[dayKey + '_title'] === 'string' ? plan[dayKey + '_title'] : '';
+  return { exercises, title, version, editable };
 }
 
 // Igual que pilot/rutina-excel.js: "8–12", "12–25/lado", "30 s", "20–40 s/lado",
@@ -570,6 +571,18 @@ function targetReps(value) {
   if (minimum < 1 || maximum < minimum || (minutes ? maximum > 180 : !seconds && maximum > 99)) return null;
   return (minimum === maximum ? String(minimum) : `${minimum}–${maximum}`) +
     (minutes ? ' min' : seconds ? ' s' : '') + (match[4] ? '/lado' : '');
+}
+
+// Nombre del día que pone el entrenador ("Jalón", "Pierna anterior", "Torso A").
+// Se guarda en el plan como m1w1d1_title, junto a la rutina de ese día.
+function dayTitle(value) {
+  const title = optionalText(value, 40);
+  return title === null || /[\r\n]/.test(title) ? null : title;
+}
+
+function setDayTitle(plan, dayKey, title) {
+  if (title && Array.isArray(plan[dayKey]) && plan[dayKey].length) plan[dayKey + '_title'] = title;
+  else delete plan[dayKey + '_title'];
 }
 
 function optionalText(value, maximum) {
@@ -694,10 +707,11 @@ async function coachRoutineImport(request, env, url) {
   const days = new Map();
   for (const entry of input.days) {
     const day = boundedInteger(entry?.day, 5);
-    if (!day || days.has(day) || !Array.isArray(entry.exercises) || !entry.exercises.length) {
+    const title = dayTitle(entry?.title);
+    if (!day || days.has(day) || !Array.isArray(entry.exercises) || !entry.exercises.length || title === null) {
       throw invalid('invalid_routine', 'Revisa los días del Excel.');
     }
-    days.set(day, entry.exercises);
+    days.set(day, { exercises: entry.exercises, title });
   }
   const schedule = trainingSchedule(input.schedule);
   await getClient(db, coach, clientId);
@@ -709,12 +723,13 @@ async function coachRoutineImport(request, env, url) {
   for (let index = first; index < first + weeks; index++) {
     const m = Math.floor(index / 4) + 1;
     const w = index % 4 + 1;
-    for (const [day, exercises] of days) {
+    for (const [day, { exercises, title }] of days) {
       const dayKey = `m${m}w${w}d${day}`;
       const slot = { month: m, week: w, day };
       if (!canEditRoutine(plan, dayKey)) { skipped.push(slot); continue; }
       // Cada día recibe su propia copia, para que registrar uno no cambie otro.
       plan[dayKey] = nativeRoutine(exercises);
+      setDayTitle(plan, dayKey, title);
       saved.push(slot);
     }
   }
@@ -760,8 +775,11 @@ async function coachRoutine(request, env, url) {
   const conflict = new ApiError(409, 'state_conflict', 'El plan cambió. Vuelve a cargar el día.');
   if (input.version !== version) throw conflict;
   const assigned = nativeRoutine(input.exercises);
+  const title = dayTitle(input.title);
+  if (title === null) throw invalid('invalid_routine', 'El nombre del día admite hasta 40 caracteres.');
   if (assigned.length) plan[dayKey] = assigned;
   else delete plan[dayKey];
+  setDayTitle(plan, dayKey, title);
   const serialized = JSON.stringify(plan);
   if (encoder.encode(serialized).byteLength > maxValueBytes) {
     throw new ApiError(413, 'state_too_large', 'El plan es demasiado grande para guardar.');

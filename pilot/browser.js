@@ -136,6 +136,27 @@
           <p id="pilot-routine-status" role="status"></p>
           <button type="button" id="pilot-routine-reload" hidden>Volver a cargar el día</button>
           <form id="pilot-routine-form" hidden>
+            <div class="pilot-routine-day">
+              <label>Tipo de día
+                <select id="pilot-routine-daytype">
+                  <option value="">Sin nombre</option>
+                  <option>Jalón</option>
+                  <option>Empuje</option>
+                  <option>Brazos</option>
+                  <option>Pierna completa</option>
+                  <option>Pierna anterior</option>
+                  <option>Pierna posterior</option>
+                  <option value="otro">Escribir otro nombre…</option>
+                </select>
+              </label>
+              <label id="pilot-routine-daytitle-label" hidden>Nombre del día
+                <input id="pilot-routine-daytitle" type="text" maxlength="40" placeholder="Ej.: Torso A">
+              </label>
+            </div>
+            <section id="pilot-routine-suggest" class="pilot-suggest" aria-labelledby="pilot-routine-suggest-hint" hidden>
+              <p id="pilot-routine-suggest-hint" class="pilot-suggest-hint"></p>
+              <div id="pilot-routine-suggest-groups"></div>
+            </section>
             <datalist id="pilot-routine-catalog"></datalist>
             <div id="pilot-routine-exercises"></div>
             <div class="pilot-routine-actions">
@@ -192,6 +213,13 @@
   let routineLocation;
   let routineVersion;
   let routineOriginal = [];
+  let routineOriginalTitle = '';
+  const routineDayType = document.getElementById('pilot-routine-daytype');
+  const routineDayTitleLabel = document.getElementById('pilot-routine-daytitle-label');
+  const routineDayTitle = document.getElementById('pilot-routine-daytitle');
+  const routineSuggest = document.getElementById('pilot-routine-suggest');
+  const routineSuggestHint = document.getElementById('pilot-routine-suggest-hint');
+  const routineSuggestGroups = document.getElementById('pilot-routine-suggest-groups');
   let routineBusy = false;
 
   const account = document.createElement('section');
@@ -722,7 +750,107 @@
   }
 
   function routineDirty() {
-    return !routineForm.hidden && JSON.stringify(routineRows()) !== JSON.stringify(routineOriginal);
+    return !routineForm.hidden && (JSON.stringify(routineRows()) !== JSON.stringify(routineOriginal) ||
+      currentDayTitle() !== routineOriginalTitle);
+  }
+
+  /* ── Tipo de día y ejercicios sugeridos del catálogo ── */
+  const plainText = text => String(text || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().trim();
+  const legFront = new Set(['squat', 'splitSquat', 'sumoSquat', 'legExtension', 'hipAdduction', 'calfRaise']);
+  const legBack = new Set(['deadlift', 'romanianDeadlift', 'backExtension', 'legCurl', 'hipThrust', 'kickback', 'hipAbduction']);
+  const upperGroups = ['Espalda', 'Bíceps', 'Pecho', 'Tríceps', 'Hombros'];
+  const dayTypes = {
+    'Jalón': ex => ['Espalda', 'Bíceps'].includes(ex.musculo) || ex.profile === 'facePull',
+    'Empuje': ex => ['Pecho', 'Tríceps'].includes(ex.musculo) || (ex.musculo === 'Hombros' && ex.profile !== 'facePull'),
+    'Brazos': ex => ['Bíceps', 'Tríceps'].includes(ex.musculo),
+    'Pierna completa': ex => ['Pierna', 'Glúteos'].includes(ex.musculo) || ex.profile === 'deadlift',
+    'Pierna anterior': ex => legFront.has(ex.profile),
+    'Pierna posterior': ex => legBack.has(ex.profile),
+    'Torso': ex => upperGroups.includes(ex.musculo),
+    'Cuerpo completo': () => true,
+  };
+  const groupOrder = ['Espalda', 'Pecho', 'Hombros', 'Bíceps', 'Tríceps', 'Pierna', 'Glúteos', 'Core', 'Cuerpo completo'];
+
+  // Un nombre propio ("Pierna B", "Torso A", "Push") también trae sugerencias.
+  function dayTypeOf(title) {
+    const text = plainText(title);
+    if (!text) return null;
+    const exact = Object.keys(dayTypes).find(name => plainText(name) === text);
+    if (exact) return exact;
+    if (/ANTERIOR|CUADRICEP/.test(text)) return 'Pierna anterior';
+    if (/POSTERIOR|ISQUIO|FEMORAL|GLUTEO/.test(text)) return 'Pierna posterior';
+    if (/PIERNA|INFERIOR|\bLEGS?\b/.test(text)) return 'Pierna completa';
+    if (/JALON|TIRON|ESPALDA|\bPULL\b/.test(text)) return 'Jalón';
+    if (/EMPUJE|PECHO|HOMBRO|\bPUSH\b/.test(text)) return 'Empuje';
+    if (/BRAZO|BICEP|TRICEP|\bARMS?\b/.test(text)) return 'Brazos';
+    if (/TORSO|SUPERIOR|\bUPPER\b/.test(text)) return 'Torso';
+    if (/CUERPO COMPLETO|FULL/.test(text)) return 'Cuerpo completo';
+    return null;
+  }
+
+  // Mismo criterio que la app del cliente: en casa solo los ejercicios de la lista de casa.
+  function catalogFor(mode) {
+    const catalog = window.SLAB_CATALOG;
+    if (!catalog) return [];
+    return catalog.exercises.filter(ex => mode === 'casa' ? catalog.home.includes(ex.nombre) : !ex.homeOnly);
+  }
+
+  function currentDayTitle() {
+    return (routineDayType.value === 'otro' ? routineDayTitle.value : routineDayType.value).replace(/\s+/g, ' ').trim();
+  }
+
+  function showDayTitle(title) {
+    const preset = Array.from(routineDayType.options)
+      .find(option => option.value && option.value !== 'otro' && plainText(option.value) === plainText(title));
+    routineDayType.value = !title ? '' : preset ? preset.value : 'otro';
+    routineDayTitle.value = !title || preset ? '' : title;
+    routineDayTitleLabel.hidden = routineDayType.value !== 'otro';
+    renderSuggestions();
+  }
+
+  function rowNamed(name) {
+    return Array.from(routineExercises.children)
+      .find(row => plainText(row.querySelector('[name="name"]').value) === plainText(name));
+  }
+
+  function updateSuggestionState() {
+    for (const chip of routineSuggestGroups.querySelectorAll('.pilot-suggest-chip')) {
+      chip.setAttribute('aria-pressed', String(Boolean(rowNamed(chip.dataset.name))));
+    }
+  }
+
+  function renderSuggestions() {
+    const type = dayTypeOf(currentDayTitle());
+    const mode = routineLocation?.mode === 'casa' ? 'casa' : 'gimnasio';
+    const options = type ? catalogFor(mode).filter(dayTypes[type]) : [];
+    routineSuggest.hidden = !options.length;
+    routineSuggestHint.textContent = options.length
+      ? 'Ejercicios de ' + type.toLowerCase() + ' para ' + mode + '. Toca uno para añadirlo.'
+      : '';
+    // El peso muerto figura en Espalda, pero en un día de pierna se muestra con Pierna.
+    const groupOf = ex => ex.profile === 'deadlift' && type.startsWith('Pierna') ? 'Pierna' : ex.musculo;
+    routineSuggestGroups.replaceChildren(...groupOrder.map(group => {
+      const items = options.filter(ex => groupOf(ex) === group);
+      if (!items.length) return null;
+      const box = document.createElement('div');
+      box.className = 'pilot-suggest-group';
+      const label = document.createElement('p');
+      label.className = 'pilot-suggest-label';
+      label.textContent = group;
+      const chips = document.createElement('div');
+      chips.className = 'pilot-suggest-chips';
+      chips.append(...items.map(ex => {
+        const chip = document.createElement('button');
+        chip.type = 'button';
+        chip.className = 'pilot-suggest-chip';
+        chip.dataset.name = ex.nombre;
+        chip.textContent = ex.nombre;
+        return chip;
+      }));
+      box.append(label, chips);
+      return box;
+    }).filter(Boolean));
+    updateSuggestionState();
   }
 
   function leaveRoutineEdits() {
@@ -739,6 +867,7 @@
       row.querySelector('legend').textContent = 'Ejercicio ' + (index + 1);
       row.querySelector('button').setAttribute('aria-label', 'Quitar ejercicio ' + (index + 1));
     });
+    updateSuggestionState();
     updateRoutineButtons();
   }
 
@@ -782,6 +911,9 @@
     routineClose.disabled = busy;
     routineReload.disabled = busy;
     for (const row of routineExercises.children) row.disabled = busy;
+    routineDayType.disabled = busy;
+    routineDayTitle.disabled = busy;
+    for (const chip of routineSuggestGroups.querySelectorAll('button')) chip.disabled = busy;
     numberRoutineRows();
   }
 
@@ -789,7 +921,9 @@
     routineVersion = payload.editable ? payload.version : undefined;
     routineForm.hidden = !payload.editable;
     routineExercises.replaceChildren(...payload.exercises.map(routineRow));
+    showDayTitle(payload.title || '');
     routineOriginal = routineRows();
+    routineOriginalTitle = currentDayTitle();
     routineStatus.textContent = messageText || (payload.editable
       ? payload.exercises.length ? '' : 'Añade los ejercicios de este día.'
       : 'Este día ya tiene un entrenamiento registrado. Elige otro día para asignar una rutina.');
@@ -848,20 +982,56 @@
     routineForm.hidden = true;
     (routineTrigger?.isConnected ? routineTrigger : coachInvite.querySelector('input')).focus();
   });
+  const emptyRoutineRow = () => routineRow({name:'', sets:3, reps:'', weight:'', rpe:'', rest:'', note:'', tipo:'', rir:''});
   routineAdd.addEventListener('click', () => {
     if (routineBusy || routineExercises.children.length >= 20) return;
-    const row = routineRow({name:'', sets:3, reps:'', weight:'', rpe:'', rest:'', note:'', tipo:'', rir:''});
+    const row = emptyRoutineRow();
     routineExercises.append(row);
     numberRoutineRows();
     row.querySelector('[name="name"]').focus();
   });
-  routineForm.addEventListener('input', updateRoutineButtons);
+  routineDayType.addEventListener('change', () => {
+    routineDayTitleLabel.hidden = routineDayType.value !== 'otro';
+    if (routineDayType.value === 'otro') routineDayTitle.focus();
+    renderSuggestions();
+  });
+  routineDayTitle.addEventListener('input', renderSuggestions);
+  // Tocar un ejercicio sugerido lo añade (en una fila vacía o al final). Tocarlo de
+  // nuevo lo quita si aún no tiene datos; si ya los tiene, lleva a su fila.
+  routineSuggestGroups.addEventListener('click', event => {
+    const chip = event.target.closest('.pilot-suggest-chip');
+    if (!chip || routineBusy) return;
+    const existing = rowNamed(chip.dataset.name);
+    if (existing) {
+      const untouched = ['reps', 'weight', 'rpe', 'rest', 'note'].every(name => !existing.querySelector('[name="' + name + '"]').value.trim());
+      if (untouched) existing.remove();
+      else existing.querySelector('[name="reps"]').focus();
+      numberRoutineRows();
+      return;
+    }
+    const rows = Array.from(routineExercises.children);
+    let row = rows.find(candidate => !candidate.querySelector('[name="name"]').value.trim());
+    if (!row) {
+      if (rows.length >= 20) {
+        routineStatus.textContent = 'Puedes asignar hasta 20 ejercicios por día.';
+        return;
+      }
+      row = emptyRoutineRow();
+      routineExercises.append(row);
+    }
+    row.querySelector('[name="name"]').value = chip.dataset.name;
+    numberRoutineRows();
+  });
+  routineForm.addEventListener('input', event => {
+    if (event.target.name === 'name') updateSuggestionState();
+    updateRoutineButtons();
+  });
   routineForm.addEventListener('submit', async event => {
     event.preventDefault();
     if (routineBusy || routineVersion === undefined || !routineDirty()) return;
     const exercises = routineRows();
     if (!exercises.length && routineOriginal.length && !window.confirm('¿Quitar todos los ejercicios asignados a este día?')) return;
-    const plan = {clientId:routineClient.id, ...routineLocation, version:routineVersion, exercises};
+    const plan = {clientId:routineClient.id, ...routineLocation, version:routineVersion, exercises, title:currentDayTitle()};
     routineStatus.textContent = 'Guardando rutina…';
     setRoutineBusy(true);
     try {
@@ -1004,6 +1174,7 @@
       schedule: importResult.schedule,
       days: importResult.days.map(day => ({
         day: day.number,
+        title: day.title || '',
         exercises: day.exercises.map(exercise => ({
           name: exercise.name, sets: exercise.sets, reps: exercise.reps, weight: '', rpe: exercise.rpe,
           rir: exercise.rir, rest: exercise.rest ? String(exercise.rest) : '', note: exercise.note, tipo: exercise.tipo,

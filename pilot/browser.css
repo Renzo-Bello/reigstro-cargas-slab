@@ -437,3 +437,70 @@ html.pilot-locked body > :not(#pilot-auth, #pilot-password-dialog, script, noscr
   color: var(--text-mid);
   font-size: 12px;
 }
+
+/* ── Tipo de día y ejercicios sugeridos ── */
+.pilot-routine-day {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+  margin-bottom: 10px;
+}
+
+.pilot-routine-day label[hidden],
+.pilot-suggest[hidden] {
+  display: none;
+}
+
+.pilot-suggest {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 12px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.pilot-suggest-hint,
+.pilot-suggest-label {
+  margin: 0;
+  color: var(--text-mid);
+  font-size: 13px;
+}
+
+.pilot-suggest-label {
+  margin-bottom: 6px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.pilot-suggest-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+#pilot-coach-routine .pilot-suggest-chip {
+  min-height: 36px;
+  padding: 6px 11px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--card-alt);
+  color: var(--text);
+  font: 500 13px var(--font-body);
+}
+
+#pilot-coach-routine .pilot-suggest-chip[aria-pressed="true"] {
+  border-color: var(--gold);
+  background: var(--gold);
+  color: #21190e;
+}
+
+#pilot-coach-routine .pilot-suggest-chip[aria-pressed="true"]::before {
+  content: '✓ ';
+}
+
+@media (max-width: 420px) {
+  .pilot-routine-day {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

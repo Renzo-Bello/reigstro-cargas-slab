@@ -190,7 +190,9 @@
         if (asWeekday) weekday = weekday || asWeekday;
         else if (!title) title = text;
       }
-      return { number: Number(match[1]), title, weekday };
+      // "TÍTULO DEL DÍA" es el texto de ejemplo de la plantilla en blanco.
+      if (plain(title) === 'TITULO DEL DIA') title = '';
+      return { number: Number(match[1]), title: title.slice(0, 40), weekday };
     }
     return null;
   }

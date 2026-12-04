@@ -132,6 +132,19 @@ test('keeps AMRAP, failure sets and timed cardio rows from older templates', asy
   assert.deepEqual(result.warnings, ['Día 1 · Bicicleta estática: falta el número de series.']);
 });
 
+test('the blank template placeholder is not used as a day name', async () => {
+  const X = await excel();
+  const result = X.parseRoutineRows([
+    {row: 1, cells: new Map([[2, 'DÍA 1'], [4, 'TÍTULO DEL DÍA'], [9, 'SEMANA 1 DE 4']])},
+    {row: 2, cells: new Map([[3, 'EJERCICIO'], [4, 'SERIES'], [5, 'REPS']])},
+    {row: 3, cells: new Map([[3, 'Dominadas'], [4, '3'], [5, '8']])},
+    {row: 4, cells: new Map([[2, 'DÍA 2'], [3, 'PIERNA ANTERIOR CON ÉNFASIS EN CUÁDRICEPS Y GLÚTEO MEDIO']])},
+    {row: 5, cells: new Map([[3, 'EJERCICIO'], [4, 'SERIES'], [5, 'REPS']])},
+    {row: 6, cells: new Map([[3, 'Sentadilla'], [4, '4'], [5, '6']])},
+  ]);
+  assert.deepEqual(result.days.map(d => d.title), ['', 'PIERNA ANTERIOR CON ÉNFASIS EN CUÁDRICEP']);
+});
+
 test('a file without a routine sheet explains what is missing', async () => {
   const X = await excel();
   await assert.rejects(X.parseRoutineWorkbook(workbook([{name:'Hoja1', xml: sheet([[1, {1:'nada'}]])}])),
