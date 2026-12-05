@@ -21,6 +21,48 @@ const activeSession = `
 const activeClientSession = `EXISTS (SELECT 1 ${activeSession} AND account.id = ? AND account.role = 'client')`;
 const activeCoachSession = `EXISTS (SELECT 1 ${activeSession} AND account.role = 'coach')`;
 
+// Hasta qué mes del plan (1 a 9, contando los 3 trimestres) puede ver el cliente.
+// Lo decide el entrenador; si nunca lo eligió, el cliente ve el Mes 1. Los días de
+// los meses bloqueados no salen del servidor, y el cliente no puede escribirlos.
+const unlockKey = 'slab-unlocked-months';
+const maxUnlockMonths = 9;
+const unlockedSubquery = `(SELECT value FROM pilot_state WHERE user_id = account.id AND key = '${unlockKey}')`;
+const planKeyPattern = /^slab-registro-plan(?:-t([1-9][0-9]?))?(?:-casa)?$/;
+const planEntryPattern = /^m([1-9][0-9]?)w[0-9]/;
+
+function readUnlocked(value) {
+  const months = Number(value);
+  return Number.isInteger(months) && months >= 1 && months <= maxUnlockMonths ? months : 1;
+}
+
+function planQuarter(key) {
+  const match = planKeyPattern.exec(key);
+  return match ? Number(match[1] || 1) : 0;
+}
+
+function lockedEntry(quarter, entryKey, months) {
+  const match = planEntryPattern.exec(entryKey);
+  return Boolean(match) && (quarter - 1) * 3 + Number(match[1]) > months;
+}
+
+function planObject(value) {
+  try {
+    const plan = JSON.parse(value);
+    return plan && typeof plan === 'object' && !Array.isArray(plan) ? plan : null;
+  } catch {
+    return null;
+  }
+}
+
+// Lo que ve el cliente de un plan: solo los días de los meses desbloqueados.
+function visiblePlanValue(key, value, months) {
+  const quarter = planQuarter(key);
+  const plan = quarter && months < maxUnlockMonths ? planObject(value) : null;
+  if (!plan) return value;
+  return JSON.stringify(Object.fromEntries(Object.entries(plan)
+    .filter(([entryKey]) => !lockedEntry(quarter, entryKey, months))));
+}
+
 class ApiError extends Error {
   constructor(status, code, message, headers) {
     super(message);
@@ -155,7 +197,8 @@ async function sessionUser(request, db, url) {
   const tokenHash = await cookieHash(request, url);
   if (!tokenHash) return null;
   return db.prepare(`
-    SELECT account.id, account.email, account.username, account.role, auth.token_hash
+    SELECT account.id, account.email, account.username, account.role, auth.token_hash,
+      ${unlockedSubquery} AS unlocked
     ${activeSession}
   `).bind(tokenHash).first();
 }
@@ -189,11 +232,16 @@ async function sessionView(db, tokenHash) {
     WHERE auth.token_hash = ? AND auth.expires_at > unixepoch() AND u.status = 'active'
   `).bind(tokenHash).all();
   if (results.length === 0) throw sessionRequired();
-  return {
-    user: publicUser(results[0]),
-    state: Object.fromEntries(results.filter(row => row.key !== null)
-      .map(({ key, value, version }) => [key, { value, version }])),
-  };
+  const user = publicUser(results[0]);
+  const state = Object.fromEntries(results.filter(row => row.key !== null)
+    .map(({ key, value, version }) => [key, { value, version }]));
+  if (user.role === 'client') {
+    const months = readUnlocked(state[unlockKey]?.value);
+    for (const [key, entry] of Object.entries(state)) {
+      if (planQuarter(key)) entry.value = visiblePlanValue(key, entry.value, months);
+    }
+  }
+  return { user, state };
 }
 
 function normalizeEmail(value) {
@@ -433,6 +481,30 @@ async function onboard(request, env, url) {
   return json(await sessionView(db, user.token_hash));
 }
 
+// El cliente envía el plan sin los meses bloqueados: se guarda lo suyo y se
+// conservan intactos los días bloqueados que ya preparó el entrenador.
+async function clientPlanValue(db, user, key, value, version) {
+  const quarter = planQuarter(key);
+  const months = readUnlocked(user.unlocked);
+  if (!quarter || months >= maxUnlockMonths) return value;
+  const incoming = planObject(value);
+  if (!incoming) throw invalid('invalid_state', 'El plan debe ser un objeto válido.');
+  const merged = {};
+  for (const [entryKey, entry] of Object.entries(incoming)) {
+    if (!lockedEntry(quarter, entryKey, months)) merged[entryKey] = entry;
+  }
+  if (version > 0) {
+    const current = await db.prepare(`
+      SELECT value FROM pilot_state WHERE user_id = ? AND key = ? AND version = ?
+    `).bind(user.id, key, version).first();
+    if (!current) throw new ApiError(409, 'state_conflict', 'El registro cambió en otra sesión.');
+    for (const [entryKey, entry] of Object.entries(planObject(current.value) || {})) {
+      if (lockedEntry(quarter, entryKey, months)) merged[entryKey] = entry;
+    }
+  }
+  return JSON.stringify(merged);
+}
+
 async function putState(request, env, url) {
   const db = env.DB;
   const user = await requireSession(request, db, url, 'client');
@@ -442,7 +514,11 @@ async function putState(request, env, url) {
       version < 0 || version === Number.MAX_SAFE_INTEGER) {
     throw invalid('invalid_state', 'El cambio requiere una clave, un texto y una versión válidos.');
   }
-  if (encoder.encode(value).byteLength > maxValueBytes) {
+  if (key === unlockKey) {
+    throw new ApiError(403, 'state_forbidden', 'Este ajuste lo cambia tu entrenador.');
+  }
+  const stored = await clientPlanValue(db, user, key, value, version);
+  if (encoder.encode(stored).byteLength > maxValueBytes) {
     throw new ApiError(413, 'state_too_large', 'El registro es demasiado grande para guardar.');
   }
 
@@ -451,12 +527,12 @@ async function putState(request, env, url) {
         INSERT INTO pilot_state (user_id, key, value, version)
         SELECT ?, ?, ?, 1 WHERE ${activeClientSession}
         ON CONFLICT (user_id, key) DO NOTHING RETURNING version
-      `).bind(user.id, key, value, user.token_hash, user.id).first()
+      `).bind(user.id, key, stored, user.token_hash, user.id).first()
     : await db.prepare(`
         UPDATE pilot_state SET value = ?, version = version + 1
         WHERE user_id = ? AND key = ? AND version = ? AND ${activeClientSession}
         RETURNING version
-      `).bind(value, user.id, key, version, user.token_hash, user.id).first();
+      `).bind(stored, user.id, key, version, user.token_hash, user.id).first();
   if (!result) {
     await requireSession(request, db, url, 'client');
     throw new ApiError(409, 'state_conflict', 'El registro cambió en otra sesión.');
@@ -469,18 +545,20 @@ const clientFields = `id, email, username, status, EXISTS (
   WHERE user_id = pilot_users.id AND auth_epoch = pilot_users.auth_epoch AND requested_at IS NOT NULL
 ) AS passwordRequested, (
   SELECT value FROM pilot_state WHERE user_id = pilot_users.id AND key = 'slab-training-days'
-) AS scheduleValue`;
+) AS scheduleValue, (
+  SELECT value FROM pilot_state WHERE user_id = pilot_users.id AND key = '${unlockKey}'
+) AS unlockedValue`;
 
 // Días que entrena el cliente (para el panel): [1, 2, 3, 4, 5] si no hay otros.
 function clientView(row) {
-  const { scheduleValue, ...client } = row;
+  const { scheduleValue, unlockedValue, ...client } = row;
   let schedule = null;
   try {
     schedule = trainingSchedule(JSON.parse(scheduleValue));
   } catch {
     schedule = null;
   }
-  return { ...client, schedule: schedule || [1, 2, 3, 4, 5] };
+  return { ...client, schedule: schedule || [1, 2, 3, 4, 5], unlocked: readUnlocked(unlockedValue) };
 }
 
 async function coachClients(request, env, url) {
@@ -750,13 +828,36 @@ async function coachRoutineImport(request, env, url) {
   return json({ saved, skipped, version: planVersion, schedule });
 }
 
-async function writeSchedule(db, coach, clientId, schedule) {
+// Guarda un ajuste del cliente que decide el entrenador. La escritura misma comprueba
+// la sesión del entrenador y que el cliente exista: devuelve si guardó.
+async function writeClientSetting(db, coach, clientId, key, value) {
   const result = await db.prepare(`
     INSERT INTO pilot_state (user_id, key, value, version)
     SELECT id, ?, ?, 1 FROM pilot_users WHERE id = ? AND role = 'client' AND ${activeCoachSession}
     ON CONFLICT (user_id, key) DO UPDATE SET value = excluded.value, version = pilot_state.version + 1
-  `).bind(trainingDaysKey, JSON.stringify(schedule), clientId, coach.token_hash).run();
+  `).bind(key, value, clientId, coach.token_hash).run();
   return result.meta.changes > 0;
+}
+
+function writeSchedule(db, coach, clientId, schedule) {
+  return writeClientSetting(db, coach, clientId, trainingDaysKey, JSON.stringify(schedule));
+}
+
+// El entrenador decide hasta qué mes ve el plan el cliente (1 a 9).
+async function coachUnlock(request, env, url) {
+  const db = env.DB;
+  const coach = await requireSession(request, db, url, 'coach');
+  const input = await readJson(request);
+  const clientId = readClientId(input.clientId);
+  const months = input.months;
+  if (!Number.isInteger(months) || months < 1 || months > maxUnlockMonths) {
+    throw invalid('invalid_unlock', 'Elige un mes entre el 1 y el 9.');
+  }
+  if (!await writeClientSetting(db, coach, clientId, unlockKey, JSON.stringify(months))) {
+    await getClient(db, coach, clientId);
+    throw sessionRequired();
+  }
+  return json({ months });
 }
 
 // El entrenador elige los días de la semana que entrena el cliente (de 1 a 5).
@@ -1001,6 +1102,7 @@ const routes = new Map([
   ['/api/coach/routine', ['GET, PUT', coachRoutine]],
   ['/api/coach/routine-import', ['PUT', coachRoutineImport]],
   ['/api/coach/schedule', ['PUT', coachSchedule]],
+  ['/api/coach/unlock', ['PUT', coachUnlock]],
   ['/api/coach/invite', ['POST', coachInvite]],
   ['/api/coach/access', ['POST', coachAccess]],
   ['/api/coach/reissue', ['POST', coachReissue]],

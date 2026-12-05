@@ -670,3 +670,36 @@ html.pilot-locked body > :not(#pilot-auth, #pilot-password-dialog, script, noscr
     grid-column: 6 / -1;
   }
 }
+
+/* ── Meses que ve el cliente ── */
+.pilot-unlock {
+  display: grid;
+  gap: 6px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.pilot-unlock-status:empty,
+#pilot-unlock-status:empty {
+  display: none;
+}
+
+.pilot-routine-lock {
+  margin: 10px 0 0;
+  padding: 10px 12px;
+  border: 1px solid rgba(201, 169, 110, .35);
+  border-radius: 10px;
+  background: var(--gold-glow);
+  color: var(--text);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.pilot-routine-lock[hidden] {
+  display: none;
+}
+
+.pilot-client-identity .pilot-client-unlock {
+  color: var(--text-mid);
+}

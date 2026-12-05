@@ -22,7 +22,8 @@ test('all inline scripts parse', () => {
 test('all 12 weeks and 60 training days accept independent exercises and series', () => {
   const dropdown = element();
   const c = vm.createContext({STATE:{data:{},month:1,week:1,day:1},
-    document:{getElementById:()=>dropdown,createElement:element}, closeDropdowns(){},renderAll(){} });
+    document:{getElementById:()=>dropdown,createElement:element}, closeDropdowns(){},renderAll(){},
+    isMonthUnlocked:()=>true, showToast(){} });
   vm.runInContext(section('  function dayKey(', '  function ensureRecords(') +
     section('  function buildDropSem(', '  function renderNavSelector('), c);
   c.buildDropSem(); assert.equal(dropdown.children.length,12);
@@ -45,7 +46,7 @@ test('all 12 weeks and 60 training days accept independent exercises and series'
 test('Today opens registration even when the calendar has no matching training day', () => {
   for(const pos of [null,{month:3,week:4,day:5}]) {
     const button={}; let tab;
-    const c=vm.createContext({STATE:{month:2,week:3,day:2},todayPlanPosition:()=>pos,
+    const c=vm.createContext({STATE:{month:2,week:3,day:2},todayPlanPosition:()=>pos,isMonthUnlocked:()=>true,
       document:{getElementById:()=>button},renderAll(){},switchTab:t=>tab=t,showToast(){} });
     vm.runInContext(section("  document.getElementById('btnHoy').onclick", '  /* ═'),c);
     button.onclick(); assert.equal(tab,'registro');
@@ -230,4 +231,31 @@ test('a coach schedule maps weekdays to plan days, and days outside it have no d
   const plain = c.window.metrics(plan, '2026-11-30', new Date(2026, 11, 4, 9)).weeks[0];
   assert.deepEqual(JSON.parse(JSON.stringify(plain.map(d => d.today))), [false, false, false, false, true]);
   assert.ok(section('    days.forEach(function(day, index) {', '    var today = activeWeek').includes('day.unscheduled && !day.planned) return;'));
+});
+test('months the coach has not unlocked show a lock and cannot be opened', () => {
+  const dropdown = element(); const toasts = [];
+  const c = vm.createContext({STATE:{data:{},quarter:1,month:1,week:2,day:3}, MAX_QUARTERS:3,
+    document:{getElementById:()=>dropdown,createElement:element}, closeDropdowns(){}, renderAll(){},
+    showToast:msg=>toasts.push(msg), ensureRecords(){}, renderStartDateConfig(){},
+    quarterPlans:{1:{gimnasio:{}},2:{gimnasio:{}},3:{gimnasio:{}}}, trainingMode:'gimnasio', quarterStartDates:{} });
+  vm.runInContext('var unlockedMonths = 1; var trainingPlans = quarterPlans[1]; var _startDateStr = null;' +
+    section('  function displayMonth(', '  function persistQuarterSelection(') +
+    section('  function buildDropSem(', '  function renderNavSelector('), c);
+  c.buildDropSem();
+  const items = dropdown.children;
+  assert.equal(items.filter(item => item.className.includes('item-locked')).length, 8);
+  items[4].onclick();
+  assert.deepEqual([c.STATE.month, c.STATE.week, c.STATE.day], [1, 2, 3]);
+  assert.match(toasts[0], /Mes 2/);
+  items[3].onclick();
+  assert.deepEqual([c.STATE.month, c.STATE.week], [1, 4]);
+  // Una posición en un mes bloqueado vuelve a la última semana desbloqueada.
+  c.STATE.month = 3; c.STATE.week = 2; c.ensureUnlockedPosition();
+  assert.deepEqual([c.STATE.quarter, c.STATE.month, c.STATE.week], [1, 1, 4]);
+  // Un trimestre bloqueado vuelve al último trimestre con meses desbloqueados.
+  vm.runInContext('unlockedMonths = 4;', c);
+  c.STATE.quarter = 3; c.STATE.month = 2; c.ensureUnlockedPosition();
+  assert.deepEqual([c.STATE.quarter, c.STATE.month, c.STATE.week], [2, 1, 1]);
+  assert.equal(c.quarterUnlockedMonths(1), 3);
+  assert.equal(c.isMonthUnlocked(2, 2), false);
 });

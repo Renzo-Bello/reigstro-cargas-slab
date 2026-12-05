@@ -114,6 +114,12 @@
             <div id="pilot-schedule-days" class="pilot-schedule-days" role="group" aria-labelledby="pilot-schedule-title"></div>
             <p id="pilot-schedule-status" class="pilot-schedule-status" role="status"></p>
             <button type="button" id="pilot-schedule-save" hidden>Guardar días</button>
+            <div class="pilot-unlock">
+              <label>Meses que ve el cliente
+                <select id="pilot-unlock-months"></select>
+              </label>
+              <p id="pilot-unlock-status" class="pilot-schedule-status" role="status"></p>
+            </div>
           </section>
           <form id="pilot-routine-slot">
             <h3 class="pilot-routine-step">2. Semana y día</h3>
@@ -124,6 +130,7 @@
               <label>Semana del mes <select name="week"><option>1</option><option>2</option><option>3</option><option>4</option></select></label>
               <label class="pilot-routine-weekday">Día <select name="day"><option value="1">Lunes</option></select></label>
             </fieldset>
+            <p id="pilot-routine-lock" class="pilot-routine-lock" hidden></p>
           </form>
           </div>
           <p id="pilot-routine-status" role="status"></p>
@@ -244,6 +251,9 @@
   const scheduleDays = document.getElementById('pilot-schedule-days');
   const scheduleStatus = document.getElementById('pilot-schedule-status');
   const scheduleSave = document.getElementById('pilot-schedule-save');
+  const unlockSelect = document.getElementById('pilot-unlock-months');
+  const unlockStatus = document.getElementById('pilot-unlock-status');
+  const routineLock = document.getElementById('pilot-routine-lock');
   const weekdayLabels = ['', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
   let scheduleDraft = [];
   let scheduleBusy = false;
@@ -744,6 +754,11 @@
       status.className = 'pilot-client-status';
       status.dataset.status = client.status;
       identity.append(status);
+      const unlocked = document.createElement('span');
+      unlocked.className = 'pilot-client-unlock';
+      unlocked.dataset.client = client.id;
+      unlocked.textContent = unlockedText(client.unlocked);
+      identity.append(unlocked);
       if (client.status === 'active' && client.passwordRequested) {
         const passwordRequested = document.createElement('span');
         passwordRequested.className = 'pilot-password-requested';
@@ -1092,6 +1107,50 @@
     }
   });
 
+  /* ── Meses que ve el cliente: el entrenador los desbloquea de a uno. ── */
+  // Mes 1 a 9 contando los trimestres: el Mes 4 es el primero del Trimestre 2.
+  const unlockedText = months => 'Ve hasta el Mes ' + (months || 1);
+  const clientUnlocked = () => routineClient?.unlocked || 1;
+  unlockSelect.append(...Array.from({length: 9}, (_, index) => {
+    const months = index + 1;
+    const quarter = Math.ceil(months / 3);
+    const month = months - (quarter - 1) * 3;
+    return new Option(months === 9
+      ? 'Hasta el Mes 9 (todo el plan)'
+      : 'Hasta el Mes ' + months + ' (trimestre ' + quarter + ', semanas ' + ((month - 1) * 4 + 1) + '–' + month * 4 + ')', String(months));
+  }));
+
+  function updateRoutineLock() {
+    if (!routineClient) return;
+    // Se lee de los campos (no del formulario): mientras carga un día están desactivados.
+    const { quarter, month } = routineSlot.elements;
+    const global = (Number(quarter.value) - 1) * 3 + Number(month.value);
+    routineLock.hidden = global <= clientUnlocked();
+    routineLock.textContent = '🔒 El cliente todavía no ve el Mes ' + global +
+      '. Puedes dejar la rutina lista y desbloquear el mes cuando corresponda.';
+  }
+
+  unlockSelect.addEventListener('change', async () => {
+    if (!routineClient) return;
+    const months = Number(unlockSelect.value);
+    unlockSelect.disabled = true;
+    unlockStatus.textContent = 'Guardando…';
+    try {
+      const result = await request('coach/unlock', 'PUT', {clientId: routineClient.id, months});
+      routineClient.unlocked = result.months;
+      unlockStatus.textContent = 'Listo: el cliente ve hasta el Mes ' + result.months + '.';
+      const label = clientList.querySelector('.pilot-client-unlock[data-client="' + CSS.escape(routineClient.id) + '"]');
+      if (label) label.textContent = unlockedText(result.months);
+    } catch (error) {
+      unlockSelect.value = String(clientUnlocked());
+      if (isSessionChange(error)) lockAndReload();
+      else unlockStatus.textContent = 'No pudimos guardar el cambio. Inténtalo de nuevo.';
+    } finally {
+      unlockSelect.disabled = false;
+      updateRoutineLock();
+    }
+  });
+
   function openRoutine(client, button) {
     if (routineBusy || !leaveRoutineEdits()) return;
     routineClient = client;
@@ -1102,6 +1161,9 @@
     scheduleDraft = clientSchedule().filter(Boolean);
     scheduleStatus.textContent = '';
     renderSchedule();
+    unlockSelect.value = String(clientUnlocked());
+    unlockStatus.textContent = '';
+    updateRoutineLock();
     resetImport();
     routineForm.hidden = true;
     routineEditor.hidden = false;
@@ -1324,6 +1386,8 @@
   });
   importWeeks.addEventListener('change', updateImportRange);
   routineSlot.addEventListener('change', updateImportRange);
+  // Después del cambio de día (que puede deshacerse si hay cambios sin guardar).
+  routineSlot.addEventListener('change', updateRoutineLock);
   importCancel.addEventListener('click', () => resetImport());
 
   importSave.addEventListener('click', async () => {

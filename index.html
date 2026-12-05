@@ -733,6 +733,8 @@
   .seg-dropdown-item:active { background: var(--dark-2); }
   .seg-dropdown-item.item-active { color: var(--gold); }
   .seg-dropdown-item .item-check { color: var(--gold); font-size: 11px; }
+  .seg-dropdown-item.item-locked { color: var(--text-dim); }
+  .seg-dropdown-item .item-lock { font-size: 11px; }
   .seg-dropdown-backdrop {
     position: fixed; inset: 0; z-index: 49; display: none;
   }
@@ -3380,7 +3382,7 @@ body.light-mode #journeyPercent {color:#765823;}
 @media(prefers-reduced-motion:reduce) {#journeyFill,#journeyNext {transition:none;}}
 </style>
 <link rel="stylesheet" href="assets/app-enhancements.css?v=20261204-pantalla">
-<link rel="stylesheet" href="pilot/browser.css?v=rapido-1">
+<link rel="stylesheet" href="pilot/browser.css?v=meses-1">
 <style>
 .home .home-nutrition {margin-top:18px;}
 .home .home-nutrition .home-card-heading {margin-bottom:10px;}
@@ -4290,8 +4292,8 @@ body.light-mode #journeyPercent {color:#765823;}
 
 <script src="assets/muscle-atlas-data.js?v=20261125-atlas"></script>
 <script src="assets/exercise-muscles.js"></script>
-<script src="pilot/rutina-excel.js?v=rapido-1"></script>
-<script src="pilot/browser.js?v=rapido-1"></script>
+<script src="pilot/rutina-excel.js?v=meses-1"></script>
+<script src="pilot/browser.js?v=meses-1"></script>
 <script>
   /* ── MODAL IMAGEN EJERCICIO ── */
   window.openExImg = function(imgUrl, nombre, musculo) {
@@ -4432,18 +4434,39 @@ body.light-mode #journeyPercent {color:#765823;}
   var quarterPlans = { 1: trainingPlans };
   var quarterStartDates = {};
   var quarterDateCustom = {};
+  // El entrenador desbloquea el plan de a un mes: hasta el Mes 1…9, contando los trimestres.
+  var UNLOCK_KEY = 'slab-unlocked-months';
+  var unlockedMonths = 1;
   function trainingStorageKey(mode, quarter) {
     quarter = quarter || STATE.quarter;
     return STORAGE_KEY + (quarter > 1 ? '-t' + quarter : '') + (mode === 'casa' ? '-casa' : '');
   }
   function quarterStartKey(quarter) { return 'slab-start-date' + (quarter > 1 ? '-t' + quarter : ''); }
   function displayMonth(month) { return (STATE.quarter - 1) * 3 + month; }
+  function quarterUnlockedMonths(quarter) { return Math.max(0, Math.min(3, unlockedMonths - (quarter - 1) * 3)); }
+  function isMonthUnlocked(month, quarter) { return month <= quarterUnlockedMonths(quarter || STATE.quarter); }
+  function lockedMonthMessage(month) { return 'Tu entrenador desbloqueará el Mes ' + displayMonth(month) + ' más adelante.'; }
+  // Si la posición actual cae en un mes bloqueado, vuelve al último mes desbloqueado.
+  function ensureUnlockedPosition() {
+    if (!quarterUnlockedMonths(STATE.quarter)) {
+      var quarter = Math.max(1, Math.min(MAX_QUARTERS, Math.ceil(unlockedMonths / 3)));
+      trainingPlans[trainingMode] = STATE.data;
+      STATE.quarter = quarter; trainingPlans = quarterPlans[quarter]; STATE.data = trainingPlans[trainingMode];
+      _startDateStr = quarterStartDates[quarter];
+      STATE.month = 1; STATE.week = 1; STATE.day = 1; STATE.progressMonth = 1;
+      ensureRecords(); renderStartDateConfig();
+    }
+    var last = quarterUnlockedMonths(STATE.quarter);
+    if (STATE.month > last) { STATE.month = last; STATE.week = 4; }
+  }
   function persistQuarterSelection() { return slabSetItem(QUARTERS_KEY, { count: quarterCount, active: STATE.quarter, customStarts: quarterDateCustom }); }
   function renderQuarterSelectors() {
     document.querySelectorAll('[data-quarter-select]').forEach(function(select) {
       select.replaceChildren();
       for (var q = 1; q <= MAX_QUARTERS; q++) {
-        var option = document.createElement('option'); option.value = q; option.textContent = q;
+        var option = document.createElement('option'); option.value = q;
+        option.textContent = quarterUnlockedMonths(q) ? q : q + ' 🔒';
+        option.disabled = !quarterUnlockedMonths(q);
         select.appendChild(option);
       }
       select.value = STATE.quarter; select.disabled = false;
@@ -4452,6 +4475,7 @@ body.light-mode #journeyPercent {color:#765823;}
   function switchQuarter(next) {
     next = Number(next);
     if (!Number.isInteger(next) || next < 1 || next > MAX_QUARTERS || next === STATE.quarter) return;
+    if (!quarterUnlockedMonths(next)) { renderQuarterSelectors(); showToast('Tu entrenador desbloqueará ese trimestre más adelante.', 'ok', 3500); return; }
     closeDropdowns(); clearTimeout(saveTimeout); saveData();
     trainingPlans[trainingMode] = STATE.data;
     STATE.quarter = next; trainingPlans = quarterPlans[next]; STATE.data = trainingPlans[trainingMode];
@@ -4571,6 +4595,11 @@ body.light-mode #journeyPercent {color:#765823;}
       if (registry && Number.isInteger(registry.count)) quarterCount = Math.max(3, Math.min(100, registry.count));
       if (registry && Number.isInteger(registry.active) && registry.active >= 1 && registry.active <= quarterCount) STATE.quarter = Math.min(MAX_QUARTERS, registry.active);
     } catch(e) {}
+    try {
+      var unlocked = Number(await slabGetItem(UNLOCK_KEY));
+      unlockedMonths = Number.isInteger(unlocked) && unlocked >= 1 && unlocked <= 9 ? unlocked : 1;
+    } catch(e) { unlockedMonths = 1; }
+    if (!quarterUnlockedMonths(STATE.quarter)) STATE.quarter = Math.max(1, Math.min(MAX_QUARTERS, Math.ceil(unlockedMonths / 3)));
     for (var q = 1; q <= quarterCount; q++) {
       quarterPlans[q] = { gimnasio: {}, casa: {} };
       for (var mode of ['gimnasio', 'casa']) {
@@ -4970,6 +4999,7 @@ body.light-mode #journeyPercent {color:#765823;}
       showToast('Puedes registrar en cualquiera de tus 12 semanas', 'ok', 4000);
       return;
     }
+    if (!isMonthUnlocked(pos.month)) showToast('Tu entrenador aún no desbloquea la semana de hoy. Te mostramos la última disponible.', 'ok', 4000);
     STATE.month = pos.month; STATE.week = pos.week; STATE.day = pos.day;
     renderAll(); switchTab('registro');
   };
@@ -5422,10 +5452,14 @@ body.light-mode #journeyPercent {color:#765823;}
     var el = document.getElementById('dropMes'); el.innerHTML = '';
     for (var m = 1; m <= 3; m++) {
       var item = document.createElement('button'); item.type = 'button'; item.className = 'seg-dropdown-item' + (m === STATE.month ? ' item-active' : '');
-      item.innerHTML = 'Mes ' + displayMonth(m) + (m === STATE.month ? ' <span class="item-check">✓</span>' : '');
-      item.onclick = (function(mm) { return function() {
-        STATE.month = mm; STATE.week = 1; STATE.day = 1; closeDropdowns(); renderAll();
-      }; })(m);
+      var locked = !isMonthUnlocked(m);
+      if (locked) { item.className += ' item-locked'; item.setAttribute('aria-disabled', 'true'); }
+      item.innerHTML = 'Mes ' + displayMonth(m) + (locked ? ' <span class="item-lock">🔒</span>' : m === STATE.month ? ' <span class="item-check">✓</span>' : '');
+      item.onclick = (function(mm, isLocked) { return function() {
+        closeDropdowns();
+        if (isLocked) { showToast(lockedMonthMessage(mm), 'ok', 3500); return; }
+        STATE.month = mm; STATE.week = 1; STATE.day = 1; renderAll();
+      }; })(m, locked);
       el.appendChild(item);
     }
   }
@@ -5435,12 +5469,17 @@ body.light-mode #journeyPercent {color:#765823;}
     var selectedWeek = (STATE.month - 1) * 4 + STATE.week;
     for (var w = 1; w <= 12; w++) {
       var item = document.createElement('button'); item.type = 'button'; item.className = 'seg-dropdown-item' + (w === selectedWeek ? ' item-active' : '');
-      item.innerHTML = 'Semana ' + w + (w === selectedWeek ? ' <span class="item-check">✓</span>' : '');
-      item.onclick = (function(ww) { return function() {
-        STATE.month = Math.floor((ww - 1) / 4) + 1;
+      var month = Math.floor((w - 1) / 4) + 1;
+      var locked = !isMonthUnlocked(month);
+      if (locked) { item.className += ' item-locked'; item.setAttribute('aria-disabled', 'true'); }
+      item.innerHTML = 'Semana ' + w + (locked ? ' <span class="item-lock">🔒</span>' : w === selectedWeek ? ' <span class="item-check">✓</span>' : '');
+      item.onclick = (function(ww, mm, isLocked) { return function() {
+        closeDropdowns();
+        if (isLocked) { showToast(lockedMonthMessage(mm), 'ok', 3500); return; }
+        STATE.month = mm;
         STATE.week = ((ww - 1) % 4) + 1;
-        STATE.day = 1; closeDropdowns(); renderAll();
-      }; })(w);
+        STATE.day = 1; renderAll();
+      }; })(w, month, locked);
       el.appendChild(item);
     }
   }
@@ -8051,7 +8090,7 @@ body.light-mode #journeyPercent {color:#765823;}
      TABS — orden: Registro, Progreso, Calcular RPE, Récords
   ══════════════════════════════════════ */
   function renderHome() { renderPersonalProfile(); SLABHome.render({data: STATE.data, startDate: _startDateStr, trainingDays: trainingDays, name: getClientName(), mode: trainingMode === 'casa' ? 'Casa' : 'Gimnasio', quarter: STATE.quarter, position: {month: STATE.month, week: STATE.week, day: STATE.day}}, function(pos) { STATE.month = pos.month; STATE.week = pos.week; STATE.day = pos.day; renderAll(); switchTab('registro'); }); }
-  function renderAll() { renderQuarterSelectors(); renderHome(); renderNavSelector(); renderDayPills(); renderExercises(); updateBtnHoy(); renderTopbarSub(); }
+  function renderAll() { ensureUnlockedPosition(); renderQuarterSelectors(); renderHome(); renderNavSelector(); renderDayPills(); renderExercises(); updateBtnHoy(); renderTopbarSub(); }
   var TAB_TITLES = {
     'inicio': 'INICIO',
     'registro': 'REGISTRO',
