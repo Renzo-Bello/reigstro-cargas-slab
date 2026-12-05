@@ -3381,8 +3381,8 @@ body.light-mode .exercise-replacements summary { color:#765823; }
 body.light-mode #journeyPercent {color:#765823;}
 @media(prefers-reduced-motion:reduce) {#journeyFill,#journeyNext {transition:none;}}
 </style>
-<link rel="stylesheet" href="assets/app-enhancements.css?v=20261205-series6">
-<link rel="stylesheet" href="pilot/browser.css?v=series-3">
+<link rel="stylesheet" href="assets/app-enhancements.css?v=20261205-tabla3">
+<link rel="stylesheet" href="pilot/browser.css?v=tabla-3">
 <style>
 .home .home-nutrition {margin-top:18px;}
 .home .home-nutrition .home-card-heading {margin-bottom:10px;}
@@ -4292,8 +4292,8 @@ body.light-mode #journeyPercent {color:#765823;}
 
 <script src="assets/muscle-atlas-data.js?v=20261125-atlas"></script>
 <script src="assets/exercise-muscles.js"></script>
-<script src="pilot/rutina-excel.js?v=series-3"></script>
-<script src="pilot/browser.js?v=series-3"></script>
+<script src="pilot/rutina-excel.js?v=tabla-3"></script>
+<script src="pilot/browser.js?v=tabla-3"></script>
 <script>
   /* ── MODAL IMAGEN EJERCICIO ── */
   window.openExImg = function(imgUrl, nombre, musculo) {
@@ -5991,25 +5991,41 @@ body.light-mode #journeyPercent {color:#765823;}
     var min = Math.floor(seconds / 60), sec = seconds % 60;
     return min ? min + (sec ? ':' + String(sec).padStart(2, '0') : '') + ' min' : sec + ' s';
   }
-  function buildCoachBrief(ex) {
+  // Resumen del entrenador en datos sueltos: «3 series», «8 reps», «RIR 2», «Descanso 3 min».
+  // Si las metas cambian de una serie a otra, cada serie las muestra en su fila «Objetivo».
+  function coachBriefFacts(ex) {
     var facts = [];
     if (ex.coachTipo) facts.push(ex.coachTipo);
-    // Metas del entrenador; si cambian de una serie a otra se muestran todas: «3 series: 10 / 8 / 6».
     var assigned = (ex.series || []).filter(function(s) { return s.targetReps; });
     var reps = assigned.map(function(s) { return s.targetReps; });
     var rpes = assigned.map(function(s) { return s.rpe || ''; });
     function allSame(list) { return list.every(function(value) { return value === list[0]; }); }
-    var varied = !allSame(reps) || !allSame(rpes);
-    if (reps.length) facts.push(allSame(reps) ? ex.series.length + ' × ' + reps[0] : reps.length + ' series: ' + reps.join(' / '));
-    var scale = ex.coachEffort === 'rir' ? 'RIR ' : 'RPE ';
-    if (rpes.some(Boolean)) facts.push(scale + (allSame(rpes) ? rpes[0] : rpes.map(function(r) { return r || '—'; }).join(' / ')));
+    if (reps.length) {
+      facts.push(assigned.length + (assigned.length === 1 ? ' serie' : ' series'));
+      if (allSame(reps)) facts.push(reps[0].replace('/lado', ' reps por lado').replace(/^([^ ]+)$/, '$1 reps'));
+      var scale = ex.coachEffort === 'rir' ? 'RIR ' : 'RPE ';
+      if (rpes[0] && allSame(rpes)) facts.push(scale + rpes[0]);
+    }
     if (ex.coachRir) facts.push('RIR ' + ex.coachRir);
     if (ex.coachRest) facts.push('Descanso ' + formatRest(ex.coachRest));
-    if (!ex.coachNote && !ex.coachTipo && !ex.coachRir && !ex.coachRest && !varied) return null;
-    var box = document.createElement('div'); box.className = 'coach-brief';
-    var line = document.createElement('p'); line.className = 'coach-brief-facts';
-    line.textContent = facts.join(' · ');
-    box.appendChild(line);
+    if (reps.length && (!allSame(reps) || !allSame(rpes))) facts.push('Objetivo distinto en cada serie');
+    return facts;
+  }
+  function buildCoachBrief(ex) {
+    var facts = coachBriefFacts(ex);
+    if (!facts.length && !ex.coachNote) return null;
+    var box = document.createElement('section'); box.className = 'coach-brief';
+    box.setAttribute('aria-label', 'Indicaciones del coach');
+    var title = document.createElement('p'); title.className = 'coach-brief-title';
+    title.textContent = 'Indicaciones del coach';
+    box.appendChild(title);
+    var list = document.createElement('ul'); list.className = 'coach-brief-facts';
+    facts.forEach(function(fact) {
+      var item = document.createElement('li');
+      item.textContent = fact;
+      list.appendChild(item);
+    });
+    if (facts.length) box.appendChild(list);
     if (ex.coachNote) {
       var note = document.createElement('p'); note.className = 'coach-brief-note';
       note.textContent = ex.coachNote;
@@ -6197,7 +6213,6 @@ body.light-mode #journeyPercent {color:#765823;}
       var muscleSummary = document.createElement('div'); muscleSummary.className = 'exercise-muscles';
       nameWrap.appendChild(muscleSummary);
       var replacements = document.createElement('details'); replacements.className = 'exercise-replacements';
-      nameWrap.appendChild(replacements);
       replacements.ontoggle = function() {
         if (this.open) { slabReveal(this.querySelector('ul')); slabReveal(this.querySelector('p')); }
       };
@@ -6266,8 +6281,9 @@ body.light-mode #journeyPercent {color:#765823;}
       actRow.appendChild(videoBtn);
       actRow.appendChild(exerciseOptionsBtn);
       actRow.appendChild(rpeBtn);
-      actRow.appendChild(delExBtn);
       head.appendChild(actRow);
+      // Las alternativas quedan junto a «Opciones», que es donde se cambia de variante.
+      head.appendChild(replacements);
 
       card.appendChild(head);
       var coachBrief = buildCoachBrief(ex);
@@ -6336,54 +6352,42 @@ body.light-mode #journeyPercent {color:#765823;}
         if (idx === arr.length - 1) addExBtn.classList.toggle('is-next', finished);
       }
 
-      // Fila de una serie: número, tipo (Top set, Back off…), meta y botón de terminar;
-      // debajo KG, REPS, el esfuerzo pautado por el entrenador y el real.
+      // Fila de una serie: «Serie 1 · Top set» con el botón de terminar, y debajo una tabla
+      // con lo pautado por el entrenador (Objetivo) sobre lo que anota el cliente (Tu serie).
       function buildSerieRow(serie, sIdx) {
+        var DUMBBELL_ICON = '<svg class="set-sheet-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 6.5v11M3.5 9v6M17.5 6.5v11M20.5 9v6M6.5 12h11"/></svg>';
         var isWarmup = !!serie.warmup;
         var prevSeries = getPrevSeriesData(ex.nombre);
         var prevS = prevSeries[sIdx] || null;
         var number = sIdx + 1;
         var realScale = ex.rirMode ? 'RIR' : 'RPE';
-        // La meta del entrenador se muestra en su escala, aunque el cliente anote en la otra.
-        var targetScale = serie.assigned ? (ex.coachEffort === 'rir' ? 'RIR' : 'RPE') : realScale;
+        // La meta del entrenador se pasa a la escala en que anota el cliente (RPE 8 = RIR 2).
+        var coachScale = ex.coachEffort === 'rir' ? 'RIR' : 'RPE';
+        var aimEffort = serie.rpe || '';
+        if (serie.assigned && aimEffort && coachScale !== realScale) {
+          aimEffort = String(Math.round((10 - Number(aimEffort)) * 10) / 10);
+        }
 
         var row = document.createElement('div');
         row.className = 'set-sheet' + (isWarmup ? ' is-warmup' : '');
         row.setAttribute('role', 'group');
         row.setAttribute('aria-label', 'Serie ' + number);
 
-        // ── Encabezado ──
+        // ── Encabezado: Serie 1 · tipo · opciones · terminar ──
         var head = document.createElement('div');
         head.className = 'set-sheet-head';
+        var title = document.createElement('span');
+        title.className = 'set-sheet-title';
         var numCell = document.createElement('span');
         numCell.className = 'set-sheet-num';
-        numCell.textContent = number;
-        head.appendChild(numCell);
+        numCell.textContent = 'Serie ' + number;
+        title.appendChild(numCell);
         var typeText = serie.coachType || (isWarmup ? 'Calentamiento' : '');
         var typeLabel = document.createElement('span');
         typeLabel.className = 'set-sheet-type' + (typeText === 'Top set' ? ' is-top' : '') + (isWarmup ? ' is-warmup' : '');
         typeLabel.textContent = typeText;
-        head.appendChild(typeLabel);
-        var goal = document.createElement('span');
-        goal.className = 'set-sheet-goal';
-        if (serie.targetReps) {
-          var repsMatch = /^(\d+(?:–\d+)?)(\/lado)?$/.exec(serie.targetReps);
-          var goalValue = document.createElement('strong');
-          goalValue.textContent = repsMatch ? repsMatch[1] : serie.targetReps;
-          goal.appendChild(goalValue);
-          if (repsMatch) {
-            var goalUnit = document.createElement('span');
-            goalUnit.textContent = repsMatch[2] ? ' reps/lado' : ' reps';
-            goal.appendChild(goalUnit);
-          }
-        }
-        if (serie.targetPeso) {
-          var goalWeight = document.createElement('span');
-          goalWeight.className = 'set-sheet-goal-weight';
-          goalWeight.textContent = ' · ' + serie.targetPeso + ' kg';
-          goal.appendChild(goalWeight);
-        }
-        head.appendChild(goal);
+        title.appendChild(typeLabel);
+        head.appendChild(title);
         var actions = document.createElement('span');
         actions.className = 'set-sheet-actions';
         var moreBtn = document.createElement('button');
@@ -6399,19 +6403,38 @@ body.light-mode #journeyPercent {color:#765823;}
         head.appendChild(actions);
         row.appendChild(head);
 
-        // ── Campos ──
-        var fields = document.createElement('div');
-        fields.className = 'set-sheet-fields';
-        function field(caption, className, control, tag) {
-          var box = document.createElement(tag || 'label');
-          box.className = 'set-sheet-field ' + className;
-          var text = document.createElement('span');
-          text.className = 'set-sheet-label';
-          text.textContent = caption;
-          box.appendChild(text);
-          box.appendChild(control);
-          return box;
+        // ── Tabla: columnas KG · Reps · RIR; filas Objetivo y Tu serie ──
+        var table = document.createElement('div');
+        table.className = 'set-sheet-table';
+        function cell(tag, className, text) {
+          var node = document.createElement(tag);
+          node.className = className;
+          if (text !== undefined) node.textContent = text;
+          table.appendChild(node);
+          return node;
         }
+        cell('span', 'set-sheet-corner').setAttribute('aria-hidden', 'true');
+        var kgHead = cell('span', 'set-sheet-col');
+        kgHead.innerHTML = DUMBBELL_ICON + '<span>KG</span>';
+        kgHead.setAttribute('aria-hidden', 'true');
+        cell('span', 'set-sheet-col', 'Reps').setAttribute('aria-hidden', 'true');
+        cell('span', 'set-sheet-col', realScale).setAttribute('aria-hidden', 'true');
+
+        function aim(value, label) {
+          var node = cell('span', 'set-sheet-aim' + (value ? '' : ' is-empty'), value || '—');
+          node.setAttribute('title', label);
+          return node;
+        }
+        cell('span', 'set-sheet-rowlabel', 'Objetivo');
+        aim(serie.targetPeso, 'Peso objetivo en kg');
+        var repsMatch = /^(.+?)(\/lado)$/.exec(serie.targetReps || '');
+        var repsAim = aim(repsMatch ? repsMatch[1] : serie.targetReps, 'Repeticiones objetivo');
+        if (repsMatch) {
+          var side = document.createElement('small');
+          side.textContent = '/lado';
+          repsAim.appendChild(side);
+        }
+
         function makeInp(key, isPeso) {
           // Una serie asignada debe registrar únicamente lo que anota el cliente.
           if (!ex.assigned && !serie.assigned && !serie[key] && prevS && prevS[key]) {
@@ -6425,15 +6448,15 @@ body.light-mode #journeyPercent {color:#765823;}
           // Lo de la vez anterior queda de guía, en gris.
           inp.placeholder = prevS && prevS[key] ? prevS[key] : '—';
           inp.setAttribute('aria-label', (isPeso ? 'Peso en kg' : 'Repeticiones') + ' de la serie ' + number);
-          var aim = isPeso ? serie.targetPeso : serie.targetReps;
-          if (aim) inp.setAttribute('aria-description', 'Meta: ' + aim + (isPeso ? ' kg' : ''));
+          var goal = isPeso ? serie.targetPeso : serie.targetReps;
+          if (goal) inp.setAttribute('aria-description', 'Objetivo: ' + goal + (isPeso ? ' kg' : ' reps'));
           inp.oninput = function() { serie[key] = this.value; scheduleSave(); };
           inp.onfocus = function() { this.select(); };
           return inp;
         }
         function makeRpeSelect(key) {
           var sel = document.createElement('select');
-          sel.className = 'set-sheet-box set-sheet-select';
+          sel.className = 'set-sheet-box set-sheet-select' + (key === 'rpe' ? ' set-sheet-aim-select' : '');
           sel.setAttribute('aria-label', realScale + (key === 'rpe' ? ' objetivo' : ' real') + ' de la serie ' + number);
           var blank = document.createElement('option');
           blank.value = ''; blank.textContent = '—'; sel.appendChild(blank);
@@ -6454,18 +6477,15 @@ body.light-mode #journeyPercent {color:#765823;}
           sel.onchange = function() { serie[key] = this.value; scheduleSave(); };
           return sel;
         }
-        fields.appendChild(field('KG', 'register-weight', makeInp('peso', true)));
-        fields.appendChild(field('Reps', 'register-reps', makeInp('reps', false)));
-        if (serie.assigned) {
-          var target = document.createElement('strong');
-          target.className = 'set-sheet-target';
-          target.textContent = serie.rpe || '—';
-          fields.appendChild(field(targetScale + ' pautado', 'register-target', target, 'div'));
-        } else {
-          fields.appendChild(field(realScale + ' objetivo', 'register-target', makeRpeSelect('rpe')));
-        }
-        fields.appendChild(field(realScale + ' real', 'register-actual', makeRpeSelect('rpeReal')));
-        row.appendChild(fields);
+        // Sin pauta del entrenador, el cliente puede fijar su propio esfuerzo objetivo.
+        if (serie.assigned) aim(aimEffort, realScale + ' objetivo');
+        else table.appendChild(makeRpeSelect('rpe'));
+
+        cell('span', 'set-sheet-rowlabel is-actual', 'Tu serie');
+        table.appendChild(makeInp('peso', true));
+        table.appendChild(makeInp('reps', false));
+        table.appendChild(makeRpeSelect('rpeReal'));
+        row.appendChild(table);
 
         // ── Más opciones: lo anterior, calentamiento y eliminar ──
         var extra = document.createElement('div');
@@ -6622,6 +6642,9 @@ body.light-mode #journeyPercent {color:#765823;}
       doneLabel.textContent = ex.hecho ? '✓ Ejercicio completado' : 'Marcar como completado';
       doneWrap.appendChild(checkbox); doneWrap.appendChild(doneLabel);
       card.appendChild(doneWrap);
+      var footer = document.createElement('div'); footer.className = 'ex-card-footer';
+      footer.appendChild(delExBtn);
+      card.appendChild(footer);
       el.appendChild(card);
     });
 

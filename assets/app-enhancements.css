@@ -854,13 +854,67 @@ body:has(.tecnica-detail-modal.open) { overflow: hidden; }
 #view-registro .registro-repeat-btn:active, #view-registro .registro-repeat-week:active { transform: translateY(1px); }
 #view-registro .registro-repeat-note { margin: 12px 0 0; font-size: 12px; line-height: 1.5; color: var(--text-dim); }
 
-/* ── Indicaciones del entrenador en cada ejercicio (rutina importada) ── */
-:is(#view-registro, #pilot-preview-screen) .coach-brief { margin: 0 16px 12px; padding: 10px 12px; border-left: 2px solid var(--gold); border-radius: 0 10px 10px 0; background: var(--gold-glow); }
-:is(#view-registro, #pilot-preview-screen) .coach-brief-facts { margin: 0; font: 600 12px/1.45 var(--font-mono); letter-spacing: .3px; color: var(--gold); }
-:is(#view-registro, #pilot-preview-screen) .coach-brief-note { margin: 4px 0 0; font-size: 13px; line-height: 1.5; color: var(--text); }
+/* ── Tarjeta del ejercicio en bloques: ejercicio · indicaciones del coach · series · cierre ── */
+#view-registro .ex-head-actions { display: flex; flex-wrap: nowrap; gap: 8px; padding: 0 16px 12px; }
+#view-registro .ex-head-actions :is(.ex-video-btn, .ex-rpe-btn, .ex-options-btn) { flex: 1 1 0; min-height: 42px; border-radius: 10px; font-size: 12px; }
+#view-registro .ex-head > .exercise-replacements { margin: 0 16px 12px; padding: 0 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--dark-2); }
+#view-registro .ex-head > .exercise-replacements summary { padding: 10px 0; font-size: 12px; }
+#view-registro .exercise-card > .register-series-heading { margin-top: 4px; padding-top: 14px; border-top: 1px solid var(--border); }
+#view-registro .register-series-heading h3,
+:is(#view-registro, #pilot-preview-screen) .coach-brief-title {
+  margin: 0;
+  color: var(--text-mid);
+  font: 500 11px/1.3 var(--font-mono);
+  letter-spacing: .1em;
+  text-transform: uppercase;
+}
+#view-registro .register-note { margin: 4px 16px 10px; }
+#view-registro .ex-card-footer { display: flex; justify-content: flex-end; padding: 0 16px 12px; }
+#view-registro .ex-card-footer .record-delete-btn {
+  width: auto;
+  min-height: 40px;
+  white-space: nowrap;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: var(--text-dim);
+  font: 500 12px var(--font-body);
+  opacity: 1;
+  cursor: pointer;
+}
+#view-registro .ex-card-footer .record-delete-btn:hover { color: var(--red, #e77368); background: none; }
 
-/* ── Series: número · tipo · meta · terminar; debajo KG · REPS · pautado · real ──
-   Las usa el registro del cliente y la vista del cliente del panel del entrenador. */
+/* ── Indicaciones del coach: título y datos sueltos ── */
+:is(#view-registro, #pilot-preview-screen) .coach-brief {
+  display: grid;
+  gap: 8px;
+  margin: 0 16px 14px;
+  padding: 12px;
+  border: 1px solid rgba(201,169,110,.28);
+  border-radius: 12px;
+  background: var(--gold-glow);
+}
+:is(#view-registro, #pilot-preview-screen) .coach-brief-title { color: var(--gold); }
+:is(#view-registro, #pilot-preview-screen) .coach-brief-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+:is(#view-registro, #pilot-preview-screen) .coach-brief-facts li {
+  padding: 5px 9px;
+  border: 1px solid var(--border-hover);
+  border-radius: 8px;
+  background: var(--dark-2);
+  color: var(--text);
+  font: 500 12px/1.3 var(--font-mono);
+}
+:is(#view-registro, #pilot-preview-screen) .coach-brief-note { margin: 0; font-size: 13px; line-height: 1.5; color: var(--text); }
+
+/* ── Series: «Serie 1 · Top set» y una tabla con lo pautado (Objetivo) sobre lo hecho (Tu serie).
+   Las usa el registro del cliente y la vista del cliente del panel del entrenador. ── */
 /* El texto se ajusta al ancho de la lista (teléfono, tablet o la vista del panel). */
 .set-sheet-list { display: grid; container-type: inline-size; }
 #view-registro .series-hevy-wrap.set-sheet-list { padding: 0 16px 12px; }
@@ -871,39 +925,34 @@ body:has(.tecnica-detail-modal.open) { overflow: hidden; }
   border-top: 1px solid var(--border);
 }
 .set-sheet:first-child { border-top: 0; }
-.set-sheet-head,
-.set-sheet-fields {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 10px;
-  align-items: center;
+.set-sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 0; }
+.set-sheet-title { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-width: 0; }
+.set-sheet-num {
+  color: var(--text);
+  font: 600 13px/1.2 var(--font-mono);
+  letter-spacing: .08em;
+  text-transform: uppercase;
 }
-.set-sheet-fields { align-items: end; }
-.set-sheet-num { color: var(--text-mid); font: 400 17px var(--font-mono); }
 .set-sheet-type {
-  min-width: 0;
+  padding: 4px 8px;
+  border: 1px solid var(--border-hover);
+  border-radius: 999px;
   color: var(--text-mid);
-  font: 500 clamp(9px, 3.6cqi, 12px)/1.3 var(--font-mono);
+  font: 500 11px/1.2 var(--font-mono);
   letter-spacing: .06em;
   text-transform: uppercase;
-  hyphens: auto;
+  white-space: nowrap;
 }
-.set-sheet-type.is-top { color: var(--gold); }
-.set-sheet-type.is-warmup { color: var(--amber); }
-.set-sheet-goal {
-  min-width: 0;
-  color: var(--text-mid);
-  font: 400 13px/1.3 var(--font-mono);
-}
-.set-sheet-goal strong { color: var(--text); font: 500 18px var(--font-mono); }
-.set-sheet-goal-weight { white-space: nowrap; }
-.set-sheet-actions { display: flex; justify-content: flex-end; align-items: center; gap: 4px; }
+.set-sheet-type:empty { display: none; }
+.set-sheet-type.is-top { border-color: rgba(201,169,110,.5); background: var(--gold-glow); color: var(--gold); }
+.set-sheet-type.is-warmup { border-color: rgba(232,160,32,.45); color: var(--amber); }
+.set-sheet-actions { display: flex; flex: none; justify-content: flex-end; align-items: center; gap: 4px; }
 .set-sheet-check {
   display: grid;
   place-items: center;
   flex: none;
-  width: 54px;
-  height: 54px;
+  width: 52px;
+  height: 52px;
   padding: 0;
   border: 1px solid var(--border-hover);
   border-radius: 12px;
@@ -924,7 +973,7 @@ body:has(.tecnica-detail-modal.open) { overflow: hidden; }
 .set-sheet-more {
   flex: none;
   width: 34px;
-  height: 54px;
+  height: 52px;
   padding: 0;
   border: 0;
   border-radius: 10px;
@@ -934,21 +983,45 @@ body:has(.tecnica-detail-modal.open) { overflow: hidden; }
   cursor: pointer;
 }
 .set-sheet-more[aria-expanded="true"] { color: var(--gold); }
-.set-sheet-field { display: grid; gap: 8px; min-width: 0; }
-#view-registro .set-sheet .set-sheet-field { grid-column: auto; }
-.set-sheet-label {
+
+.set-sheet-table {
+  display: grid;
+  grid-template-columns: minmax(0, .78fr) repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  align-items: center;
+}
+.set-sheet-col,
+.set-sheet-rowlabel {
+  min-width: 0;
   color: var(--text-mid);
-  font: 400 clamp(8.5px, 3.1cqi, 11px)/1.25 var(--font-mono);
-  letter-spacing: .04em;
+  font: 400 clamp(9px, 3.1cqi, 11px)/1.2 var(--font-mono);
+  letter-spacing: .05em;
   text-transform: uppercase;
   white-space: nowrap;
 }
+.set-sheet-col { display: flex; align-items: center; justify-content: center; gap: 5px; }
+.set-sheet-icon { flex: none; color: var(--gold); }
+.set-sheet-rowlabel.is-actual { color: var(--text); }
+.set-sheet-aim {
+  display: grid;
+  place-items: center;
+  min-height: 40px;
+  padding: 0 4px;
+  border-radius: 10px;
+  background: var(--gold-glow);
+  color: var(--gold);
+  font: 500 18px/1 var(--font-mono);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.set-sheet-aim small { display: block; margin-top: 2px; font: 400 10px var(--font-mono); color: var(--text-mid); }
+.set-sheet-aim.is-empty { background: transparent; color: var(--text-dim); }
 .set-sheet-box {
   display: grid;
   place-items: center;
   box-sizing: border-box;
   width: 100%;
-  min-height: 54px;
+  min-height: 52px;
   padding: 0 6px;
   border: 1px solid var(--border-hover);
   border-radius: 12px;
@@ -962,9 +1035,9 @@ body:has(.tecnica-detail-modal.open) { overflow: hidden; }
 .set-sheet-box::placeholder { color: var(--text-dim); opacity: 1; text-align: center; }
 .set-sheet-box:focus { outline: none; border-color: var(--gold); }
 .set-sheet-select {
-  height: 54px;
+  height: 52px;
   padding: 0 18px;
-  line-height: 52px;
+  line-height: 50px;
   -webkit-appearance: none;
   appearance: none;
   background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='8'><path d='M1 1l5 5 5-5' stroke='%238C8778' stroke-width='1.6' fill='none'/></svg>");
@@ -972,13 +1045,7 @@ body:has(.tecnica-detail-modal.open) { overflow: hidden; }
   background-position: right 8px center;
   cursor: pointer;
 }
-.set-sheet-target {
-  display: grid;
-  place-items: center;
-  min-height: 54px;
-  color: var(--gold);
-  font: 500 24px var(--font-mono);
-}
+.set-sheet-select.set-sheet-aim-select { height: 40px; min-height: 40px; line-height: 38px; border-color: rgba(201,169,110,.3); background-color: var(--gold-glow); color: var(--gold); }
 .set-sheet.is-done .set-sheet-num { color: var(--gold); }
 .set-sheet.is-done .set-sheet-box { border-color: rgba(201,169,110,.35); }
 .set-sheet-extra { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
@@ -997,10 +1064,18 @@ body:has(.tecnica-detail-modal.open) { overflow: hidden; }
 #view-registro .set-sheet-extra .register-set-type[aria-pressed="true"] { border-color: var(--amber); color: var(--amber); }
 @media (max-width: 600px) {
   #view-registro .series-hevy-wrap.set-sheet-list { padding-inline: 12px; }
-  .set-sheet-head, .set-sheet-fields { gap: 7px; }
+  #view-registro .ex-head-actions,
+  #view-registro .ex-card-footer { padding-inline: 12px; }
+  #view-registro .ex-head > .exercise-replacements,
+  #view-registro .register-note,
+  :is(#view-registro, #pilot-preview-screen) .coach-brief { margin-inline: 12px; }
+  .set-sheet-table { gap: 7px; }
   .set-sheet-check { width: 48px; height: 48px; }
-  .set-sheet-more { width: 28px; }
+  .set-sheet-more { width: 28px; height: 48px; }
   .set-sheet-box { min-height: 48px; font-size: 16px; }
   .set-sheet-select { height: 48px; line-height: 46px; }
-  .set-sheet-target { min-height: 48px; font-size: 22px; }
+  .set-sheet-aim { font-size: 17px; }
 }
+/* En modo claro el dorado se oscurece para leerse sobre fondo blanco. */
+body.light-mode :is(.set-sheet-aim, .set-sheet-type.is-top, .set-sheet-icon, .set-sheet-select.set-sheet-aim-select, .set-sheet.is-done .set-sheet-num),
+body.light-mode :is(#view-registro, #pilot-preview-screen) .coach-brief-title { color: #765823; }

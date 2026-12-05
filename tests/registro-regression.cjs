@@ -262,22 +262,29 @@ test('months the coach has not unlocked show a lock and cannot be opened', () =>
   assert.equal(c.quarterUnlockedMonths(1), 3);
   assert.equal(c.isMonthUnlocked(2, 2), false);
 });
-test('the coach brief lists each set when reps or RPE change from set to set', () => {
-  function node() { return { children: [], textContent: '', appendChild(child) { this.children.push(child); } }; }
+test('the coach brief lists the coach targets as separate facts', () => {
+  function node() { return { children: [], textContent: '', appendChild(child) { this.children.push(child); }, setAttribute() {} }; }
   const c = vm.createContext({ document: { createElement: node } });
   vm.runInContext(section('  function formatRest(', '  /* ── Repetir semana anterior'), c);
   const set = (reps, rpe) => ({ targetReps: reps, rpe });
-  const varied = c.buildCoachBrief({ series: [set('10', '7'), set('8', '8'), set('6', '9')] });
-  assert.equal(varied.children[0].textContent, '3 series: 10 / 8 / 6 · RPE 7 / 8 / 9');
-  const rpeOnly = c.buildCoachBrief({ coachRest: 180, series: [set('8', ''), set('8', '9')] });
-  assert.equal(rpeOnly.children[0].textContent, '2 × 8 · RPE — / 9 · Descanso 3 min');
-  assert.equal(c.buildCoachBrief({ series: [set('8–10', '8'), set('8–10', '8')] }), null);
-  assert.equal(c.buildCoachBrief({ coachEffort: 'rir', series: [set('6', '1'), set('6–8', '2')] }).children[0].textContent,
-    '2 series: 6 / 6–8 · RIR 1 / 2');
-  assert.equal(c.buildCoachBrief({ coachRest: 120, series: [set('8–10', '8'), set('8–10', '8')] }).children[0].textContent,
-    '2 × 8–10 · RPE 8 · Descanso 2 min');
+  const facts = ex => {
+    const box = c.buildCoachBrief(ex);
+    return box && box.children[1].children.map(item => item.textContent);
+  };
+  assert.equal(c.buildCoachBrief({ series: [set('10', '7'), set('8', '8'), set('6', '9')] }).children[0].textContent,
+    'Indicaciones del coach');
+  assert.deepEqual(facts({ series: [set('10', '7'), set('8', '8'), set('6', '9')] }), ['3 series', 'Objetivo distinto en cada serie']);
+  assert.deepEqual(facts({ coachRest: 180, series: [set('8', ''), set('8', '9')] }),
+    ['2 series', '8 reps', 'Descanso 3 min', 'Objetivo distinto en cada serie']);
+  assert.deepEqual(facts({ series: [set('8–10', '8'), set('8–10', '8')] }), ['2 series', '8–10 reps', 'RPE 8']);
+  assert.deepEqual(facts({ coachEffort: 'rir', coachRest: 120, series: [set('12/lado', '2'), set('12/lado', '2')] }),
+    ['2 series', '12 reps por lado', 'RIR 2', 'Descanso 2 min']);
+  assert.equal(c.buildCoachBrief({ series: [{ peso: '80', reps: '8' }] }), null);
+  const note = c.buildCoachBrief({ coachNote: 'Baja lento', series: [{}] });
+  assert.equal(note.children.length, 2);
+  assert.equal(note.children[1].textContent, 'Baja lento');
 });
-test('a set shows its coach type, rep goal and the effort the coach set, in the coach scale', () => {
+test('a set shows its type, then the coach targets above the fields the client fills in', () => {
   const c = vm.createContext({ex: {nombre: 'Sentadilla', rirMode: false, coachEffort: 'rir', assigned: true, series: []},
     document: {createElement: element}, getPrevSeriesData: () => [{peso: '100', reps: '6'}],
     scheduleSave() {}, rebuildSeriesRows() {}, showToast() {}, workSetsDone: () => false, syncAutoDone() {},
@@ -285,16 +292,29 @@ test('a set shows its coach type, rep goal and the effort the coach set, in the 
   vm.runInContext(section('      function buildSerieRow(', '      function rebuildSeriesRows('), c);
   const top = {assigned: true, coachType: 'Top set', targetReps: '6', targetPeso: '', rpe: '1', peso: '', reps: ''};
   const row = c.buildSerieRow(top, 0);
-  const [head, fields, extra] = row.children;
-  assert.deepEqual(head.children.slice(0, 2).map(n => n.textContent), [1, 'Top set']);
-  assert.equal(head.children[1].className, 'set-sheet-type is-top');
-  assert.deepEqual(head.children[2].children.map(n => n.textContent), ['6', ' reps']);
-  assert.deepEqual(fields.children.map(n => n.children[0].textContent), ['KG', 'Reps', 'RIR pautado', 'RPE real']);
-  assert.equal(fields.children[2].children[1].textContent, '1');
-  // Lo anterior queda de guía en gris y no se copia en una serie asignada.
-  assert.equal(fields.children[0].children[1].placeholder, '100');
+  const [head, table, extra] = row.children;
+  const [title] = head.children;
+  assert.deepEqual(title.children.map(n => n.textContent), ['Serie 1', 'Top set']);
+  assert.equal(title.children[1].className, 'set-sheet-type is-top');
+  const cells = table.children;
+  // Columnas: KG (con mancuerna), Reps y la escala en que anota el cliente.
+  assert.match(cells[1].innerHTML, /<svg[^>]*set-sheet-icon/);
+  assert.match(cells[1].innerHTML, />KG</);
+  assert.deepEqual([cells[2].textContent, cells[3].textContent], ['Reps', 'RPE']);
+  // Fila Objetivo: el RIR 1 del entrenador se ve como RPE 9.
+  assert.deepEqual(cells.slice(4, 8).map(n => n.textContent), ['Objetivo', '—', '6', '9']);
+  assert.equal(cells[5].className, 'set-sheet-aim is-empty');
+  // Fila Tu serie: lo anterior queda de guía en gris y no se copia en una serie asignada.
+  assert.equal(cells[8].textContent, 'Tu serie');
+  assert.equal(cells[9].placeholder, '100');
+  assert.equal(cells[11].className, 'set-sheet-box set-sheet-select');
   assert.equal(top.peso, '');
   assert.equal(extra.hidden, true);
-  const backOff = c.buildSerieRow({assigned: true, coachType: 'Back off', targetReps: '6–8', rpe: '2'}, 1);
-  assert.equal(backOff.children[0].children[1].className, 'set-sheet-type');
+  const backOff = c.buildSerieRow({assigned: true, coachType: 'Back off', targetReps: '10/lado', rpe: '2'}, 1);
+  assert.equal(backOff.children[0].children[0].children[1].className, 'set-sheet-type');
+  assert.equal(backOff.children[1].children[6].textContent, '10');
+  assert.equal(backOff.children[1].children[6].children[0].textContent, '/lado');
+  // Sin pauta del entrenador, el cliente elige su propio esfuerzo objetivo.
+  const own = c.buildSerieRow({peso: '', reps: '', rpe: ''}, 2);
+  assert.equal(own.children[1].children[7].className, 'set-sheet-box set-sheet-select set-sheet-aim-select');
 });

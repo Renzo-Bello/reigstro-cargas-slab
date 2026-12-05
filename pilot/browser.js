@@ -109,8 +109,8 @@
             <button id="pilot-routine-close" type="button">Volver a clientes</button>
           </div>
           <div class="pilot-routine-setup">
-          <section class="pilot-schedule" aria-labelledby="pilot-schedule-title">
-            <h3 id="pilot-schedule-title">1. Días que entrena</h3>
+          <section class="pilot-schedule pilot-step" aria-labelledby="pilot-schedule-title">
+            <h3 id="pilot-schedule-title" class="pilot-routine-step"><span class="pilot-step-num" aria-hidden="true">1</span>Días que entrena</h3>
             <div id="pilot-schedule-days" class="pilot-schedule-days" role="group" aria-labelledby="pilot-schedule-title"></div>
             <p id="pilot-schedule-status" class="pilot-schedule-status" role="status"></p>
             <button type="button" id="pilot-schedule-save" hidden>Guardar días</button>
@@ -121,8 +121,8 @@
               <p id="pilot-unlock-status" class="pilot-schedule-status" role="status"></p>
             </div>
           </section>
-          <form id="pilot-routine-slot">
-            <h3 class="pilot-routine-step">2. Semana y día</h3>
+          <form id="pilot-routine-slot" class="pilot-step">
+            <h3 class="pilot-routine-step"><span class="pilot-step-num" aria-hidden="true">2</span>Semana y día</h3>
             <fieldset class="pilot-routine-fields">
               <label>Modo <select name="mode"><option value="gimnasio">Gimnasio</option><option value="casa">Casa</option></select></label>
               <label>Trimestre <select name="quarter"><option>1</option><option>2</option><option>3</option></select></label>
@@ -136,7 +136,8 @@
           <p id="pilot-routine-status" role="status"></p>
           <button type="button" id="pilot-routine-reload" hidden>Volver a cargar el día</button>
           <form id="pilot-routine-form" hidden>
-            <h3 class="pilot-routine-step">3. Tipo de día</h3>
+            <section class="pilot-step" aria-labelledby="pilot-daytype-title">
+            <h3 id="pilot-daytype-title" class="pilot-routine-step"><span class="pilot-step-num" aria-hidden="true">3</span>Tipo de día</h3>
             <div class="pilot-routine-day">
               <label>Tipo de día
                 <select id="pilot-routine-daytype">
@@ -162,16 +163,19 @@
               <p class="pilot-suggest-hint">También puedes sumar core, abdomen o cardio.</p>
               <div id="pilot-routine-extra-groups"></div>
             </section>
-            <h3 class="pilot-routine-step">4. Ejercicios</h3>
+            </section>
+            <section class="pilot-step" aria-labelledby="pilot-exercises-title">
+            <h3 id="pilot-exercises-title" class="pilot-routine-step"><span class="pilot-step-num" aria-hidden="true">4</span>Ejercicios</h3>
             <datalist id="pilot-routine-catalog"></datalist>
             <div id="pilot-routine-exercises"></div>
             <div class="pilot-routine-actions">
               <button type="button" id="pilot-routine-add">Añadir ejercicio</button>
               <button type="submit" id="pilot-routine-save">Guardar rutina</button>
             </div>
-            <section class="pilot-preview" aria-labelledby="pilot-preview-title">
+            </section>
+            <section class="pilot-preview pilot-step" aria-labelledby="pilot-preview-title">
               <div class="pilot-preview-bar">
-                <h3 id="pilot-preview-title" class="pilot-routine-step">5. Vista del cliente</h3>
+                <h3 id="pilot-preview-title" class="pilot-routine-step"><span class="pilot-step-num" aria-hidden="true">5</span>Vista del cliente</h3>
                 <button type="button" id="pilot-preview-toggle" aria-expanded="false" aria-controls="pilot-preview-screen">Ver como lo ve el cliente</button>
               </div>
               <div id="pilot-preview-screen" class="pilot-preview-screen" hidden></div>
@@ -986,6 +990,7 @@
   const setTypes = ['Calentamiento', 'Aproximación', 'Top set', 'Back off', 'Drop set'];
   const setTypeOptions = '<option value="">Normal</option>' + setTypes.map(type => '<option>' + type + '</option>').join('');
   const rowEffort = row => row.querySelector('[name="effort"]').value;
+  const dumbbellIcon = '<svg class="pilot-dumbbell" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 6.5v11M3.5 9v6M17.5 6.5v11M20.5 9v6M6.5 12h11"/></svg>';
 
   /* ── Series una a una: tipo, repeticiones, peso y esfuerzo propios de cada serie ── */
   const setRows = row => Array.from(row.querySelectorAll('.pilot-set-row'));
@@ -1005,14 +1010,14 @@
   function setRow(row, number, target) {
     const set = document.createElement('div');
     const scale = rowEffort(row);
-    set.className = 'pilot-set-row';
+    set.className = 'pilot-set-line pilot-set-row';
     set.setAttribute('role', 'group');
     set.setAttribute('aria-label', 'Serie ' + number);
     set.innerHTML = `
       <span class="pilot-set-number" aria-hidden="true">${number}</span>
       <select name="setType" aria-label="Tipo de serie">${setTypeOptions}</select>
-      <input name="setReps" type="text" maxlength="12" required aria-label="Repeticiones">
       <input name="setWeight" inputmode="decimal" maxlength="7" placeholder="—" aria-label="Peso objetivo (kg)">
+      <input name="setReps" type="text" maxlength="12" required aria-label="Repeticiones objetivo">
       <select name="setRpe" aria-label="${scale.toUpperCase()} objetivo">${effortOptions(scale, '—')}</select>`;
     set.querySelector('[name="setReps"]').placeholder = row.querySelector('[name="reps"]').placeholder;
     set.querySelector('[name="setType"]').value = target.type ?? '';
@@ -1027,7 +1032,7 @@
   function syncSetRows(row, trim = true) {
     const box = row.querySelector('.pilot-routine-sets');
     const count = Number(row.querySelector('[name="sets"]').value);
-    if (box.hidden || !Number.isInteger(count) || count < 1 || count > 12) return;
+    if (!row.querySelector('[name="detail"]').checked || !Number.isInteger(count) || count < 1 || count > 12) return;
     const sets = setRows(row);
     if (trim) for (const set of sets.slice(count)) set.remove();
     for (let index = sets.length; index < count; index++) {
@@ -1036,13 +1041,13 @@
     }
   }
 
+  // Con metas iguales, una sola fila («Todas»); detalladas, una fila por serie con su tipo.
   function setDetail(row, detailed, targets = []) {
     const box = row.querySelector('.pilot-routine-sets');
     row.querySelector('[name="detail"]').checked = detailed;
-    box.hidden = !detailed;
-    for (const label of row.querySelectorAll('.pilot-routine-uniform')) {
-      label.hidden = detailed;
-      label.querySelector('input, select').disabled = detailed;
+    for (const part of row.querySelectorAll('.pilot-routine-uniform')) {
+      part.hidden = detailed;
+      for (const control of part.querySelectorAll('input, select')) control.disabled = detailed;
     }
     for (const set of setRows(row)) set.remove();
     if (!detailed) return;
@@ -1057,11 +1062,10 @@
     const label = scale.toUpperCase();
     for (const select of row.querySelectorAll('[name="rpe"], [name="setRpe"]')) {
       const value = convert && select.value !== '' ? String(10 - Number(select.value)) : select.value;
-      select.innerHTML = effortOptions(scale, select.name === 'rpe' ? 'Opcional' : '—');
+      select.innerHTML = effortOptions(scale, '—');
       select.value = value;
-      if (select.name === 'setRpe') select.setAttribute('aria-label', label + ' objetivo');
+      select.setAttribute('aria-label', label + ' objetivo');
     }
-    row.querySelector('.pilot-effort-caption').textContent = label + ' objetivo';
     row.querySelector('.pilot-set-h-effort').textContent = label;
   }
 
@@ -1079,16 +1083,28 @@
           <button type="button" class="pilot-routine-remove">Quitar</button>
         </span>
       </div>
-      <label class="pilot-routine-name">Nombre <input name="name" type="text" list="pilot-routine-catalog" maxlength="100" required></label>
-      <label>Series <input name="sets" type="number" min="1" max="12" required></label>
-      <label class="pilot-routine-uniform">Repeticiones <input name="reps" type="text" maxlength="12" placeholder="8–10" required></label>
-      <label class="pilot-routine-uniform">Peso objetivo (kg) <input name="weight" inputmode="decimal" maxlength="7" placeholder="Opcional"></label>
-      <label>Esfuerzo <select name="effort"><option value="rir">RIR</option><option value="rpe">RPE</option></select></label>
-      <label class="pilot-routine-uniform"><span class="pilot-effort-caption"></span> <select name="rpe"></select></label>
-      <label>Descanso <select name="rest"><option value="">Opcional</option><option value="120">2 min</option><option value="180">3 min</option><option value="240">4 min</option><option value="300">5 min</option></select></label>
-      <label class="pilot-routine-detail"><input name="detail" type="checkbox"> Detallar cada serie: tipo (Top set, Back off…), reps, peso y esfuerzo</label>
-      <div class="pilot-routine-sets" hidden>
-        <div class="pilot-set-head" aria-hidden="true"><span class="pilot-set-h-num">Serie</span><span class="pilot-set-h-type">Tipo</span><span class="pilot-set-h-reps">Reps</span><span class="pilot-set-h-weight">Peso (kg)</span><span class="pilot-set-h-effort"></span></div>
+      <div class="pilot-ex-basics">
+        <label class="pilot-routine-name">Ejercicio <input name="name" type="text" list="pilot-routine-catalog" maxlength="100" required></label>
+        <label>Series <input name="sets" type="number" min="1" max="12" required></label>
+        <label>Descanso <select name="rest"><option value="">Opcional</option><option value="120">2 min</option><option value="180">3 min</option><option value="240">4 min</option><option value="300">5 min</option></select></label>
+        <label>Esfuerzo <select name="effort"><option value="rir">RIR</option><option value="rpe">RPE</option></select></label>
+      </div>
+      <div class="pilot-goal">
+        <div class="pilot-goal-bar">
+          <p class="pilot-goal-title">Objetivo de cada serie</p>
+          <label class="pilot-routine-detail"><input name="detail" type="checkbox"> Distinto en cada serie</label>
+        </div>
+        <div class="pilot-routine-sets">
+          <div class="pilot-set-head pilot-set-line" aria-hidden="true"><span class="pilot-set-h-num">Serie</span><span class="pilot-set-h-type">Tipo</span><span class="pilot-set-h-weight">${dumbbellIcon}KG</span><span class="pilot-set-h-reps">Reps</span><span class="pilot-set-h-effort"></span></div>
+          <div class="pilot-set-line pilot-routine-uniform" role="group" aria-label="Todas las series">
+            <span class="pilot-set-number pilot-set-all" aria-hidden="true">Todas</span>
+            <span class="pilot-set-normal" aria-hidden="true">Normal</span>
+            <input name="weight" inputmode="decimal" maxlength="7" placeholder="—" aria-label="Peso objetivo (kg)">
+            <input name="reps" type="text" maxlength="12" placeholder="8–10" required aria-label="Repeticiones objetivo">
+            <select name="rpe"></select>
+          </div>
+        </div>
+        <p class="pilot-goal-hint pilot-routine-uniform">Marca «Distinto en cada serie» para pautar Top set, Back off, calentamiento o metas propias de cada serie.</p>
       </div>
       <label class="pilot-routine-note">Indicación para el cliente <input name="note" type="text" maxlength="500" placeholder="Opcional"></label>
       <input name="tipo" type="hidden"><input name="rir" type="hidden">`;
@@ -1184,16 +1200,17 @@
     return node;
   }
 
-  // Mismo resumen que muestra la app del cliente sobre cada ejercicio.
+  // Mismo resumen que muestra la app del cliente sobre cada ejercicio (coachBriefFacts en index.html).
   function previewBrief(exercise, sets) {
-    const reps = sets.map(set => set.reps);
+    const reps = sets.map(set => set.reps).filter(Boolean);
     const efforts = sets.map(set => set.rpe);
     const same = list => list.every(value => value === list[0]);
     const facts = [];
     if (exercise.tipo) facts.push(exercise.tipo);
-    if (reps.length) facts.push(same(reps) ? sets.length + ' × ' + reps[0] : sets.length + ' series: ' + reps.join(' / '));
-    if (efforts.some(Boolean)) {
-      facts.push(exercise.effort.toUpperCase() + ' ' + (same(efforts) ? efforts[0] : efforts.map(value => value || '—').join(' / ')));
+    if (reps.length) {
+      facts.push(sets.length + (sets.length === 1 ? ' serie' : ' series'));
+      if (same(reps)) facts.push(reps[0].replace('/lado', ' reps por lado').replace(/^([^ ]+)$/, '$1 reps'));
+      if (efforts[0] && same(efforts)) facts.push(exercise.effort.toUpperCase() + ' ' + efforts[0]);
     }
     if (exercise.rir) facts.push('RIR ' + exercise.rir);
     if (exercise.rest) {
@@ -1201,39 +1218,43 @@
       const minutes = Math.floor(seconds / 60);
       facts.push('Descanso ' + (minutes ? minutes + (seconds % 60 ? ':' + String(seconds % 60).padStart(2, '0') : '') + ' min' : seconds + ' s'));
     }
-    if (!exercise.note && !exercise.tipo && !exercise.rir && !exercise.rest && same(reps) && same(efforts)) return null;
-    const box = previewNode('div', 'coach-brief');
-    box.append(previewNode('p', 'coach-brief-facts', facts.join(' · ')));
+    if (reps.length && (!same(reps) || !same(efforts))) facts.push('Objetivo distinto en cada serie');
+    if (!facts.length && !exercise.note) return null;
+    const box = previewNode('section', 'coach-brief');
+    box.append(previewNode('p', 'coach-brief-title', 'Indicaciones del coach'));
+    if (facts.length) {
+      const list = previewNode('ul', 'coach-brief-facts');
+      list.append(...facts.map(fact => previewNode('li', '', fact)));
+      box.append(list);
+    }
     if (exercise.note) box.append(previewNode('p', 'coach-brief-note', exercise.note));
     return box;
   }
 
+  // Misma fila que buildSerieRow en index.html: «Serie 1 · Top set» y la tabla Objetivo / Tu serie.
   function previewSet(set, number, scale) {
     const row = previewNode('div', 'set-sheet' + (set.type === 'Calentamiento' ? ' is-warmup' : ''));
     const head = previewNode('div', 'set-sheet-head');
-    const goal = previewNode('span', 'set-sheet-goal');
-    const match = /^(\d+(?:–\d+)?)(\/lado)?$/.exec(set.reps);
-    goal.append(previewNode('strong', '', match ? match[1] : set.reps));
-    if (match) goal.append(previewNode('span', '', match[2] ? ' reps/lado' : ' reps'));
-    if (set.weight) goal.append(previewNode('span', 'set-sheet-goal-weight', ' · ' + set.weight + ' kg'));
+    const title = previewNode('span', 'set-sheet-title');
+    title.append(
+      previewNode('span', 'set-sheet-num', 'Serie ' + number),
+      previewNode('span', 'set-sheet-type' + (set.type === 'Top set' ? ' is-top' : set.type === 'Calentamiento' ? ' is-warmup' : ''), set.type));
     const actions = previewNode('span', 'set-sheet-actions');
     actions.append(previewNode('span', 'set-sheet-more', '⋯'), previewNode('span', 'set-sheet-check'));
-    head.append(
-      previewNode('span', 'set-sheet-num', String(number)),
-      previewNode('span', 'set-sheet-type' + (set.type === 'Top set' ? ' is-top' : set.type === 'Calentamiento' ? ' is-warmup' : ''), set.type),
-      goal, actions);
-    const fields = previewNode('div', 'set-sheet-fields');
-    const field = (caption, value, className) => {
-      const box = previewNode('div', 'set-sheet-field');
-      box.append(previewNode('span', 'set-sheet-label', caption), previewNode(className === 'set-sheet-target' ? 'strong' : 'span', className, value));
-      return box;
-    };
-    fields.append(
-      field('KG', '—', 'set-sheet-box'),
-      field('Reps', '—', 'set-sheet-box'),
-      field(scale + ' pautado', set.rpe || '—', 'set-sheet-target'),
-      field(scale + ' real', '—', 'set-sheet-box set-sheet-select'));
-    row.append(head, fields);
+    head.append(title, actions);
+    const table = previewNode('div', 'set-sheet-table');
+    const kg = previewNode('span', 'set-sheet-col');
+    kg.innerHTML = dumbbellIcon.replace('pilot-dumbbell', 'set-sheet-icon') + '<span>KG</span>';
+    const aim = value => previewNode('span', 'set-sheet-aim' + (value ? '' : ' is-empty'), value || '—');
+    const side = /^(.+?)(\/lado)$/.exec(set.reps);
+    const repsAim = aim(side ? side[1] : set.reps);
+    if (side) repsAim.append(previewNode('small', '', '/lado'));
+    table.append(
+      previewNode('span', 'set-sheet-corner'), kg, previewNode('span', 'set-sheet-col', 'Reps'), previewNode('span', 'set-sheet-col', scale),
+      previewNode('span', 'set-sheet-rowlabel', 'Objetivo'), aim(set.weight), repsAim, aim(set.rpe),
+      previewNode('span', 'set-sheet-rowlabel is-actual', 'Tu serie'),
+      previewNode('span', 'set-sheet-box', '—'), previewNode('span', 'set-sheet-box', '—'), previewNode('span', 'set-sheet-box set-sheet-select', '—'));
+    row.append(head, table);
     return row;
   }
 

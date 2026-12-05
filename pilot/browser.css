@@ -385,14 +385,18 @@ html.pilot-locked body > :not(#pilot-auth, #pilot-password-dialog, script, noscr
 
 #pilot-routine-exercises {
   display: grid;
-  gap: 10px;
+  gap: 12px;
 }
 
-.pilot-routine-row {
+/* ── Cada ejercicio: encabezado · datos generales · objetivo de cada serie · indicación ── */
+.pilot-routine-fields.pilot-routine-row {
   position: relative;
-  padding: 12px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  padding: 14px;
+  border: 1px solid var(--border-hover);
+  border-radius: 14px;
+  background: var(--card);
 }
 
 /* El número visible va en el encabezado; la leyenda queda para lectores de pantalla. */
@@ -406,20 +410,12 @@ html.pilot-locked body > :not(#pilot-auth, #pilot-password-dialog, script, noscr
   white-space: nowrap;
 }
 
-.pilot-routine-name,
-.pilot-routine-note,
-.pilot-routine-head,
-.pilot-routine-detail,
-.pilot-routine-sets {
-  grid-column: 1 / -1;
-}
-
 .pilot-routine-head {
   display: flex;
   align-items: center;
   gap: 10px;
   min-width: 0;
-  padding-bottom: 10px;
+  padding-bottom: 12px;
   border-bottom: 1px solid var(--border);
 }
 
@@ -441,7 +437,7 @@ html.pilot-locked body > :not(#pilot-auth, #pilot-password-dialog, script, noscr
   margin: 0;
   color: var(--text);
   font: 600 15px var(--font-body);
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .pilot-routine-position,
@@ -449,10 +445,18 @@ html.pilot-locked body > :not(#pilot-auth, #pilot-password-dialog, script, noscr
   display: block;
 }
 
-.pilot-routine-exercise {
+.pilot-routine-position {
   color: var(--text-mid);
-  font-size: 13px;
-  font-weight: 500;
+  font: 500 11px/1.3 var(--font-mono);
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+
+.pilot-routine-exercise {
+  margin-top: 2px;
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 600;
 }
 
 .pilot-routine-exercise:empty {
@@ -482,16 +486,59 @@ html.pilot-locked body > :not(#pilot-auth, #pilot-password-dialog, script, noscr
   cursor: default;
 }
 
-.pilot-routine-row .pilot-routine-uniform[hidden],
-.pilot-routine-row .pilot-routine-sets[hidden] {
+/* Ejercicio a lo ancho; debajo Series · Descanso · Esfuerzo. */
+.pilot-ex-basics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+  min-width: 0;
+}
+
+.pilot-ex-basics .pilot-routine-name {
+  grid-column: 1 / -1;
+}
+
+/* Objetivo de cada serie: la misma tabla que verá el cliente (Tipo · KG · Reps · RIR). */
+.pilot-goal {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.pilot-goal-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+}
+
+.pilot-goal-title {
+  margin: 0;
+  color: var(--gold);
+  font: 500 11px/1.3 var(--font-mono);
+  letter-spacing: .1em;
+  text-transform: uppercase;
+}
+
+.pilot-goal-hint {
+  margin: 0;
+  color: var(--text-mid);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.pilot-routine-row .pilot-routine-uniform[hidden] {
   display: none;
 }
 
 .pilot-auth-card .pilot-routine-detail {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
+  min-height: 36px;
   color: var(--text);
+  font-size: 13px;
   cursor: pointer;
 }
 
@@ -505,50 +552,53 @@ html.pilot-locked body > :not(#pilot-auth, #pilot-password-dialog, script, noscr
   accent-color: var(--gold);
 }
 
-/* Series una a una: Serie · Tipo · Reps · Peso · RIR/RPE.
-   En pantallas angostas el tipo va en una segunda línea, debajo de las metas. */
 .pilot-routine-sets {
   display: grid;
   gap: 8px;
   padding: 10px;
-  border-radius: 10px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
   background: var(--dark-2);
   container-type: inline-size;
 }
 
-.pilot-set-head,
-.pilot-set-row {
+/* En pantallas angostas el tipo va en una segunda línea, debajo de las metas. */
+.pilot-set-line {
   display: grid;
-  grid-template-columns: 34px repeat(3, minmax(0, 1fr));
-  grid-template-areas: "num reps weight effort" ". type type type";
+  grid-template-columns: 46px repeat(3, minmax(0, 1fr));
+  grid-template-areas: "num weight reps effort" ". type type type";
   gap: 6px;
   align-items: center;
 }
 
-.pilot-set-head {
-  grid-template-areas: "num reps weight effort";
+.pilot-set-head,
+.pilot-routine-uniform {
+  grid-template-areas: "num weight reps effort";
 }
 
-.pilot-set-row + .pilot-set-row {
+.pilot-set-row + .pilot-set-row,
+.pilot-routine-uniform + .pilot-set-row {
   padding-top: 8px;
   border-top: 1px solid var(--border);
 }
 
 .pilot-set-h-num, .pilot-set-number { grid-area: num; }
-.pilot-set-h-type, .pilot-set-row [name="setType"] { grid-area: type; }
-.pilot-set-h-reps, .pilot-set-row [name="setReps"] { grid-area: reps; }
-.pilot-set-h-weight, .pilot-set-row [name="setWeight"] { grid-area: weight; }
-.pilot-set-h-effort, .pilot-set-row [name="setRpe"] { grid-area: effort; }
-.pilot-set-h-type { display: none; }
+.pilot-set-h-type, .pilot-set-normal, .pilot-set-line [name="setType"] { grid-area: type; }
+.pilot-set-h-weight, .pilot-set-line :is([name="setWeight"], [name="weight"]) { grid-area: weight; }
+.pilot-set-h-reps, .pilot-set-line :is([name="setReps"], [name="reps"]) { grid-area: reps; }
+.pilot-set-h-effort, .pilot-set-line :is([name="setRpe"], [name="rpe"]) { grid-area: effort; }
+.pilot-set-h-type, .pilot-set-normal { display: none; }
 
 @container (min-width: 520px) {
+  .pilot-set-line,
   .pilot-set-head,
-  .pilot-set-row {
-    grid-template-columns: 34px minmax(0, 1.3fr) repeat(3, minmax(0, 1fr));
-    grid-template-areas: "num type reps weight effort";
+  .pilot-routine-uniform {
+    grid-template-columns: 52px minmax(0, 1.3fr) repeat(3, minmax(0, 1fr));
+    grid-template-areas: "num type weight reps effort";
   }
 
   .pilot-set-h-type { display: block; }
+  .pilot-set-normal { display: flex; }
 
   .pilot-set-row + .pilot-set-row {
     padding-top: 0;
@@ -558,32 +608,65 @@ html.pilot-locked body > :not(#pilot-auth, #pilot-password-dialog, script, noscr
 
 .pilot-set-head {
   color: var(--text-mid);
-  font-size: 12px;
+  font: 400 11px/1.2 var(--font-mono);
+  letter-spacing: .05em;
+  text-transform: uppercase;
+}
+
+.pilot-set-h-weight {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.pilot-dumbbell {
+  flex: none;
+  color: var(--gold);
 }
 
 .pilot-set-number {
   display: inline-grid;
   place-items: center;
-  width: 28px;
-  height: 28px;
+  width: 30px;
+  height: 30px;
   border: 1px solid var(--border-hover);
   border-radius: 50%;
   color: var(--text);
   font: 600 13px var(--font-body);
 }
 
-.pilot-auth-card .pilot-set-row :is(input, select) {
+.pilot-set-number.pilot-set-all {
+  width: auto;
+  height: 30px;
+  padding: 0 4px;
+  border-radius: 8px;
+  font: 500 11px var(--font-mono);
+  text-transform: uppercase;
+}
+
+.pilot-set-normal {
+  align-items: center;
+  min-height: 42px;
+  padding: 0 10px;
+  color: var(--text-mid);
+  font-size: 14px;
+}
+
+.pilot-auth-card .pilot-set-line :is(input, select) {
   min-height: 42px;
   padding: 8px 10px;
   background: var(--card);
   font-size: 15px;
 }
 
+.pilot-routine-note {
+  grid-column: 1 / -1;
+}
+
 /* ── Vista del cliente ── */
 .pilot-preview {
   display: grid;
   gap: 12px;
-  margin-top: 18px;
 }
 
 .pilot-preview-bar {
@@ -842,25 +925,58 @@ html.pilot-locked body > :not(#pilot-auth, #pilot-password-dialog, script, noscr
   }
 }
 
-/* ── Pasos del panel: días que entrena, semana y día, tipo de día, ejercicios ── */
-.pilot-schedule {
+/* ── Pasos del panel: cada uno en su recuadro, con su número ──
+   1 Días que entrena · 2 Semana y día · 3 Tipo de día · 4 Ejercicios · 5 Vista del cliente */
+.pilot-step {
   display: grid;
-  gap: 8px;
-  margin: 14px 0 4px;
+  gap: 12px;
+  align-content: start;
+  min-width: 0;
+  margin: 14px 0 0;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--dark-2);
 }
 
-.pilot-schedule h3,
-.pilot-routine-step {
+.pilot-schedule {
+  gap: 10px;
+}
+
+.pilot-step .pilot-routine-step,
+.pilot-step .pilot-routine-step:first-child {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   margin: 0;
-  font-size: 15px;
+  color: var(--text);
+  font: 650 16px/1.25 var(--font-body);
 }
 
-.pilot-routine-step {
-  margin: 16px 0 8px;
+.pilot-step-num {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 1px solid rgba(201, 169, 110, .55);
+  border-radius: 8px;
+  background: var(--gold-glow);
+  color: var(--gold);
+  font: 600 13px var(--font-mono);
 }
 
-#pilot-routine-slot .pilot-routine-step {
-  margin-top: 8px;
+.pilot-step .pilot-routine-day,
+.pilot-step .pilot-suggest {
+  margin: 0;
+}
+
+.pilot-step .pilot-suggest {
+  background: var(--card);
+}
+
+.pilot-step .pilot-routine-actions {
+  padding-top: 4px;
 }
 
 .pilot-schedule-days {
@@ -892,11 +1008,19 @@ html.pilot-locked body > :not(#pilot-auth, #pilot-password-dialog, script, noscr
   grid-column: 1 / -1;
 }
 
+#pilot-routine-slot .pilot-routine-fields {
+  margin: 0;
+}
+
+#pilot-routine-status:empty {
+  display: none;
+}
+
 #pilot-coach-routine #pilot-import {
   margin-top: 22px;
 }
 
-/* La rutina usa el ancho disponible: pasos 1 y 2 lado a lado, y cada ejercicio en una fila. */
+/* La rutina usa el ancho disponible: pasos 1 y 2 lado a lado, y los datos de cada ejercicio en una fila. */
 #pilot-coach-routine {
   container-type: inline-size;
 }
@@ -905,29 +1029,41 @@ html.pilot-locked body > :not(#pilot-auth, #pilot-password-dialog, script, noscr
   .pilot-routine-setup {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    gap: 24px;
-    align-items: start;
+    gap: 14px;
+    align-items: stretch;
   }
 
-  .pilot-routine-setup #pilot-routine-slot .pilot-routine-step {
-    margin-top: 14px;
+  .pilot-ex-basics {
+    grid-template-columns: minmax(0, 2.4fr) minmax(70px, .7fr) minmax(0, 1fr) minmax(0, .9fr);
   }
 
-  .pilot-routine-fields.pilot-routine-row {
-    grid-template-columns: minmax(180px, 2.4fr) minmax(64px, .6fr) repeat(5, minmax(0, 1fr));
-    align-items: end;
-  }
-
-  .pilot-routine-row .pilot-routine-name {
+  .pilot-ex-basics .pilot-routine-name {
     grid-column: auto;
   }
+}
 
-  .pilot-routine-row .pilot-routine-head {
-    align-self: start;
+@media (max-width: 480px) {
+  .pilot-step,
+  .pilot-routine-fields.pilot-routine-row {
+    padding: 12px;
+  }
+
+  .pilot-routine-head {
+    gap: 8px;
+  }
+
+  .pilot-auth-card .pilot-routine-tools .pilot-routine-move {
+    width: 36px;
+    min-height: 36px;
+  }
+
+  .pilot-auth-card .pilot-routine-tools .pilot-routine-remove {
+    min-height: 36px;
+    padding-inline: 10px;
   }
 
   .pilot-routine-sets {
-    max-width: 620px;
+    padding: 8px;
   }
 }
 
