@@ -259,3 +259,16 @@ test('months the coach has not unlocked show a lock and cannot be opened', () =>
   assert.equal(c.quarterUnlockedMonths(1), 3);
   assert.equal(c.isMonthUnlocked(2, 2), false);
 });
+test('the coach brief lists each set when reps or RPE change from set to set', () => {
+  function node() { return { children: [], textContent: '', appendChild(child) { this.children.push(child); } }; }
+  const c = vm.createContext({ document: { createElement: node } });
+  vm.runInContext(section('  function formatRest(', '  /* ── Repetir semana anterior'), c);
+  const set = (reps, rpe) => ({ targetReps: reps, rpe });
+  const varied = c.buildCoachBrief({ series: [set('10', '7'), set('8', '8'), set('6', '9')] });
+  assert.equal(varied.children[0].textContent, '3 series: 10 / 8 / 6 · RPE 7 / 8 / 9');
+  const rpeOnly = c.buildCoachBrief({ coachRest: 180, series: [set('8', ''), set('8', '9')] });
+  assert.equal(rpeOnly.children[0].textContent, '2 × 8 · RPE — / 9 · Descanso 3 min');
+  assert.equal(c.buildCoachBrief({ series: [set('8–10', '8'), set('8–10', '8')] }), null);
+  assert.equal(c.buildCoachBrief({ coachRest: 120, series: [set('8–10', '8'), set('8–10', '8')] }).children[0].textContent,
+    '2 × 8–10 · RPE 8 · Descanso 2 min');
+});

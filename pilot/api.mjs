@@ -628,18 +628,26 @@ function canEditRoutine(plan, dayKey) {
 function routineView(plan, dayKey, version) {
   const editable = canEditRoutine(plan, dayKey);
   const exercises = editable ? (plan[dayKey] || []).filter(exercise => hasEntry(exercise.nombre)).map(exercise => {
-    const set = exercise.series?.[0] || {};
-    return {
+    const targets = (exercise.series || []).map(set => ({
+      reps: set?.targetReps || '', weight: set?.targetPeso || '', rpe: set?.rpe || '',
+    }));
+    const first = targets[0] || { reps: '', weight: '', rpe: '' };
+    const view = {
       name: exercise.nombre,
-      sets: exercise.series?.length || boundedInteger(exercise.sets, 12) || 1,
-      reps: set.targetReps || '',
-      weight: set.targetPeso || '',
-      rpe: set.rpe || '',
+      sets: targets.length || boundedInteger(exercise.sets, 12) || 1,
+      reps: first.reps,
+      weight: first.weight,
+      rpe: first.rpe,
       rest: exercise.coachRest ? String(exercise.coachRest) : '',
       note: exercise.coachNote || '',
       tipo: exercise.coachTipo || '',
       rir: exercise.coachRir || '',
     };
+    // Series con metas distintas (10, 8, 6 reps; RPE 7, 8, 9): se devuelven una a una.
+    if (targets.some(set => set.reps !== first.reps || set.weight !== first.weight || set.rpe !== first.rpe)) {
+      view.series = targets;
+    }
+    return view;
   }) : [];
   const title = editable && typeof plan[dayKey + '_title'] === 'string' ? plan[dayKey + '_title'] : '';
   return { exercises, title, version, editable };
@@ -683,6 +691,16 @@ function optionalText(value, maximum) {
   return value.replace(/\s+/g, ' ').trim();
 }
 
+// Meta de una serie: repeticiones, peso (kg, opcional) y RPE (opcional).
+function setTarget(input) {
+  const reps = targetReps(input?.reps);
+  const weight = typeof input?.weight === 'string' ? input.weight.trim().replace(',', '.') : null;
+  const rpe = typeof input?.rpe === 'string' ? input.rpe.trim().replace(',', '.') : null;
+  if (!reps || weight === null || (weight !== '' && (!/^\d{1,4}(?:\.\d{1,2})?$/.test(weight) || Number(weight) > 9999)) ||
+      rpe === null || (rpe !== '' && !/^(?:[5-9](?:\.[05])?|10(?:\.0)?)$/.test(rpe))) return null;
+  return { reps, weight, rpe: rpe === '' ? '' : String(Number(rpe)) };
+}
+
 function nativeRoutine(exercises) {
   if (!Array.isArray(exercises) || exercises.length > 20) {
     throw invalid('invalid_routine', 'Puedes asignar hasta 20 ejercicios por día.');
@@ -690,25 +708,23 @@ function nativeRoutine(exercises) {
   return exercises.map(row => {
     const name = typeof row?.name === 'string' ? row.name.trim() : '';
     const sets = boundedInteger(row?.sets, 12);
-    const reps = targetReps(row?.reps);
-    const weight = typeof row?.weight === 'string' ? row.weight.trim().replace(',', '.') : null;
-    const rpe = typeof row?.rpe === 'string' ? row.rpe.trim().replace(',', '.') : null;
+    // Con `series`, cada serie trae su propia meta; sin ella, todas repiten la del ejercicio.
+    const targets = !sets ? null : row?.series === undefined ? Array(sets).fill(setTarget(row))
+      : Array.isArray(row.series) && row.series.length === sets ? row.series.map(setTarget) : null;
     const rir = optionalText(row?.rir, 4);
     const restText = optionalText(row?.rest === undefined || row?.rest === null ? '' : String(row.rest), 4);
     const rest = restText ? Number(restText) : 0;
     const note = optionalText(row?.note, 500);
     const tipo = optionalText(row?.tipo, 30);
-    if (!name || name.length > 100 || /[\r\n]/.test(name) || !sets || !reps ||
-        weight === null || (weight !== '' && (!/^\d{1,4}(?:\.\d{1,2})?$/.test(weight) || Number(weight) > 9999)) ||
-        rpe === null || (rpe !== '' && !/^(?:[5-9](?:\.[05])?|10(?:\.0)?)$/.test(rpe)) ||
+    if (!name || name.length > 100 || /[\r\n]/.test(name) || !targets || targets.some(target => !target) ||
         rir === null || (rir !== '' && !/^[0-5](?:\.5)?$/.test(rir)) ||
         restText === null || (restText !== '' && (!/^\d{1,3}$/.test(restText) || rest < 15 || rest > 600)) ||
         note === null || tipo === null) {
       throw invalid('invalid_routine', 'Revisa el ejercicio, las series, las repeticiones y los objetivos.');
     }
-    const series = Array.from({ length: sets }, () => ({
-      assigned: true, targetReps: reps, targetPeso: weight,
-      peso: '', reps: '', rpe: rpe === '' ? '' : String(Number(rpe)), rpeReal: '', done: false, warmup: false,
+    const series = targets.map(target => ({
+      assigned: true, targetReps: target.reps, targetPeso: target.weight,
+      peso: '', reps: '', rpe: target.rpe, rpeReal: '', done: false, warmup: false,
     }));
     const exercise = { nombre: name, assigned: true, nota: '', hecho: false, rirMode: false, series };
     // Indicaciones del entrenador: el cliente las ve, pero no las edita.

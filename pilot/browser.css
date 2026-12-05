@@ -389,21 +389,160 @@ html.pilot-locked body > :not(#pilot-auth, #pilot-password-dialog, script, noscr
 }
 
 .pilot-routine-row {
-  padding: 10px;
+  position: relative;
+  padding: 12px;
   border: 1px solid var(--border);
   border-radius: 10px;
 }
 
-.pilot-routine-row legend {
-  padding: 0 5px;
-  color: var(--text-mid);
-  font-size: 13px;
+/* El número visible va en el encabezado; la leyenda queda para lectores de pantalla. */
+.pilot-routine-row > legend {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .pilot-routine-name,
 .pilot-routine-note,
-.pilot-routine-remove {
+.pilot-routine-head,
+.pilot-routine-detail,
+.pilot-routine-sets {
   grid-column: 1 / -1;
+}
+
+.pilot-routine-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+.pilot-routine-number {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--gold);
+  color: #21190e;
+  font: 700 14px var(--font-body);
+}
+
+.pilot-routine-heading {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  color: var(--text);
+  font: 600 15px var(--font-body);
+  overflow-wrap: anywhere;
+}
+
+.pilot-routine-position,
+.pilot-routine-exercise {
+  display: block;
+}
+
+.pilot-routine-exercise {
+  color: var(--text-mid);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.pilot-routine-exercise:empty {
+  display: none;
+}
+
+.pilot-routine-tools {
+  display: flex;
+  flex: none;
+  gap: 6px;
+}
+
+.pilot-auth-card .pilot-routine-tools .pilot-routine-move {
+  width: 40px;
+  min-height: 40px;
+  padding: 0;
+  font-size: 17px;
+  line-height: 1;
+}
+
+.pilot-auth-card .pilot-routine-tools .pilot-routine-remove {
+  min-height: 40px;
+}
+
+.pilot-auth-card .pilot-routine-tools .pilot-routine-move:disabled {
+  opacity: .3;
+  cursor: default;
+}
+
+.pilot-routine-row .pilot-routine-uniform[hidden],
+.pilot-routine-row .pilot-routine-sets[hidden] {
+  display: none;
+}
+
+.pilot-auth-card .pilot-routine-detail {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.pilot-auth-card .pilot-routine-detail input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--gold);
+}
+
+/* Series una a una: Serie · Reps · Peso · RPE */
+.pilot-routine-sets {
+  display: grid;
+  gap: 6px;
+  padding: 10px;
+  border-radius: 10px;
+  background: var(--dark-2);
+}
+
+.pilot-set-head,
+.pilot-set-row {
+  display: grid;
+  grid-template-columns: 44px repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  align-items: center;
+}
+
+.pilot-set-head {
+  color: var(--text-mid);
+  font-size: 12px;
+}
+
+.pilot-set-number {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--border-hover);
+  border-radius: 50%;
+  color: var(--text);
+  font: 600 13px var(--font-body);
+}
+
+.pilot-auth-card .pilot-set-row :is(input, select) {
+  min-height: 42px;
+  padding: 8px 10px;
+  background: var(--card);
+  font-size: 15px;
 }
 
 /* ── Importar rutina desde Excel ── */
@@ -475,7 +614,7 @@ html.pilot-locked body > :not(#pilot-auth, #pilot-password-dialog, script, noscr
   color: var(--text);
 }
 
-#pilot-coach-routine :is(#pilot-routine-close, #pilot-routine-add, #pilot-routine-reload, .pilot-routine-remove) {
+#pilot-coach-routine :is(#pilot-routine-close, #pilot-routine-add, #pilot-routine-reload, .pilot-routine-remove, .pilot-routine-move) {
   background: var(--card-alt);
   color: var(--text);
 }
@@ -662,12 +801,12 @@ html.pilot-locked body > :not(#pilot-auth, #pilot-password-dialog, script, noscr
     grid-column: auto;
   }
 
-  .pilot-routine-row .pilot-routine-note {
-    grid-column: 1 / 6;
+  .pilot-routine-row .pilot-routine-head {
+    align-self: start;
   }
 
-  .pilot-routine-row .pilot-routine-remove {
-    grid-column: 6 / -1;
+  .pilot-routine-sets {
+    max-width: 620px;
   }
 }
 

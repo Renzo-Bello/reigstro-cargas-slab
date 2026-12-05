@@ -3382,7 +3382,7 @@ body.light-mode #journeyPercent {color:#765823;}
 @media(prefers-reduced-motion:reduce) {#journeyFill,#journeyNext {transition:none;}}
 </style>
 <link rel="stylesheet" href="assets/app-enhancements.css?v=20261204-pantalla">
-<link rel="stylesheet" href="pilot/browser.css?v=meses-1">
+<link rel="stylesheet" href="pilot/browser.css?v=series-1">
 <style>
 .home .home-nutrition {margin-top:18px;}
 .home .home-nutrition .home-card-heading {margin-bottom:10px;}
@@ -4292,8 +4292,8 @@ body.light-mode #journeyPercent {color:#765823;}
 
 <script src="assets/muscle-atlas-data.js?v=20261125-atlas"></script>
 <script src="assets/exercise-muscles.js"></script>
-<script src="pilot/rutina-excel.js?v=meses-1"></script>
-<script src="pilot/browser.js?v=meses-1"></script>
+<script src="pilot/rutina-excel.js?v=series-1"></script>
+<script src="pilot/browser.js?v=series-1"></script>
 <script>
   /* ── MODAL IMAGEN EJERCICIO ── */
   window.openExImg = function(imgUrl, nombre, musculo) {
@@ -5994,12 +5994,17 @@ body.light-mode #journeyPercent {color:#765823;}
   function buildCoachBrief(ex) {
     var facts = [];
     if (ex.coachTipo) facts.push(ex.coachTipo);
-    var target = (ex.series || []).find(function(s) { return s.targetReps; });
-    if (target) facts.push(ex.series.length + ' × ' + target.targetReps);
-    if (target && target.rpe) facts.push('RPE ' + target.rpe);
+    // Metas del entrenador; si cambian de una serie a otra se muestran todas: «3 series: 10 / 8 / 6».
+    var assigned = (ex.series || []).filter(function(s) { return s.targetReps; });
+    var reps = assigned.map(function(s) { return s.targetReps; });
+    var rpes = assigned.map(function(s) { return s.rpe || ''; });
+    function allSame(list) { return list.every(function(value) { return value === list[0]; }); }
+    var varied = !allSame(reps) || !allSame(rpes);
+    if (reps.length) facts.push(allSame(reps) ? ex.series.length + ' × ' + reps[0] : reps.length + ' series: ' + reps.join(' / '));
+    if (rpes.some(Boolean)) facts.push('RPE ' + (allSame(rpes) ? rpes[0] : rpes.map(function(r) { return r || '—'; }).join(' / ')));
     if (ex.coachRir) facts.push('RIR ' + ex.coachRir);
     if (ex.coachRest) facts.push('Descanso ' + formatRest(ex.coachRest));
-    if (!ex.coachNote && !ex.coachTipo && !ex.coachRir && !ex.coachRest) return null;
+    if (!ex.coachNote && !ex.coachTipo && !ex.coachRir && !ex.coachRest && !varied) return null;
     var box = document.createElement('div'); box.className = 'coach-brief';
     var line = document.createElement('p'); line.className = 'coach-brief-facts';
     line.textContent = facts.join(' · ');

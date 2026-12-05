@@ -787,7 +787,7 @@
   function routineRows() {
     return Array.from(routineExercises.children, row => {
       const value = key => row.querySelector('[name="' + key + '"]').value.trim();
-      return {
+      const exercise = {
         name: value('name'),
         sets: Number(value('sets')),
         reps: value('reps'),
@@ -798,6 +798,15 @@
         tipo: value('tipo'),
         rir: value('rir'),
       };
+      if (row.querySelector('[name="detail"]').checked) {
+        exercise.series = setRows(row).slice(0, exercise.sets).map(set => {
+          const field = key => set.querySelector('[name="' + key + '"]').value.trim();
+          return { reps: field('setReps'), weight: field('setWeight'), rpe: field('setRpe') };
+        });
+        const first = exercise.series[0] || { reps: '', weight: '', rpe: '' };
+        Object.assign(exercise, { reps: first.reps, weight: first.weight, rpe: first.rpe });
+      }
+      return exercise;
     });
   }
 
@@ -935,33 +944,119 @@
     routineSave.disabled = routineBusy || routineSaving || routineVersion === undefined || !routineDirty();
   }
 
+  // Encabezado de cada tarjeta: «Ejercicio 2» y debajo el nombre («Press banca»).
+  function showRowHeading(row) {
+    row.querySelector('.pilot-routine-exercise').textContent = row.querySelector('[name="name"]').value.trim();
+  }
+
   function numberRoutineRows() {
-    Array.from(routineExercises.children).forEach((row, index) => {
-      row.querySelector('legend').textContent = 'Ejercicio ' + (index + 1);
-      row.querySelector('button').setAttribute('aria-label', 'Quitar ejercicio ' + (index + 1));
+    const rows = Array.from(routineExercises.children);
+    rows.forEach((row, index) => {
+      const number = index + 1;
+      const [up, down] = row.querySelectorAll('.pilot-routine-move');
+      row.querySelector('legend').textContent = 'Ejercicio ' + number;
+      row.querySelector('.pilot-routine-number').textContent = number;
+      row.querySelector('.pilot-routine-position').textContent = 'Ejercicio ' + number;
+      showRowHeading(row);
+      up.disabled = index === 0;
+      down.disabled = index === rows.length - 1;
+      up.setAttribute('aria-label', 'Subir ejercicio ' + number);
+      down.setAttribute('aria-label', 'Bajar ejercicio ' + number);
+      row.querySelector('.pilot-routine-remove').setAttribute('aria-label', 'Quitar ejercicio ' + number);
     });
     updateSuggestionState();
     updateRoutineButtons();
   }
 
+  const effortOptions = Array.from({length:11}, (_,index) => {
+    const value = String(5 + index / 2);
+    return '<option value="' + value + '">' + value.replace('.', ',') + '</option>';
+  }).join('');
+
+  /* ── Series una a una: repeticiones, peso y RPE propios de cada serie ── */
+  const setRows = row => Array.from(row.querySelectorAll('.pilot-set-row'));
+  const setTargetOf = set => ({
+    reps: set.querySelector('[name="setReps"]').value.trim(),
+    weight: set.querySelector('[name="setWeight"]').value.trim(),
+    rpe: set.querySelector('[name="setRpe"]').value,
+  });
+  const uniformTarget = row => ({
+    reps: row.querySelector('[name="reps"]').value.trim(),
+    weight: row.querySelector('[name="weight"]').value.trim(),
+    rpe: row.querySelector('[name="rpe"]').value,
+  });
+
+  function setRow(row, number, target) {
+    const set = document.createElement('div');
+    set.className = 'pilot-set-row';
+    set.setAttribute('role', 'group');
+    set.setAttribute('aria-label', 'Serie ' + number);
+    set.innerHTML = `
+      <span class="pilot-set-number" aria-hidden="true">${number}</span>
+      <input name="setReps" type="text" maxlength="12" required aria-label="Repeticiones">
+      <input name="setWeight" inputmode="decimal" maxlength="7" placeholder="—" aria-label="Peso objetivo (kg)">
+      <select name="setRpe" aria-label="RPE objetivo"><option value="">—</option>${effortOptions}</select>`;
+    set.querySelector('[name="setReps"]').placeholder = row.querySelector('[name="reps"]').placeholder;
+    set.querySelector('[name="setReps"]').value = target.reps ?? '';
+    set.querySelector('[name="setWeight"]').value = target.weight ?? '';
+    set.querySelector('[name="setRpe"]').value = target.rpe ?? '';
+    return set;
+  }
+
+  // Deja tantas filas como series: las nuevas copian la última (o la meta general).
+  // Mientras se escribe («1» antes de «10») solo se añaden; las sobrantes se quitan al terminar.
+  function syncSetRows(row, trim = true) {
+    const box = row.querySelector('.pilot-routine-sets');
+    const count = Number(row.querySelector('[name="sets"]').value);
+    if (box.hidden || !Number.isInteger(count) || count < 1 || count > 12) return;
+    const sets = setRows(row);
+    if (trim) for (const set of sets.slice(count)) set.remove();
+    for (let index = sets.length; index < count; index++) {
+      const last = setRows(row).at(-1);
+      box.append(setRow(row, index + 1, last ? setTargetOf(last) : uniformTarget(row)));
+    }
+  }
+
+  function setDetail(row, detailed, targets = []) {
+    const box = row.querySelector('.pilot-routine-sets');
+    row.querySelector('[name="detail"]').checked = detailed;
+    box.hidden = !detailed;
+    for (const label of row.querySelectorAll('.pilot-routine-uniform')) {
+      label.hidden = detailed;
+      label.querySelector('input, select').disabled = detailed;
+    }
+    for (const set of setRows(row)) set.remove();
+    if (!detailed) return;
+    targets.forEach((target, index) => box.append(setRow(row, index + 1, target)));
+    syncSetRows(row);
+  }
+
   function routineRow(exercise) {
     const row = document.createElement('fieldset');
-    const effort = Array.from({length:11}, (_,index) => {
-      const value = String(5 + index / 2);
-      return '<option value="' + value + '">' + value.replace('.', ',') + '</option>';
-    }).join('');
     row.className = 'pilot-routine-fields pilot-routine-row';
     row.innerHTML = `
       <legend></legend>
+      <div class="pilot-routine-head">
+        <span class="pilot-routine-number" aria-hidden="true"></span>
+        <p class="pilot-routine-heading" aria-hidden="true"><span class="pilot-routine-position"></span><span class="pilot-routine-exercise"></span></p>
+        <span class="pilot-routine-tools">
+          <button type="button" class="pilot-routine-move" data-move="-1">↑</button>
+          <button type="button" class="pilot-routine-move" data-move="1">↓</button>
+          <button type="button" class="pilot-routine-remove">Quitar</button>
+        </span>
+      </div>
       <label class="pilot-routine-name">Nombre <input name="name" type="text" list="pilot-routine-catalog" maxlength="100" required></label>
       <label>Series <input name="sets" type="number" min="1" max="12" required></label>
-      <label>Repeticiones <input name="reps" type="text" maxlength="12" placeholder="8–10" required></label>
-      <label>Peso objetivo (kg) <input name="weight" inputmode="decimal" maxlength="7" placeholder="Opcional"></label>
-      <label>RPE objetivo <select name="rpe"><option value="">Opcional</option>${effort}</select></label>
+      <label class="pilot-routine-uniform">Repeticiones <input name="reps" type="text" maxlength="12" placeholder="8–10" required></label>
+      <label class="pilot-routine-uniform">Peso objetivo (kg) <input name="weight" inputmode="decimal" maxlength="7" placeholder="Opcional"></label>
+      <label class="pilot-routine-uniform">RPE objetivo <select name="rpe"><option value="">Opcional</option>${effortOptions}</select></label>
       <label>Descanso <select name="rest"><option value="">Opcional</option><option value="120">2 min</option><option value="180">3 min</option><option value="240">4 min</option><option value="300">5 min</option></select></label>
+      <label class="pilot-routine-detail"><input name="detail" type="checkbox"> Cada serie con sus propias repeticiones, peso y RPE</label>
+      <div class="pilot-routine-sets" hidden>
+        <div class="pilot-set-head" aria-hidden="true"><span>Serie</span><span>Reps</span><span>Peso (kg)</span><span>RPE</span></div>
+      </div>
       <label class="pilot-routine-note">Indicación para el cliente <input name="note" type="text" maxlength="500" placeholder="Opcional"></label>
-      <input name="tipo" type="hidden"><input name="rir" type="hidden">
-      <button type="button" class="pilot-routine-remove">Quitar ejercicio</button>`;
+      <input name="tipo" type="hidden"><input name="rir" type="hidden">`;
     // Un descanso distinto (p. ej. 90 s de un Excel) se conserva como opción propia.
     const rest = String(exercise.rest ?? '');
     const restSelect = row.querySelector('[name="rest"]');
@@ -973,14 +1068,65 @@
       row.querySelector('[name="' + name + '"]').value = exercise[name] ?? '';
     }
     if (exercise.tipo === 'Cardio') row.querySelector('[name="reps"]').placeholder = 'Ej.: 20 min';
-    row.querySelector('button').addEventListener('click', () => {
+    if (Array.isArray(exercise.series)) setDetail(row, true, exercise.series);
+    return row;
+  }
+
+  // Quitar, subir y bajar ejercicios; series una a una.
+  routineExercises.addEventListener('click', event => {
+    const button = event.target.closest('button');
+    const row = button?.closest('.pilot-routine-row');
+    if (!row || routineBusy) return;
+    if (button.classList.contains('pilot-routine-remove')) {
       const next = row.nextElementSibling || row.previousElementSibling;
       row.remove();
       numberRoutineRows();
       (next?.querySelector('[name="name"]') || routineAdd).focus();
-    });
-    return row;
-  }
+      return;
+    }
+    const step = Number(button.dataset.move);
+    const sibling = step < 0 ? row.previousElementSibling : row.nextElementSibling;
+    if (!step || !sibling) return;
+    if (step < 0) sibling.before(row);
+    else sibling.after(row);
+    numberRoutineRows();
+    (button.disabled ? row.querySelector('.pilot-routine-move:not(:disabled)') : button)?.focus();
+    const name = row.querySelector('[name="name"]').value.trim();
+    routineStatus.textContent = (name || 'El ejercicio') + ' ahora es el ejercicio ' +
+      (Array.prototype.indexOf.call(routineExercises.children, row) + 1) + '.';
+  });
+  routineExercises.addEventListener('change', event => {
+    if (event.target.name === 'sets') {
+      syncSetRows(event.target.closest('.pilot-routine-row'));
+      return;
+    }
+    if (event.target.name !== 'detail') return;
+    const row = event.target.closest('.pilot-routine-row');
+    if (event.target.checked) {
+      setDetail(row, true);
+      setRows(row)[0]?.querySelector('[name="setReps"]').focus();
+    } else {
+      const targets = setRows(row).map(setTargetOf);
+      const first = targets[0];
+      const varied = targets.some(target => target.reps !== first.reps || target.weight !== first.weight || target.rpe !== first.rpe);
+      if (varied && !window.confirm('Todas las series usarán las repeticiones, el peso y el RPE de la serie 1. ¿Continuar?')) {
+        event.target.checked = true;
+        return;
+      }
+      if (first) {
+        row.querySelector('[name="reps"]').value = first.reps;
+        row.querySelector('[name="weight"]').value = first.weight;
+        row.querySelector('[name="rpe"]').value = first.rpe;
+      }
+      setDetail(row, false);
+    }
+    updateRoutineButtons();
+  });
+  routineExercises.addEventListener('input', event => {
+    const row = event.target.closest('.pilot-routine-row');
+    if (event.target.name === 'sets') syncSetRows(row, false);
+    if (event.target.name === 'name') showRowHeading(row);
+  });
 
   function routineLocationValues() {
     return Object.fromEntries(new FormData(routineSlot));
@@ -1210,9 +1356,10 @@
     if (!chip || routineBusy) return;
     const existing = rowNamed(chip.dataset.name);
     if (existing) {
-      const untouched = ['reps', 'weight', 'rpe', 'rest', 'note'].every(name => !existing.querySelector('[name="' + name + '"]').value.trim());
+      const untouched = !existing.querySelector('[name="detail"]').checked &&
+        ['reps', 'weight', 'rpe', 'rest', 'note'].every(name => !existing.querySelector('[name="' + name + '"]').value.trim());
       if (untouched) existing.remove();
-      else existing.querySelector('[name="reps"]').focus();
+      else (existing.querySelector('[name="setReps"]') || existing.querySelector('[name="reps"]')).focus();
       numberRoutineRows();
       return;
     }
