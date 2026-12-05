@@ -100,6 +100,28 @@
         <ul id="pilot-client-list"></ul>
         </div>
         <div class="pilot-coach-main">
+        <section id="pilot-coach-log" aria-labelledby="pilot-log-title" hidden>
+          <div class="pilot-routine-header">
+            <div>
+              <h2 id="pilot-log-title" tabindex="-1">Registros del cliente</h2>
+              <p id="pilot-log-client"></p>
+            </div>
+            <div class="pilot-log-actions">
+              <button type="button" id="pilot-log-routine">Asignar rutina</button>
+              <button type="button" id="pilot-log-close">Volver a clientes</button>
+            </div>
+          </div>
+          <p id="pilot-log-status" role="status"></p>
+          <button type="button" id="pilot-log-retry" hidden>Volver a intentarlo</button>
+          <div id="pilot-log-summary" class="pilot-log-summary" hidden></div>
+          <p id="pilot-log-alert" class="pilot-log-alert" hidden></p>
+          <section id="pilot-log-sessions" class="pilot-log-sessions" aria-labelledby="pilot-log-list-title" hidden>
+            <h3 id="pilot-log-list-title">Entrenamientos</h3>
+            <p class="pilot-log-hint">Lo más reciente primero. Toca un día para ver cada serie: lo que pautaste y lo que hizo.</p>
+            <ol id="pilot-log-list" class="pilot-log-list"></ol>
+            <button type="button" id="pilot-log-more" hidden>Ver más entrenamientos</button>
+          </section>
+        </section>
         <section id="pilot-coach-routine" aria-labelledby="pilot-routine-title" hidden>
           <div class="pilot-routine-header">
             <div>
@@ -201,7 +223,7 @@
             </div>
           </section>
         </section>
-        <p class="pilot-coach-empty">Elige un cliente de la lista y pulsa «Asignar rutina».</p>
+        <p class="pilot-coach-empty">Elige un cliente de la lista y pulsa «Ver registros» o «Asignar rutina».</p>
         </div>
       </section>
       <button type="button" id="pilot-auth-retry" hidden>Reintentar</button>
@@ -779,6 +801,9 @@
       const actions = document.createElement('div');
       actions.className = 'pilot-client-actions';
       actions.append(clientAction('Asignar rutina', client.email, button => openRoutine(client, button)));
+      if (client.status === 'active' || client.status === 'suspended') {
+        actions.append(clientAction('Ver registros', client.email, button => openLog(client, button)));
+      }
       if (client.status === 'invited') {
         actions.append(clientAction('Generar otro enlace', client.email, button => reissue(client, button)));
       }
@@ -1473,6 +1498,8 @@
 
   function openRoutine(client, button) {
     if (routineBusy || !leaveRoutineEdits()) return;
+    logTicket++;
+    logSection.hidden = true;
     routineClient = client;
     routineTrigger = button;
     document.getElementById('pilot-routine-client').textContent = client.username || client.email;
@@ -1509,6 +1536,247 @@
     routineForm.hidden = true;
     (routineTrigger?.isConnected ? routineTrigger : coachInvite.querySelector('input')).focus();
   });
+  /* ── Ficha del cliente: lo que registró en cada entrenamiento frente a lo pautado ── */
+  const logSection = document.getElementById('pilot-coach-log');
+  const logHeading = document.getElementById('pilot-log-title');
+  const logClientLabel = document.getElementById('pilot-log-client');
+  const logStatus = document.getElementById('pilot-log-status');
+  const logRetry = document.getElementById('pilot-log-retry');
+  const logSummary = document.getElementById('pilot-log-summary');
+  const logAlert = document.getElementById('pilot-log-alert');
+  const logSessions = document.getElementById('pilot-log-sessions');
+  const logList = document.getElementById('pilot-log-list');
+  const logMore = document.getElementById('pilot-log-more');
+  const logPage = 8;
+  const logStatusText = { complete: 'Completo', partial: 'Incompleto', missed: 'Sin registro' };
+  let logClient;
+  let logTrigger;
+  let logTicket = 0;
+  let logData;
+  let logShown = 0;
+
+  const isoDay = date => date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0') + '-' +
+    String(date.getDate()).padStart(2, '0');
+  const dayIndex = value => {
+    const [year, month, day] = value.split('-').map(Number);
+    return Date.UTC(year, month - 1, day) / 86400000;
+  };
+  function longDate(value) {
+    const [year, month, day] = value.split('-').map(Number);
+    const label = new Date(year, month - 1, day).toLocaleDateString('es', { weekday: 'long', day: 'numeric', month: 'short' });
+    return label.charAt(0).toUpperCase() + label.slice(1);
+  }
+  function logNode(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined) node.textContent = text;
+    return node;
+  }
+  const effortName = scale => scale === 'rir' ? 'RIR' : 'RPE';
+  // Carga en una línea («100 kg × 6», «8–10 reps», «12/lado») y esfuerzo debajo («RIR 1»).
+  function setParts(values, scale) {
+    if (!values) return [];
+    const { weight, reps, effort } = values;
+    const load = weight && reps ? weight + ' kg × ' + reps : weight ? weight + ' kg'
+      : /^\d+(?:[–-]\d+)?$/.test(reps) ? reps + ' reps' : reps;
+    return [load, effort ? effortName(scale) + ' ' + effort : ''].filter(Boolean);
+  }
+  function setCell(cell, parts, empty) {
+    if (!parts.length) {
+      cell.append(logNode('span', 'pilot-log-line is-empty', empty));
+      return cell;
+    }
+    cell.append(...parts.map((part, index) => logNode('span', index ? 'pilot-log-line pilot-log-effort' : 'pilot-log-line', part)));
+    return cell;
+  }
+
+  function statTile(label, value, detail) {
+    const tile = logNode('div', 'pilot-log-stat');
+    tile.append(logNode('span', 'pilot-log-stat-label', label), logNode('strong', 'pilot-log-stat-value', value));
+    if (detail) tile.append(logNode('span', 'pilot-log-stat-detail', detail));
+    return tile;
+  }
+
+  function renderLogSummary({ summary, today }) {
+    const since = summary.lastDate ? dayIndex(today) - dayIndex(summary.lastDate) : null;
+    const { week, due } = summary;
+    const dueDetail = !due.planned ? 'Aún no tiene días programados'
+      : 'completos' + (due.partial ? ' · ' + due.partial + (due.partial === 1 ? ' incompleto' : ' incompletos') : '');
+    logSummary.replaceChildren(
+      statTile('Último entrenamiento',
+        since === null ? (summary.logged ? 'Sin fecha' : 'Ninguno') : since <= 0 ? 'Hoy' : since === 1 ? 'Ayer' : 'Hace ' + since + ' días',
+        summary.lastDate ? longDate(summary.lastDate) : ''),
+      statTile('Esta semana', week.planned ? week.done + ' de ' + week.planned : '—',
+        week.planned ? 'entrenamientos completos' : 'Sin rutina esta semana'),
+      statTile('Hasta hoy', due.planned ? due.done + ' de ' + due.planned : '—', dueDetail),
+    );
+    logSummary.hidden = false;
+    const alert = !summary.logged ? 'Todavía no registró ningún entrenamiento.'
+      : since !== null && since > 7 ? 'Lleva ' + since + ' días sin registrar un entrenamiento.' : '';
+    logAlert.textContent = alert;
+    logAlert.hidden = !alert;
+  }
+
+  function logHead(session, tag) {
+    const head = logNode(tag, 'pilot-log-head');
+    const when = logNode('span', 'pilot-log-when');
+    const place = ['Mes ' + session.month, 'Semana ' + session.week, 'Día ' + session.day];
+    if (session.title) place.push(session.title);
+    if (session.mode === 'casa') place.push('Casa');
+    when.append(logNode('strong', '', session.date ? longDate(session.date) : 'Sin fecha en el calendario'),
+      logNode('span', '', place.join(' · ')));
+    head.append(when, logNode('span', 'pilot-log-badge', logStatusText[session.status]));
+    return head;
+  }
+
+  function logSetRow(set, index, scale, withTarget) {
+    const row = logNode('tr', set.done ? 'is-done' : '');
+    const number = logNode('th');
+    number.scope = 'row';
+    number.append(logNode('span', 'pilot-log-set-num', String(index + 1)));
+    if (set.type) number.append(logNode('span', 'pilot-log-set-type', set.type));
+    row.append(number);
+    if (withTarget) row.append(setCell(logNode('td', 'pilot-log-target'), setParts(set.target, scale), '—'));
+    const actual = setCell(logNode('td', 'pilot-log-actual'), setParts(set.actual, scale), set.done ? 'Hecha' : 'No la registró');
+    if (set.done) {
+      const check = logNode('span', 'pilot-log-check', '✓');
+      check.setAttribute('aria-label', 'Serie marcada como hecha');
+      check.setAttribute('role', 'img');
+      actual.firstChild.append(check);
+    }
+    if (set.below) actual.append(logNode('span', 'pilot-log-flag', 'Por debajo del objetivo'));
+    row.append(actual);
+    return row;
+  }
+
+  function logExercise(exercise, index) {
+    const item = logNode('li', 'pilot-log-exercise');
+    const head = logNode('div', 'pilot-log-ex-head');
+    head.append(logNode('span', 'pilot-log-ex-num', String(index + 1)), logNode('strong', 'pilot-log-ex-name', exercise.name),
+      logNode('span', 'pilot-log-ex-state' + (exercise.done ? ' is-done' : ''), exercise.done ? 'Completado' : 'Sin completar'));
+    item.append(head);
+    if (exercise.change) {
+      const { from, reason, detail } = exercise.change;
+      item.append(logNode('p', 'pilot-log-change',
+        'Cambió «' + from + '» por esta variante' + (reason ? ' · ' + reason : '') + (detail ? ': ' + detail : '')));
+    }
+    if (exercise.sets.length) {
+      const withTarget = exercise.sets.some(set => set.target);
+      const table = logNode('table', 'pilot-log-sets' + (withTarget ? '' : ' is-single'));
+      const headRow = logNode('tr');
+      headRow.append(logNode('th', '', 'Serie'));
+      if (withTarget) headRow.append(logNode('th', '', 'Objetivo'));
+      headRow.append(logNode('th', '', 'Hizo'));
+      for (const cell of headRow.children) cell.scope = 'col';
+      const thead = logNode('thead');
+      thead.append(headRow);
+      const body = logNode('tbody');
+      body.append(...exercise.sets.map((set, setIndex) => logSetRow(set, setIndex, exercise.scale, withTarget)));
+      table.append(thead, body);
+      item.append(table);
+    }
+    if (exercise.note) {
+      const note = logNode('p', 'pilot-log-note');
+      note.append(logNode('span', '', 'Nota del cliente'), document.createTextNode(exercise.note));
+      item.append(note);
+    }
+    return item;
+  }
+
+  function logSessionItem(session, open) {
+    const item = logNode('li', 'pilot-log-session');
+    item.dataset.status = session.status;
+    if (session.status === 'missed') {
+      item.append(logHead(session, 'div'));
+      return item;
+    }
+    const details = logNode('details');
+    details.open = open;
+    const summary = logHead(session, 'summary');
+    const sets = session.exercises.flatMap(exercise => exercise.sets);
+    const meta = [session.exercises.length + (session.exercises.length === 1 ? ' ejercicio' : ' ejercicios')];
+    if (sets.length) meta.push(sets.filter(set => set.done).length + ' de ' + sets.length + ' series');
+    if (session.effort) meta.push('RPE de la sesión ' + session.effort);
+    if (session.sleep) meta.push('Sueño ' + session.sleep + ' h');
+    // Cada dato se queda junto («Sueño 7 h» no se parte entre dos líneas).
+    summary.append(logNode('span', 'pilot-log-meta', meta.map(part => part.replace(/ /g, '\u00a0')).join(' · ')));
+    const exercises = logNode('ol', 'pilot-log-exercises');
+    exercises.append(...session.exercises.map(logExercise));
+    details.append(summary, exercises);
+    item.append(details);
+    return item;
+  }
+
+  function showMoreSessions() {
+    const firstLogged = logData.sessions.findIndex(session => session.status !== 'missed');
+    const next = logData.sessions.slice(logShown, logShown + logPage);
+    logList.append(...next.map((session, index) => logSessionItem(session, logShown + index === firstLogged)));
+    logShown += next.length;
+    logMore.hidden = logShown >= logData.sessions.length;
+  }
+
+  async function loadLog() {
+    const ticket = ++logTicket;
+    logData = undefined;
+    logShown = 0;
+    logList.replaceChildren();
+    logSummary.hidden = true;
+    logAlert.hidden = true;
+    logSessions.hidden = true;
+    logRetry.hidden = true;
+    logStatus.textContent = 'Cargando registros…';
+    try {
+      const params = new URLSearchParams({ clientId: logClient.id, today: isoDay(new Date()) });
+      const log = await request('coach/client-log?' + params);
+      if (ticket !== logTicket) return;
+      logStatus.textContent = '';
+      logData = log;
+      renderLogSummary(log);
+      logSessions.hidden = !log.sessions.length;
+      showMoreSessions();
+    } catch (error) {
+      if (ticket !== logTicket) return;
+      if (isSessionChange(error)) lockAndReload();
+      else if (error.code === 'client_not_found') {
+        logStatus.textContent = 'No encontramos esa cuenta. Actualiza la lista de clientes.';
+      } else {
+        logStatus.textContent = 'No pudimos cargar los registros. Inténtalo de nuevo.';
+        logRetry.hidden = false;
+      }
+    }
+  }
+
+  function openLog(client, button) {
+    if (!routineEditor.hidden) {
+      if (routineBusy || importBusy || !leaveRoutineEdits()) return;
+      resetImport();
+      routineEditor.hidden = true;
+      routineForm.hidden = true;
+    }
+    logClient = client;
+    logTrigger = button;
+    logClientLabel.textContent = client.username ? client.username + ' · ' + client.email : client.email;
+    logSection.hidden = false;
+    logHeading.focus();
+    loadLog();
+  }
+
+  document.getElementById('pilot-log-close').addEventListener('click', () => {
+    logTicket++;
+    logSection.hidden = true;
+    (logTrigger?.isConnected ? logTrigger : coachInvite.querySelector('input')).focus();
+  });
+  document.getElementById('pilot-log-routine').addEventListener('click', () => openRoutine(logClient, logTrigger));
+  logRetry.addEventListener('click', loadLog);
+  logMore.addEventListener('click', () => {
+    const next = logShown;
+    showMoreSessions();
+    // El foco pasa al primer día nuevo que se puede abrir; si no hay, vuelve al título.
+    const opened = Array.from(logList.children).slice(next).map(item => item.querySelector('summary')).find(Boolean);
+    if (opened) opened.focus();
+    else if (logMore.hidden) logHeading.focus();
+  });
+
   const emptyRoutineRow = () => routineRow({name:'', sets:3, reps:'', weight:'', rpe:'', rest:'', note:'', tipo:'', rir:''});
   routineAdd.addEventListener('click', () => {
     if (routineBusy || routineExercises.children.length >= 20) return;

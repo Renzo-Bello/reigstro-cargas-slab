@@ -1,4 +1,5 @@
 import { demoAccounts } from './fixtures.mjs';
+import { clientLogView, dayNumber } from './client-log.mjs';
 
 const encoder = new TextEncoder();
 const sessionSeconds = 7 * 24 * 60 * 60;
@@ -974,6 +975,25 @@ async function coachRoutine(request, env, url) {
   return json(routineView(plan, dayKey, saved.version));
 }
 
+// Ficha del cliente: lo que registró en cada entrenamiento frente a lo pautado.
+// `today` es la fecha local del entrenador, para contar la semana y los días sin entrenar.
+async function coachClientLog(request, env, url) {
+  const db = env.DB;
+  const coach = await requireSession(request, db, url, 'coach');
+  const clientId = readClientId(url.searchParams.get('clientId'));
+  const today = url.searchParams.get('today');
+  const { results } = await db.prepare(`
+    SELECT client.id, state.key, state.value FROM pilot_users client
+    LEFT JOIN pilot_state state ON state.user_id = client.id AND (
+      state.key LIKE 'slab-registro-plan%' OR state.key LIKE 'slab-start-date%' OR
+      state.key IN ('${trainingDaysKey}', '${unlockKey}'))
+    WHERE client.id = ? AND client.role = 'client' AND ${activeCoachSession}
+  `).bind(clientId, coach.token_hash).all();
+  if (!results.length) throw new ApiError(404, 'client_not_found', 'No encontramos esa cuenta.');
+  const state = Object.fromEntries(results.filter(row => row.key !== null).map(row => [row.key, row.value]));
+  return json(clientLogView(state, dayNumber(today) === null ? undefined : today));
+}
+
 async function coachInvite(request, env, url) {
   const db = env.DB;
   const coach = await requireSession(request, db, url, 'coach');
@@ -1133,6 +1153,7 @@ const routes = new Map([
   ['/api/onboarding', ['PUT', onboard]],
   ['/api/state', ['PUT', putState]],
   ['/api/coach/clients', ['GET', coachClients]],
+  ['/api/coach/client-log', ['GET', coachClientLog]],
   ['/api/coach/routine', ['GET, PUT', coachRoutine]],
   ['/api/coach/routine-import', ['PUT', coachRoutineImport]],
   ['/api/coach/schedule', ['PUT', coachSchedule]],

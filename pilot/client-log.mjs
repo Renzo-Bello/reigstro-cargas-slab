@@ -1,0 +1,237 @@
+// Ficha del cliente para el entrenador: qué entrenó cada día frente a lo que se le pautó.
+// Lee el plan tal como lo guarda la app del cliente y nunca lo modifica.
+
+const planKeyPattern = /^slab-registro-plan(?:-t([1-9][0-9]?))?(-casa)?$/;
+const dayKeyPattern = /^m([1-3])w([1-4])d([1-5])$/;
+const datePattern = /^\d{4}-\d{2}-\d{2}$/;
+const defaultDays = [1, 2, 3, 4, 5];
+const maxSessions = 120;
+const dayMs = 86400000;
+
+// 'AAAA-MM-DD' → número de día (UTC); null si no es una fecha real.
+export function dayNumber(value) {
+  const raw = typeof value === 'string' ? value.trim().replace(/^"|"$/g, '') : '';
+  if (!datePattern.test(raw)) return null;
+  const [year, month, day] = raw.split('-').map(Number);
+  const time = Date.UTC(year, month - 1, day);
+  const check = new Date(time);
+  return check.getUTCMonth() === month - 1 && check.getUTCDate() === day ? time / dayMs : null;
+}
+
+function dayString(number) {
+  return new Date(number * dayMs).toISOString().slice(0, 10);
+}
+
+function parse(value) {
+  if (typeof value !== 'string') return null;
+  try {
+    return JSON.parse(value);
+  } catch {
+    return null;
+  }
+}
+
+function text(value, maximum = 500) {
+  if (value === null || value === undefined || typeof value === 'object') return '';
+  const result = String(value).trim();
+  return result.length > maximum ? result.slice(0, maximum) : result;
+}
+
+const has = value => text(value) !== '';
+
+function number(value) {
+  const raw = text(value).replace(',', '.');
+  return /^\d+(?:\.\d+)?$/.test(raw) ? Number(raw) : null;
+}
+
+function trainingDays(value) {
+  const days = parse(value);
+  return Array.isArray(days) && days.length === 5 &&
+    days.every(day => day === null || (Number.isInteger(day) && day >= 1 && day <= 7)) ? days : defaultDays;
+}
+
+function unlockedMonths(value) {
+  const months = Number(value);
+  return Number.isInteger(months) && months >= 1 && months <= 9 ? months : 1;
+}
+
+// El cliente anota RIR de 0 a 4 o RPE de 5 a 10, así que el número dice la escala.
+// Se muestra en la escala del ejercicio para compararlo con lo pautado.
+function effortIn(scale, value) {
+  const effort = number(value);
+  if (effort === null || effort > 10) return '';
+  const converted = (scale === 'rir') === (effort < 5) ? effort : 10 - effort;
+  return String(Math.round(converted * 10) / 10);
+}
+
+// Mínimo de repeticiones de una meta como «8–10», «12» o «12/lado»; null para «30 s» o «AMRAP».
+function minimumReps(value) {
+  const match = /^(\d{1,3})(?:\s*[–-]\s*\d{1,3})?(?:\/lado)?$/.exec(text(value));
+  return match ? Number(match[1]) : null;
+}
+
+function setView(set, assigned, scale) {
+  const actual = { weight: text(set.peso, 12), reps: text(set.reps, 20), effort: effortIn(scale, set.rpeReal) };
+  // Solo las series que pautó el entrenador tienen objetivo; las que suma el cliente, no.
+  const target = assigned && (set.assigned || has(set.targetReps) || has(set.targetPeso))
+    ? { weight: text(set.targetPeso, 12), reps: text(set.targetReps, 20), effort: text(set.rpe, 4) }
+    : null;
+  const view = {
+    type: text(set.coachType, 30) || (set.warmup ? 'Calentamiento' : ''),
+    done: Boolean(set.done),
+    target,
+    actual,
+  };
+  // Por debajo: menos peso que el pautado, o menos repeticiones sin haber subido el peso.
+  const reps = number(actual.reps);
+  const goal = target && minimumReps(target.reps);
+  const weight = number(actual.weight);
+  const goalWeight = target && number(target.weight);
+  const heavier = weight !== null && goalWeight !== null && weight > goalWeight;
+  const lighter = weight !== null && goalWeight !== null && weight < goalWeight;
+  if (lighter || (reps !== null && goal !== null && reps < goal && !heavier)) view.below = true;
+  return view;
+}
+
+function exerciseSets(exercise) {
+  if (Array.isArray(exercise.series)) return exercise.series.filter(set => set && typeof set === 'object');
+  // Formato antiguo: un solo bloque de peso, repeticiones y esfuerzo por ejercicio.
+  return [exercise.peso, exercise.reps, exercise.rpeReal].some(has)
+    ? [{ peso: exercise.peso, reps: exercise.reps, rpeReal: exercise.rpeReal }] : [];
+}
+
+function exerciseView(exercise) {
+  const assigned = Boolean(exercise.assigned);
+  const scale = assigned ? (exercise.coachEffort === 'rir' ? 'rir' : 'rpe') : (exercise.rirMode ? 'rir' : 'rpe');
+  const sets = exerciseSets(exercise).map(set => setView(set, assigned, scale));
+  const view = { name: text(exercise.nombre, 100), done: Boolean(exercise.hecho), scale, sets };
+  if (has(exercise.nota)) view.note = text(exercise.nota);
+  const change = exercise.cambioVariante;
+  if (change && typeof change === 'object' && has(change.anterior)) {
+    view.change = { from: text(change.anterior, 100), reason: text(change.motivo, 100), detail: text(change.detalle) };
+  }
+  return view;
+}
+
+function exerciseLogged(exercise) {
+  return Boolean(exercise.hecho) || has(exercise.nota) || Boolean(exercise.cambioVariante) ||
+    exerciseSets(exercise).some(set => set.done || [set.peso, set.reps, set.rpeReal].some(has));
+}
+
+// Un día del plan en un modo (gimnasio o casa): qué se pautó y qué registró el cliente.
+function planDay(plan, dayKey) {
+  const list = Array.isArray(plan[dayKey]) ? plan[dayKey].filter(exercise => exercise && typeof exercise === 'object') : [];
+  const exercises = list.filter(exercise => has(exercise.nombre));
+  const balance = plan[dayKey + '_session'];
+  const session = balance && typeof balance === 'object' ? balance : {};
+  const logged = list.some(exerciseLogged) || has(session.rpeSesion) || has(session.sueno);
+  const complete = exercises.length > 0 && exercises.every(exercise => exercise.hecho);
+  return {
+    exercises,
+    logged,
+    status: complete ? 'complete' : logged ? 'partial' : 'none',
+    title: text(plan[dayKey + '_title'], 40),
+    effort: text(session.rpeSesion, 4),
+    sleep: text(session.sueno, 4),
+  };
+}
+
+const statusRank = { none: 0, partial: 1, complete: 2 };
+
+export function clientLogView(state, todayValue) {
+  const today = dayNumber(todayValue) ?? Math.floor(Date.now() / dayMs);
+  const weekStart = today - ((new Date(today * dayMs).getUTCDay() + 6) % 7);
+  const days = trainingDays(state['slab-training-days']);
+  const unlocked = unlockedMonths(state['slab-unlocked-months']);
+
+  // Lunes en que empieza cada trimestre; si falta, 12 semanas después del anterior.
+  const starts = {};
+  const startOf = quarter => {
+    if (!(quarter in starts)) {
+      const own = dayNumber(state['slab-start-date' + (quarter > 1 ? '-t' + quarter : '')]);
+      const previous = quarter > 1 ? startOf(quarter - 1) : null;
+      starts[quarter] = own ?? (previous === null ? null : previous + 84);
+    }
+    return starts[quarter];
+  };
+
+  // Gimnasio y casa comparten el calendario: cada posición es un día de entrenamiento.
+  const positions = new Map();
+  for (const [key, value] of Object.entries(state)) {
+    const match = planKeyPattern.exec(key);
+    if (!match) continue;
+    const plan = parse(value);
+    if (!plan || typeof plan !== 'object' || Array.isArray(plan)) continue;
+    const quarter = Number(match[1] || 1);
+    const mode = match[2] ? 'casa' : 'gimnasio';
+    for (const dayKey of Object.keys(plan)) {
+      const day = dayKeyPattern.exec(dayKey);
+      if (!day) continue;
+      const [month, week, weekdayIndex] = day.slice(1).map(Number);
+      const id = quarter + '-' + dayKey;
+      if (!positions.has(id)) {
+        const start = startOf(quarter);
+        const weekday = days[weekdayIndex - 1];
+        positions.set(id, {
+          quarter, month, week, day: weekdayIndex,
+          date: start === null || !weekday ? null : start + ((month - 1) * 4 + week - 1) * 7 + weekday - 1,
+          locked: (quarter - 1) * 3 + month > unlocked,
+          modes: [],
+        });
+      }
+      positions.get(id).modes.push({ mode, ...planDay(plan, dayKey) });
+    }
+  }
+
+  const sessions = [];
+  const summary = { lastDate: null, logged: 0, week: { done: 0, planned: 0 }, due: { done: 0, partial: 0, planned: 0 } };
+  for (const position of positions.values()) {
+    position.modes.sort((a, b) => (a.mode === 'gimnasio' ? 0 : 1) - (b.mode === 'gimnasio' ? 0 : 1));
+    const status = position.modes.reduce((best, entry) => statusRank[entry.status] > statusRank[best] ? entry.status : best, 'none');
+    const planned = !position.locked && position.date !== null && position.modes.some(entry => entry.exercises.length);
+    const base = {
+      quarter: position.quarter,
+      month: (position.quarter - 1) * 3 + position.month,
+      week: position.week,
+      day: position.day,
+      date: position.date === null ? null : dayString(position.date),
+    };
+    if (status !== 'none') {
+      summary.logged++;
+      if (position.date !== null) {
+        const last = Math.min(position.date, today);
+        if (summary.lastDate === null || last > summary.lastDate) summary.lastDate = last;
+      }
+      for (const entry of position.modes.filter(item => item.logged)) {
+        const exercises = entry.exercises.map(exerciseView);
+        sessions.push({
+          ...base, mode: entry.mode, status: entry.status, title: entry.title,
+          effort: entry.effort, sleep: entry.sleep, exercises,
+        });
+      }
+    } else if (planned && position.date < today) {
+      const entry = position.modes.find(item => item.exercises.length);
+      sessions.push({ ...base, mode: entry.mode, status: 'missed', title: entry.title, exercises: [] });
+    }
+    // Hoy cuenta solo si ya entrenó: todavía está a tiempo.
+    if (planned && (position.date < today || (position.date === today && status !== 'none'))) {
+      summary.due.planned++;
+      if (status === 'complete') summary.due.done++;
+      else if (status === 'partial') summary.due.partial++;
+    }
+    if (planned && position.date >= weekStart && position.date < weekStart + 7) {
+      summary.week.planned++;
+      if (status === 'complete') summary.week.done++;
+    }
+  }
+
+  // Lo más reciente primero: trimestre, mes, semana y día del plan; gimnasio antes que casa.
+  sessions.sort((a, b) => b.quarter - a.quarter || b.month - a.month || b.week - a.week || b.day - a.day ||
+    (a.mode === b.mode ? 0 : a.mode === 'gimnasio' ? -1 : 1));
+  return {
+    today: dayString(today),
+    summary: { ...summary, lastDate: summary.lastDate === null ? null : dayString(summary.lastDate) },
+    sessions: sessions.slice(0, maxSessions),
+    more: sessions.length > maxSessions,
+  };
+}
