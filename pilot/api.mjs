@@ -629,22 +629,23 @@ function routineView(plan, dayKey, version) {
   const editable = canEditRoutine(plan, dayKey);
   const exercises = editable ? (plan[dayKey] || []).filter(exercise => hasEntry(exercise.nombre)).map(exercise => {
     const targets = (exercise.series || []).map(set => ({
-      reps: set?.targetReps || '', weight: set?.targetPeso || '', rpe: set?.rpe || '',
+      reps: set?.targetReps || '', weight: set?.targetPeso || '', rpe: set?.rpe || '', type: set?.coachType || '',
     }));
-    const first = targets[0] || { reps: '', weight: '', rpe: '' };
+    const first = targets[0] || { reps: '', weight: '', rpe: '', type: '' };
     const view = {
       name: exercise.nombre,
       sets: targets.length || boundedInteger(exercise.sets, 12) || 1,
       reps: first.reps,
       weight: first.weight,
       rpe: first.rpe,
+      effort: exercise.coachEffort === 'rir' ? 'rir' : 'rpe',
       rest: exercise.coachRest ? String(exercise.coachRest) : '',
       note: exercise.coachNote || '',
       tipo: exercise.coachTipo || '',
       rir: exercise.coachRir || '',
     };
-    // Series con metas distintas (10, 8, 6 reps; RPE 7, 8, 9): se devuelven una a una.
-    if (targets.some(set => set.reps !== first.reps || set.weight !== first.weight || set.rpe !== first.rpe)) {
+    // Series con metas distintas (Top set de 6, back off de 6–8; RIR 1, 2): se devuelven una a una.
+    if (targets.some(set => set.reps !== first.reps || set.weight !== first.weight || set.rpe !== first.rpe || set.type !== first.type)) {
       view.series = targets;
     }
     return view;
@@ -691,14 +692,23 @@ function optionalText(value, maximum) {
   return value.replace(/\s+/g, ' ').trim();
 }
 
-// Meta de una serie: repeticiones, peso (kg, opcional) y RPE (opcional).
-function setTarget(input) {
+// Tipos de serie que puede marcar el entrenador. El calentamiento no cuenta como serie efectiva.
+const setTypes = ['Calentamiento', 'Aproximación', 'Top set', 'Back off', 'Drop set'];
+// Esfuerzo pautado: RPE de 5 a 10 o RIR de 0 a 5, de medio en medio.
+const effortPatterns = {
+  rpe: /^(?:[5-9](?:\.[05])?|10(?:\.0)?)$/,
+  rir: /^(?:[0-4](?:\.[05])?|5(?:\.0)?)$/,
+};
+
+// Meta de una serie: repeticiones, peso (kg, opcional), esfuerzo (opcional) y tipo (opcional).
+function setTarget(input, effort) {
   const reps = targetReps(input?.reps);
   const weight = typeof input?.weight === 'string' ? input.weight.trim().replace(',', '.') : null;
   const rpe = typeof input?.rpe === 'string' ? input.rpe.trim().replace(',', '.') : null;
+  const type = input?.type === undefined || input.type === '' ? '' : setTypes.includes(input.type) ? input.type : null;
   if (!reps || weight === null || (weight !== '' && (!/^\d{1,4}(?:\.\d{1,2})?$/.test(weight) || Number(weight) > 9999)) ||
-      rpe === null || (rpe !== '' && !/^(?:[5-9](?:\.[05])?|10(?:\.0)?)$/.test(rpe))) return null;
-  return { reps, weight, rpe: rpe === '' ? '' : String(Number(rpe)) };
+      rpe === null || (rpe !== '' && !effortPatterns[effort].test(rpe)) || type === null) return null;
+  return { reps, weight, rpe: rpe === '' ? '' : String(Number(rpe)), type };
 }
 
 function nativeRoutine(exercises) {
@@ -708,9 +718,11 @@ function nativeRoutine(exercises) {
   return exercises.map(row => {
     const name = typeof row?.name === 'string' ? row.name.trim() : '';
     const sets = boundedInteger(row?.sets, 12);
+    const effort = row?.effort === undefined || row.effort === 'rpe' ? 'rpe' : row.effort === 'rir' ? 'rir' : null;
     // Con `series`, cada serie trae su propia meta; sin ella, todas repiten la del ejercicio.
-    const targets = !sets ? null : row?.series === undefined ? Array(sets).fill(setTarget(row))
-      : Array.isArray(row.series) && row.series.length === sets ? row.series.map(setTarget) : null;
+    const target = set => setTarget(set, effort);
+    const targets = !sets || !effort ? null : row?.series === undefined ? Array(sets).fill(target({ ...row, type: '' }))
+      : Array.isArray(row.series) && row.series.length === sets ? row.series.map(target) : null;
     const rir = optionalText(row?.rir, 4);
     const restText = optionalText(row?.rest === undefined || row?.rest === null ? '' : String(row.rest), 4);
     const rest = restText ? Number(restText) : 0;
@@ -722,11 +734,17 @@ function nativeRoutine(exercises) {
         note === null || tipo === null) {
       throw invalid('invalid_routine', 'Revisa el ejercicio, las series, las repeticiones y los objetivos.');
     }
-    const series = targets.map(target => ({
-      assigned: true, targetReps: target.reps, targetPeso: target.weight,
-      peso: '', reps: '', rpe: target.rpe, rpeReal: '', done: false, warmup: false,
-    }));
-    const exercise = { nombre: name, assigned: true, nota: '', hecho: false, rirMode: false, series };
+    const series = targets.map(target => {
+      const set = {
+        assigned: true, targetReps: target.reps, targetPeso: target.weight,
+        peso: '', reps: '', rpe: target.rpe, rpeReal: '', done: false, warmup: target.type === 'Calentamiento',
+      };
+      if (target.type) set.coachType = target.type;
+      return set;
+    });
+    const exercise = { nombre: name, assigned: true, nota: '', hecho: false, rirMode: effort === 'rir', series };
+    // Escala del esfuerzo pautado; el cliente puede anotar el real en la otra.
+    if (effort === 'rir') exercise.coachEffort = 'rir';
     // Indicaciones del entrenador: el cliente las ve, pero no las edita.
     if (tipo) exercise.coachTipo = tipo;
     if (rir) exercise.coachRir = rir;

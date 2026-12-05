@@ -86,10 +86,13 @@ test('series deletion cancels safely and stale/repeated clicks cannot remove ano
     document: {createElement: element}, getPrevSeriesData: () => [],
     scheduleSave: () => saves++, rebuildSeriesRows() {}, showToast() {},
     workSetsDone: () => false, syncAutoDone() {}, appendAssignedTarget() {},
-    confirm: () => approve, navigator: {}, setTimeout() { throw Error('Delayed deletion'); } });
+    confirm: () => approve, navigator: {}, openSetOptions: null, setTimeout() { throw Error('Delayed deletion'); } });
   vm.runInContext(section('      function buildSerieRow(', '      function rebuildSeriesRows('), c);
+  // El botón «Eliminar serie» vive en las opciones de la serie (⋯).
+  const deleteButton = node => node.className === 'set-sheet-del' ? node :
+    node.children.map(deleteButton).find(Boolean);
   const row = c.buildSerieRow(b, 1);
-  const del = row.children.at(-1);
+  const del = deleteButton(row);
   del.onclick(); assert.equal(c.ex.series.length, 3);
   approve = true;
   c.ex.series.unshift({peso:'20'}); // The original index is now stale.
@@ -99,7 +102,7 @@ test('series deletion cancels safely and stale/repeated clicks cannot remove ano
   assert.equal(c.ex.series.length, 3);
   assert.equal(saves, 1);
   c.ex.series = [a];
-  c.buildSerieRow(a,0).children.at(-1).onclick();
+  deleteButton(c.buildSerieRow(a,0)).onclick();
   assert.equal(c.ex.series.length, 1);
 });
 test('pending data is persisted synchronously and flushed when leaving the page', () => {
@@ -269,6 +272,29 @@ test('the coach brief lists each set when reps or RPE change from set to set', (
   const rpeOnly = c.buildCoachBrief({ coachRest: 180, series: [set('8', ''), set('8', '9')] });
   assert.equal(rpeOnly.children[0].textContent, '2 × 8 · RPE — / 9 · Descanso 3 min');
   assert.equal(c.buildCoachBrief({ series: [set('8–10', '8'), set('8–10', '8')] }), null);
+  assert.equal(c.buildCoachBrief({ coachEffort: 'rir', series: [set('6', '1'), set('6–8', '2')] }).children[0].textContent,
+    '2 series: 6 / 6–8 · RIR 1 / 2');
   assert.equal(c.buildCoachBrief({ coachRest: 120, series: [set('8–10', '8'), set('8–10', '8')] }).children[0].textContent,
     '2 × 8–10 · RPE 8 · Descanso 2 min');
+});
+test('a set shows its coach type, rep goal and the effort the coach set, in the coach scale', () => {
+  const c = vm.createContext({ex: {nombre: 'Sentadilla', rirMode: false, coachEffort: 'rir', assigned: true, series: []},
+    document: {createElement: element}, getPrevSeriesData: () => [{peso: '100', reps: '6'}],
+    scheduleSave() {}, rebuildSeriesRows() {}, showToast() {}, workSetsDone: () => false, syncAutoDone() {},
+    confirm: () => false, navigator: {}, openSetOptions: null });
+  vm.runInContext(section('      function buildSerieRow(', '      function rebuildSeriesRows('), c);
+  const top = {assigned: true, coachType: 'Top set', targetReps: '6', targetPeso: '', rpe: '1', peso: '', reps: ''};
+  const row = c.buildSerieRow(top, 0);
+  const [head, fields, extra] = row.children;
+  assert.deepEqual(head.children.slice(0, 2).map(n => n.textContent), [1, 'Top set']);
+  assert.equal(head.children[1].className, 'set-sheet-type is-top');
+  assert.deepEqual(head.children[2].children.map(n => n.textContent), ['6', ' reps']);
+  assert.deepEqual(fields.children.map(n => n.children[0].textContent), ['KG', 'Reps', 'RIR pautado', 'RPE real']);
+  assert.equal(fields.children[2].children[1].textContent, '1');
+  // Lo anterior queda de guía en gris y no se copia en una serie asignada.
+  assert.equal(fields.children[0].children[1].placeholder, '100');
+  assert.equal(top.peso, '');
+  assert.equal(extra.hidden, true);
+  const backOff = c.buildSerieRow({assigned: true, coachType: 'Back off', targetReps: '6–8', rpe: '2'}, 1);
+  assert.equal(backOff.children[0].children[1].className, 'set-sheet-type');
 });

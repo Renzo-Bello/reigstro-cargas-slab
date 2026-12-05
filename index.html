@@ -3381,8 +3381,8 @@ body.light-mode .exercise-replacements summary { color:#765823; }
 body.light-mode #journeyPercent {color:#765823;}
 @media(prefers-reduced-motion:reduce) {#journeyFill,#journeyNext {transition:none;}}
 </style>
-<link rel="stylesheet" href="assets/app-enhancements.css?v=20261204-pantalla">
-<link rel="stylesheet" href="pilot/browser.css?v=series-1">
+<link rel="stylesheet" href="assets/app-enhancements.css?v=20261205-series6">
+<link rel="stylesheet" href="pilot/browser.css?v=series-3">
 <style>
 .home .home-nutrition {margin-top:18px;}
 .home .home-nutrition .home-card-heading {margin-bottom:10px;}
@@ -4292,8 +4292,8 @@ body.light-mode #journeyPercent {color:#765823;}
 
 <script src="assets/muscle-atlas-data.js?v=20261125-atlas"></script>
 <script src="assets/exercise-muscles.js"></script>
-<script src="pilot/rutina-excel.js?v=series-1"></script>
-<script src="pilot/browser.js?v=series-1"></script>
+<script src="pilot/rutina-excel.js?v=series-3"></script>
+<script src="pilot/browser.js?v=series-3"></script>
 <script>
   /* ── MODAL IMAGEN EJERCICIO ── */
   window.openExImg = function(imgUrl, nombre, musculo) {
@@ -6001,7 +6001,8 @@ body.light-mode #journeyPercent {color:#765823;}
     function allSame(list) { return list.every(function(value) { return value === list[0]; }); }
     var varied = !allSame(reps) || !allSame(rpes);
     if (reps.length) facts.push(allSame(reps) ? ex.series.length + ' × ' + reps[0] : reps.length + ' series: ' + reps.join(' / '));
-    if (rpes.some(Boolean)) facts.push('RPE ' + (allSame(rpes) ? rpes[0] : rpes.map(function(r) { return r || '—'; }).join(' / ')));
+    var scale = ex.coachEffort === 'rir' ? 'RIR ' : 'RPE ';
+    if (rpes.some(Boolean)) facts.push(scale + (allSame(rpes) ? rpes[0] : rpes.map(function(r) { return r || '—'; }).join(' / ')));
     if (ex.coachRir) facts.push('RIR ' + ex.coachRir);
     if (ex.coachRest) facts.push('Descanso ' + formatRest(ex.coachRest));
     if (!ex.coachNote && !ex.coachTipo && !ex.coachRir && !ex.coachRest && !varied) return null;
@@ -6314,7 +6315,8 @@ body.light-mode #journeyPercent {color:#765823;}
 
       // ── Contenedor de filas de series (Hevy-style) ──
       var seriesContainer = document.createElement('div');
-      seriesContainer.className = 'series-hevy-wrap';
+      seriesContainer.className = 'series-hevy-wrap set-sheet-list';
+      var openSetOptions = null;
       card.appendChild(seriesContainer);
 
       function applyModeStyle() {
@@ -6334,57 +6336,82 @@ body.light-mode #journeyPercent {color:#765823;}
         if (idx === arr.length - 1) addExBtn.classList.toggle('is-next', finished);
       }
 
+      // Fila de una serie: número, tipo (Top set, Back off…), meta y botón de terminar;
+      // debajo KG, REPS, el esfuerzo pautado por el entrenador y el real.
       function buildSerieRow(serie, sIdx) {
         var isWarmup = !!serie.warmup;
         var prevSeries = getPrevSeriesData(ex.nombre);
         var prevS = prevSeries[sIdx] || null;
+        var number = sIdx + 1;
+        var realScale = ex.rirMode ? 'RIR' : 'RPE';
+        // La meta del entrenador se muestra en su escala, aunque el cliente anote en la otra.
+        var targetScale = serie.assigned ? (ex.coachEffort === 'rir' ? 'RIR' : 'RPE') : realScale;
 
         var row = document.createElement('div');
-        row.className = 'serie-hevy-row' + (isWarmup ? ' serie-warmup' : '');
+        row.className = 'set-sheet' + (isWarmup ? ' is-warmup' : '');
+        row.setAttribute('role', 'group');
+        row.setAttribute('aria-label', 'Serie ' + number);
 
-        var numCell = document.createElement('div');
-        numCell.className = 'serie-hevy-num';
-        numCell.textContent = 'Serie ' + (sIdx + 1);
-        row.appendChild(numCell);
-
-        var typeButton = document.createElement('button');
-        typeButton.type = 'button';
-        typeButton.className = 'register-set-type';
-        typeButton.textContent = 'Calentamiento';
-        typeButton.setAttribute('aria-pressed', String(isWarmup));
-        typeButton.onclick = function() {
-          var wasAllDone = workSetsDone(ex);
-          serie.warmup = !serie.warmup;
-          scheduleSave();
-          rebuildSeriesRows();
-          syncAutoDone(wasAllDone);
-          seriesContainer.children[sIdx].querySelector('.register-set-type').focus({preventScroll: true});
-        };
-        // ── Col 2: dato anterior ──
-        var prevCell = document.createElement('div');
-        prevCell.className = 'serie-hevy-prev' + (prevS && prevS.peso ? ' has-data' : '');
-        if (prevS && (prevS.peso || prevS.reps)) {
-          if (prevS.peso) {
-            var pVal = document.createElement('span'); pVal.className = 'prev-val';
-            pVal.textContent = prevS.peso + 'kg';
-            prevCell.appendChild(pVal);
+        // ── Encabezado ──
+        var head = document.createElement('div');
+        head.className = 'set-sheet-head';
+        var numCell = document.createElement('span');
+        numCell.className = 'set-sheet-num';
+        numCell.textContent = number;
+        head.appendChild(numCell);
+        var typeText = serie.coachType || (isWarmup ? 'Calentamiento' : '');
+        var typeLabel = document.createElement('span');
+        typeLabel.className = 'set-sheet-type' + (typeText === 'Top set' ? ' is-top' : '') + (isWarmup ? ' is-warmup' : '');
+        typeLabel.textContent = typeText;
+        head.appendChild(typeLabel);
+        var goal = document.createElement('span');
+        goal.className = 'set-sheet-goal';
+        if (serie.targetReps) {
+          var repsMatch = /^(\d+(?:–\d+)?)(\/lado)?$/.exec(serie.targetReps);
+          var goalValue = document.createElement('strong');
+          goalValue.textContent = repsMatch ? repsMatch[1] : serie.targetReps;
+          goal.appendChild(goalValue);
+          if (repsMatch) {
+            var goalUnit = document.createElement('span');
+            goalUnit.textContent = repsMatch[2] ? ' reps/lado' : ' reps';
+            goal.appendChild(goalUnit);
           }
-          if (prevS.reps) {
-            var pReps = document.createElement('span'); pReps.className = 'prev-reps';
-            pReps.textContent = '×' + prevS.reps;
-            prevCell.appendChild(pReps);
-          }
-          if (prevS.rpe) {
-            var pSub = document.createElement('span'); pSub.className = 'prev-sub';
-            pSub.textContent = (ex.rirMode ? 'RIR ' : 'RPE ') + prevS.rpe;
-            prevCell.appendChild(pSub);
-          }
-        } else {
-          prevCell.hidden = true;
         }
-        row.appendChild(prevCell);
+        if (serie.targetPeso) {
+          var goalWeight = document.createElement('span');
+          goalWeight.className = 'set-sheet-goal-weight';
+          goalWeight.textContent = ' · ' + serie.targetPeso + ' kg';
+          goal.appendChild(goalWeight);
+        }
+        head.appendChild(goal);
+        var actions = document.createElement('span');
+        actions.className = 'set-sheet-actions';
+        var moreBtn = document.createElement('button');
+        moreBtn.type = 'button';
+        moreBtn.className = 'set-sheet-more';
+        moreBtn.textContent = '⋯';
+        moreBtn.setAttribute('aria-label', 'Más opciones de la serie ' + number);
+        var chk = document.createElement('button');
+        chk.type = 'button';
+        chk.className = 'set-sheet-check';
+        actions.appendChild(moreBtn);
+        actions.appendChild(chk);
+        head.appendChild(actions);
+        row.appendChild(head);
 
-        // ── Col 3 & 4: inputs kg / reps ──
+        // ── Campos ──
+        var fields = document.createElement('div');
+        fields.className = 'set-sheet-fields';
+        function field(caption, className, control, tag) {
+          var box = document.createElement(tag || 'label');
+          box.className = 'set-sheet-field ' + className;
+          var text = document.createElement('span');
+          text.className = 'set-sheet-label';
+          text.textContent = caption;
+          box.appendChild(text);
+          box.appendChild(control);
+          return box;
+        }
         function makeInp(key, isPeso) {
           // Una serie asignada debe registrar únicamente lo que anota el cliente.
           if (!ex.assigned && !serie.assigned && !serie[key] && prevS && prevS[key]) {
@@ -6393,35 +6420,21 @@ body.light-mode #journeyPercent {color:#765823;}
           }
           var inp = document.createElement('input');
           inp.type = 'text'; inp.inputMode = isPeso ? 'decimal' : 'numeric';
-          inp.className = 'serie-hevy-input' + (isPeso ? ' inp-peso' : ' inp-reps');
+          inp.className = 'set-sheet-box ' + (isPeso ? 'inp-peso' : 'inp-reps');
           inp.value = serie[key] || '';
-          inp.placeholder = '0';
-          inp.setAttribute('aria-label', isPeso ? 'Peso kg' : 'Repeticiones');
+          // Lo de la vez anterior queda de guía, en gris.
+          inp.placeholder = prevS && prevS[key] ? prevS[key] : '—';
+          inp.setAttribute('aria-label', (isPeso ? 'Peso en kg' : 'Repeticiones') + ' de la serie ' + number);
+          var aim = isPeso ? serie.targetPeso : serie.targetReps;
+          if (aim) inp.setAttribute('aria-description', 'Meta: ' + aim + (isPeso ? ' kg' : ''));
           inp.oninput = function() { serie[key] = this.value; scheduleSave(); };
-          inp.onfocus = function() { this.select(); this.style.borderColor='var(--gold)'; };
-          inp.onblur  = function() { this.style.borderColor=''; };
+          inp.onfocus = function() { this.select(); };
           return inp;
         }
-        function labeledField(control, caption, className, target, unit) {
-          var label = document.createElement('label');
-          label.className = 'register-field ' + className;
-          var text = document.createElement('span'); text.textContent = caption;
-          if (className === 'register-weight') {
-            text.insertAdjacentHTML('afterbegin', '<svg class="weight-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 12h10M3 10v4m18-4v4"/><rect x="4" y="7" width="3" height="10" rx="1"/><rect x="17" y="7" width="3" height="10" rx="1"/></svg>');
-          }
-          label.appendChild(text);
-          appendAssignedTarget(label, control, target, unit);
-          label.appendChild(control);
-          return label;
-        }
-        row.appendChild(labeledField(makeInp('peso', true), 'Peso · kg', 'register-weight', serie.targetPeso, ' kg'));
-        row.appendChild(labeledField(makeInp('reps', false), 'Repeticiones', 'register-reps', serie.targetReps));
-
-        // ── Col 5 & 6: RPE obj / RPE real (select compacto) ──
         function makeRpeSelect(key) {
           var sel = document.createElement('select');
-          sel.className = 'serie-hevy-select-rpe';
-          sel.setAttribute('aria-label', (ex.rirMode ? 'RIR' : 'RPE') + (key === 'rpe' ? ' objetivo' : ' real'));
+          sel.className = 'set-sheet-box set-sheet-select';
+          sel.setAttribute('aria-label', realScale + (key === 'rpe' ? ' objetivo' : ' real') + ' de la serie ' + number);
           var blank = document.createElement('option');
           blank.value = ''; blank.textContent = '—'; sel.appendChild(blank);
           if (ex.rirMode) {
@@ -6441,17 +6454,73 @@ body.light-mode #journeyPercent {color:#765823;}
           sel.onchange = function() { serie[key] = this.value; scheduleSave(); };
           return sel;
         }
-        row.appendChild(labeledField(makeRpeSelect('rpe'), (ex.rirMode ? 'RIR' : 'RPE') + ' objetivo', 'register-target'));
-        row.appendChild(labeledField(makeRpeSelect('rpeReal'), (ex.rirMode ? 'RIR' : 'RPE') + ' real', 'register-actual'));
+        fields.appendChild(field('KG', 'register-weight', makeInp('peso', true)));
+        fields.appendChild(field('Reps', 'register-reps', makeInp('reps', false)));
+        if (serie.assigned) {
+          var target = document.createElement('strong');
+          target.className = 'set-sheet-target';
+          target.textContent = serie.rpe || '—';
+          fields.appendChild(field(targetScale + ' pautado', 'register-target', target, 'div'));
+        } else {
+          fields.appendChild(field(realScale + ' objetivo', 'register-target', makeRpeSelect('rpe')));
+        }
+        fields.appendChild(field(realScale + ' real', 'register-actual', makeRpeSelect('rpeReal')));
+        row.appendChild(fields);
 
-        // ── Col 7: check completado ──
-        var chk = document.createElement('button');
-        chk.type = 'button';
-        chk.className = 'serie-hevy-check';
+        // ── Más opciones: lo anterior, calentamiento y eliminar ──
+        var extra = document.createElement('div');
+        extra.className = 'set-sheet-extra';
+        extra.hidden = openSetOptions !== serie;
+        moreBtn.setAttribute('aria-expanded', String(!extra.hidden));
+        moreBtn.onclick = function() {
+          extra.hidden = !extra.hidden;
+          openSetOptions = extra.hidden ? null : serie;
+          moreBtn.setAttribute('aria-expanded', String(!extra.hidden));
+        };
+        if (prevS && (prevS.peso || prevS.reps)) {
+          var prevCell = document.createElement('p');
+          prevCell.className = 'set-sheet-prev';
+          prevCell.textContent = 'Anterior: ' + [prevS.peso ? prevS.peso + ' kg' : '', prevS.reps ? prevS.reps + ' reps' : '']
+            .filter(Boolean).join(' × ') + (prevS.rpe ? ' · ' + realScale + ' ' + prevS.rpe : '');
+          extra.appendChild(prevCell);
+        }
+        var typeButton = document.createElement('button');
+        typeButton.type = 'button';
+        typeButton.className = 'register-set-type';
+        typeButton.textContent = 'Calentamiento';
+        typeButton.setAttribute('aria-pressed', String(isWarmup));
+        typeButton.onclick = function() {
+          var wasAllDone = workSetsDone(ex);
+          serie.warmup = !serie.warmup;
+          openSetOptions = serie;
+          scheduleSave();
+          rebuildSeriesRows();
+          syncAutoDone(wasAllDone);
+          seriesContainer.children[sIdx].querySelector('.register-set-type').focus({preventScroll: true});
+        };
+        var delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'set-sheet-del';
+        delBtn.textContent = 'Eliminar serie';
+        delBtn.onclick = function() {
+          var currentIndex = ex.series.indexOf(serie);
+          if (currentIndex < 0) return;
+          if (ex.series.length <= 1) { showToast('Mínimo 1 serie', 'warn'); return; }
+          if (!confirm('¿Eliminar la serie ' + (currentIndex + 1) + '?')) return;
+          var wasAllDone = workSetsDone(ex);
+          ex.series.splice(currentIndex, 1);
+          scheduleSave(); rebuildSeriesRows();
+          syncAutoDone(wasAllDone);
+        };
+        extra.appendChild(typeButton);
+        extra.appendChild(delBtn);
+        row.appendChild(extra);
+
+        // ── Terminar serie ──
         function paintSetCompletion() {
-          row.classList.toggle('serie-done', !!serie.done);
+          row.classList.toggle('is-done', !!serie.done);
           chk.setAttribute('aria-pressed', String(!!serie.done));
-          chk.textContent = serie.done ? '✓ Serie completada' : 'Terminar serie';
+          chk.setAttribute('aria-label', serie.done ? 'Serie ' + number + ' completada' : 'Terminar serie ' + number);
         }
         paintSetCompletion();
         chk.onclick = function() {
@@ -6477,25 +6546,6 @@ body.light-mode #journeyPercent {color:#765823;}
             }
           }
         };
-        row.appendChild(chk);
-
-        // ── Col 8: botón eliminar ──
-        var delBtn = document.createElement('button');
-        delBtn.type = 'button';
-        delBtn.className = 'serie-hevy-del-btn';
-        delBtn.textContent = 'Eliminar serie';
-        delBtn.onclick = function() {
-          var currentIndex = ex.series.indexOf(serie);
-          if (currentIndex < 0) return;
-          if (ex.series.length <= 1) { showToast('Mínimo 1 serie', 'warn'); return; }
-          if (!confirm('¿Eliminar la serie ' + (currentIndex + 1) + '?')) return;
-          var wasAllDone = workSetsDone(ex);
-          ex.series.splice(currentIndex, 1);
-          scheduleSave(); rebuildSeriesRows();
-          syncAutoDone(wasAllDone);
-        };
-        row.appendChild(typeButton);
-        row.appendChild(delBtn);
 
         return row;
       }

@@ -505,21 +505,55 @@ html.pilot-locked body > :not(#pilot-auth, #pilot-password-dialog, script, noscr
   accent-color: var(--gold);
 }
 
-/* Series una a una: Serie · Reps · Peso · RPE */
+/* Series una a una: Serie · Tipo · Reps · Peso · RIR/RPE.
+   En pantallas angostas el tipo va en una segunda línea, debajo de las metas. */
 .pilot-routine-sets {
   display: grid;
-  gap: 6px;
+  gap: 8px;
   padding: 10px;
   border-radius: 10px;
   background: var(--dark-2);
+  container-type: inline-size;
 }
 
 .pilot-set-head,
 .pilot-set-row {
   display: grid;
-  grid-template-columns: 44px repeat(3, minmax(0, 1fr));
+  grid-template-columns: 34px repeat(3, minmax(0, 1fr));
+  grid-template-areas: "num reps weight effort" ". type type type";
   gap: 6px;
   align-items: center;
+}
+
+.pilot-set-head {
+  grid-template-areas: "num reps weight effort";
+}
+
+.pilot-set-row + .pilot-set-row {
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+
+.pilot-set-h-num, .pilot-set-number { grid-area: num; }
+.pilot-set-h-type, .pilot-set-row [name="setType"] { grid-area: type; }
+.pilot-set-h-reps, .pilot-set-row [name="setReps"] { grid-area: reps; }
+.pilot-set-h-weight, .pilot-set-row [name="setWeight"] { grid-area: weight; }
+.pilot-set-h-effort, .pilot-set-row [name="setRpe"] { grid-area: effort; }
+.pilot-set-h-type { display: none; }
+
+@container (min-width: 520px) {
+  .pilot-set-head,
+  .pilot-set-row {
+    grid-template-columns: 34px minmax(0, 1.3fr) repeat(3, minmax(0, 1fr));
+    grid-template-areas: "num type reps weight effort";
+  }
+
+  .pilot-set-h-type { display: block; }
+
+  .pilot-set-row + .pilot-set-row {
+    padding-top: 0;
+    border-top: 0;
+  }
 }
 
 .pilot-set-head {
@@ -543,6 +577,93 @@ html.pilot-locked body > :not(#pilot-auth, #pilot-password-dialog, script, noscr
   padding: 8px 10px;
   background: var(--card);
   font-size: 15px;
+}
+
+/* ── Vista del cliente ── */
+.pilot-preview {
+  display: grid;
+  gap: 12px;
+  margin-top: 18px;
+}
+
+.pilot-preview-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.pilot-preview-bar .pilot-routine-step {
+  margin: 0;
+}
+
+#pilot-coach-routine #pilot-preview-toggle {
+  background: var(--card-alt);
+  color: var(--text);
+}
+
+.pilot-preview-screen {
+  display: grid;
+  gap: 12px;
+  width: 100%;
+  max-width: 430px;
+  justify-self: center;
+  padding: 16px 12px;
+  border: 1px solid var(--border-hover);
+  border-radius: 24px;
+  background: var(--dark);
+}
+
+.pilot-preview-screen[hidden] {
+  display: none;
+}
+
+.pilot-preview-day {
+  margin: 0 4px;
+  color: var(--text);
+  font: 600 18px var(--font-display);
+}
+
+.pilot-preview-empty {
+  margin: 0 4px;
+  color: var(--text-mid);
+  font-size: 13px;
+}
+
+.pilot-preview-card {
+  display: grid;
+  gap: 4px;
+  padding: 14px 0 0;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--card);
+}
+
+.pilot-preview-index {
+  margin: 0 16px;
+  color: var(--text-mid);
+  font-size: 12px;
+}
+
+.pilot-preview-name {
+  margin: 0 16px 8px;
+  color: var(--text);
+  font: 700 18px var(--font-body);
+  overflow-wrap: anywhere;
+}
+
+.pilot-preview .set-sheet-list {
+  padding: 0 14px 4px;
+}
+
+.pilot-preview :is(.set-sheet-check, .set-sheet-more) {
+  cursor: default;
+}
+
+.pilot-preview .set-sheet-more {
+  display: grid;
+  place-items: center;
 }
 
 /* ── Importar rutina desde Excel ── */
@@ -793,7 +914,7 @@ html.pilot-locked body > :not(#pilot-auth, #pilot-password-dialog, script, noscr
   }
 
   .pilot-routine-fields.pilot-routine-row {
-    grid-template-columns: minmax(180px, 2.4fr) minmax(64px, .6fr) repeat(4, minmax(0, 1fr));
+    grid-template-columns: minmax(180px, 2.4fr) minmax(64px, .6fr) repeat(5, minmax(0, 1fr));
     align-items: end;
   }
 
