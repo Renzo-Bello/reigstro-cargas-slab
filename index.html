@@ -2228,6 +2228,14 @@
   }
   .ob-install-block p:last-child { margin-bottom: 0; }
   .ob-install-block strong { color: var(--text); font-weight: 600; }
+  .ob-install-block .ob-install-why { color: var(--text); margin-bottom: 8px; }
+  .ob-install-btn {
+    display: flex; align-items: center; justify-content: center; width: 100%;
+    min-height: 44px; margin: 4px 0 8px; border: 1px solid rgba(201,169,110,0.45); border-radius: var(--radius-md);
+    background: var(--gold-glow); color: var(--gold); font: 600 14px var(--font-body); cursor: pointer;
+  }
+  .ob-install-btn[hidden] { display: none; }
+  .ob-install-btn:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 
   /* Footer decorativo */
   .ob-footer-line {
@@ -3382,7 +3390,7 @@ body.light-mode #journeyPercent {color:#765823;}
 @media(prefers-reduced-motion:reduce) {#journeyFill,#journeyNext {transition:none;}}
 </style>
 <link rel="stylesheet" href="assets/app-enhancements.css?v=20261205-tabla3">
-<link rel="stylesheet" href="pilot/browser.css?v=registros-1">
+<link rel="stylesheet" href="pilot/browser.css?v=clientes-1">
 <style>
 .home .home-nutrition {margin-top:18px;}
 .home .home-nutrition .home-card-heading {margin-bottom:10px;}
@@ -3519,13 +3527,15 @@ body.light-mode #journeyPercent {color:#765823;}
         </div>
       </div>
 
-      <div class="ob-install-block">
+      <div class="ob-install-block" id="obInstallBlock">
         <div class="ob-install-title">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a10 10 0 100 20A10 10 0 0012 2z"/><path d="M12 8v4l3 3"/></svg>
           Instala como app
         </div>
-        <p><strong>iPhone:</strong> Compartir ↑ → "Añadir a pantalla de inicio"</p>
-        <p><strong>Android:</strong> Menú ⋮ → "Agregar a pantalla de inicio"</p>
+        <p class="ob-install-why">Así la abres desde tu pantalla de inicio, como cualquier app.</p>
+        <button type="button" class="ob-install-btn" id="obInstallBtn" hidden>Instalar StrengthLab</button>
+        <p data-platform="ios"><strong>iPhone:</strong> toca Compartir ↑ y luego "Añadir a pantalla de inicio".</p>
+        <p data-platform="android"><strong>Android:</strong> toca el menú ⋮ y luego "Agregar a pantalla de inicio".</p>
       </div>
 
       <button class="ob-btn-primary" id="obStep2Btn">
@@ -4293,7 +4303,7 @@ body.light-mode #journeyPercent {color:#765823;}
 <script src="assets/muscle-atlas-data.js?v=20261125-atlas"></script>
 <script src="assets/exercise-muscles.js"></script>
 <script src="pilot/rutina-excel.js?v=tabla-3"></script>
-<script src="pilot/browser.js?v=registros-1"></script>
+<script src="pilot/browser.js?v=clientes-1"></script>
 <script>
   /* ── MODAL IMAGEN EJERCICIO ── */
   window.openExImg = function(imgUrl, nombre, musculo) {
@@ -4406,6 +4416,54 @@ body.light-mode #journeyPercent {color:#765823;}
       });
     }, 260);
   });
+
+  /* Instalar como app: un toque donde el navegador lo permite (Android/Chrome);
+     si no, solo las instrucciones del teléfono que usa. Ya instalada, no se muestra. */
+  var _installPrompt = null;
+  function isInstalledApp() {
+    return (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
+  }
+  function updateInstallBlock() {
+    var block = document.getElementById('obInstallBlock');
+    if (!block) return;
+    var ua = navigator.userAgent || '';
+    var android = /Android/i.test(ua);
+    /* El iPad se presenta como Mac con pantalla táctil. */
+    var ios = !android && (/iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
+    block.hidden = isInstalledApp();
+    document.getElementById('obInstallBtn').hidden = !_installPrompt;
+    block.querySelector('[data-platform="ios"]').hidden = android || (!ios && !!_installPrompt);
+    block.querySelector('[data-platform="android"]').hidden = ios || !!_installPrompt;
+  }
+  window.addEventListener('beforeinstallprompt', function(e) {
+    e.preventDefault();
+    _installPrompt = e;
+    updateInstallBlock();
+  });
+  window.addEventListener('appinstalled', function() {
+    _installPrompt = null;
+    var block = document.getElementById('obInstallBlock');
+    if (block) block.hidden = true;
+  });
+  document.getElementById('obInstallBtn').addEventListener('click', function() {
+    if (!_installPrompt) return;
+    var prompt = _installPrompt;
+    _installPrompt = null;
+    prompt.prompt();
+    prompt.userChoice.then(updateInstallBlock, updateInstallBlock);
+  });
+  updateInstallBlock();
+
+  /* Si ya sabemos su nombre (lo escribió su entrenador o él al activar la cuenta),
+     la bienvenida empieza en «Todo listo»: no se lo vuelve a pedir. */
+  function obShowReady(name) {
+    _obStep1.classList.add('ob-step--hidden');
+    document.getElementById('obGreetName').textContent = name.split(' ')[0];
+    _obStep2.classList.remove('ob-step--hidden');
+    updateInstallBlock();
+    obShow();
+    setTimeout(function() { _obBtn2.focus(); }, 400);
+  }
 
   /* Paso 2 → App */
   _obBtn2.addEventListener('click', function() {
@@ -9374,7 +9432,9 @@ body.light-mode #journeyPercent {color:#765823;}
     }});
     // Welcome modal
     var seenWelcome = await slabGetItem(WELCOME_KEY);
-    if (!seenWelcome) {
+    if (!seenWelcome && getClientName()) {
+      obShowReady(getClientName());
+    } else if (!seenWelcome) {
       /* Primera vez: mostrar pantalla de onboarding */
       obShow();
       /* Foco en el input con pequeño delay para que la animación entre */

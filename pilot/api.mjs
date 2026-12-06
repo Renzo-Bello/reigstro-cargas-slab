@@ -477,7 +477,6 @@ async function onboard(request, env, url) {
     db.prepare(`UPDATE pilot_users SET username = ? WHERE id = ? AND ${activeClientSession}`)
       .bind(name, user.id, user.token_hash, user.id),
     upsertOnboardingValue(db, user, 'slab-client-name', name),
-    upsertOnboardingValue(db, user, 'slab-welcome-seen', '1'),
   ]);
   return json(await sessionView(db, user.token_hash));
 }
@@ -991,7 +990,9 @@ async function coachClientLog(request, env, url) {
   `).bind(clientId, coach.token_hash).all();
   if (!results.length) throw new ApiError(404, 'client_not_found', 'No encontramos esa cuenta.');
   const state = Object.fromEntries(results.filter(row => row.key !== null).map(row => [row.key, row.value]));
-  return json(clientLogView(state, dayNumber(today) === null ? undefined : today));
+  const log = clientLogView(state, dayNumber(today) === null ? undefined : today);
+  // La lista de clientes solo necesita el resumen (último entrenamiento y semana).
+  return json(url.searchParams.get('summary') === '1' ? { today: log.today, summary: log.summary } : log);
 }
 
 async function coachInvite(request, env, url) {
@@ -1003,6 +1004,12 @@ async function coachInvite(request, env, url) {
   if (!email || (body.template !== 'none' && !template)) {
     throw invalid('invalid_client', 'Escribe un correo y selecciona una rutina válida.');
   }
+  // Con el nombre que escribe el entrenador, el cliente ya no tiene que elegirlo al activar su cuenta.
+  const name = typeof body.name === 'string' ? body.name.trim().normalize('NFC') : '';
+  if (name && !usernamePattern.test(name)) {
+    throw invalid('invalid_username', 'Usa de 2 a 40 caracteres con letras, números o separadores de nombre.');
+  }
+  const initialState = { ...(template?.initialState ?? {}), ...(name ? { 'slab-client-name': name } : {}) };
   const duplicate = new ApiError(409, 'email_exists', 'Ya existe una cuenta con ese correo.');
   if (bootstrapAccount(env, email)) throw duplicate;
 
@@ -1013,12 +1020,12 @@ async function coachInvite(request, env, url) {
   const results = await db.batch([
     db.prepare(`
       INSERT INTO pilot_users (
-        id, email, password_salt, password_hash, created_at, status, credentials_ready
+        id, email, username, password_salt, password_hash, created_at, status, credentials_ready
       )
-      SELECT ?, ?, ?, ?, unixepoch(), 'invited', 0 WHERE ${activeCoachSession}
+      SELECT ?, ?, ?, ?, ?, unixepoch(), 'invited', 0 WHERE ${activeCoachSession}
       ON CONFLICT DO NOTHING
-    `).bind(id, email, salt, randomHex(32), coach.token_hash),
-    seedState(db, id, template?.initialState ?? {}, salt),
+    `).bind(id, email, name || null, salt, randomHex(32), coach.token_hash),
+    seedState(db, id, initialState, salt),
     db.prepare(`
       INSERT INTO pilot_invites (user_id, token_hash, expires_at)
       SELECT id, ?, unixepoch() + ? FROM pilot_users

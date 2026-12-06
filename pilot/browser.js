@@ -45,13 +45,19 @@
         <button type="submit">Guardar nueva contraseña</button>
       </form>
       <form id="pilot-onboarding" hidden>
-        <label>Nombre de usuario <input name="username" type="text" autocomplete="nickname" minlength="2" maxlength="40" required></label>
-        <button type="submit">Abrir mi registro</button>
+        <label>Tu nombre <input name="username" type="text" autocomplete="given-name" minlength="2" maxlength="40" placeholder="Ej.: Ana Pérez" required></label>
+        <button type="submit">Continuar</button>
         <button id="pilot-onboarding-logout" type="button">Cerrar sesión</button>
       </form>
       <form id="pilot-invite-accept" hidden>
-        <label>Crea tu contraseña <input name="password" type="password" autocomplete="new-password" minlength="12" maxlength="512" required></label>
-        <label>Repite tu contraseña <input name="repeatPassword" type="password" autocomplete="new-password" minlength="12" maxlength="512" required></label>
+        <div class="pilot-password-field">
+          <label for="pilot-invite-password">Crea tu contraseña</label>
+          <div class="pilot-password-input">
+            <input id="pilot-invite-password" name="password" type="password" autocomplete="new-password" minlength="12" maxlength="512" required aria-describedby="pilot-invite-hint">
+            <button type="button" class="pilot-password-toggle" aria-controls="pilot-invite-password" aria-pressed="false">Mostrar</button>
+          </div>
+          <p id="pilot-invite-hint" class="pilot-password-hint">Mínimo 12 caracteres. Una frase corta es fácil de recordar.</p>
+        </div>
         <button type="submit">Activar mi cuenta</button>
       </form>
       <div class="pilot-invite-session" hidden>
@@ -71,9 +77,14 @@
             <button type="button" id="pilot-coach-logout">Cerrar sesión</button>
           </div>
         </div>
-        <form id="pilot-coach-invite">
-          <h2>Invitar cliente</h2>
-          <label>Correo del cliente <input name="email" type="email" autocomplete="off" maxlength="254" required></label>
+        <div class="pilot-clients-head">
+          <h2 id="pilot-clients-title">Tus clientes</h2>
+          <button type="button" id="pilot-invite-open" aria-expanded="false" aria-controls="pilot-coach-invite">Invitar cliente</button>
+        </div>
+        <form id="pilot-coach-invite" class="pilot-invite-form" aria-labelledby="pilot-invite-title" hidden>
+          <h3 id="pilot-invite-title">Nuevo cliente</h3>
+          <label>Nombre <input name="name" type="text" autocomplete="off" maxlength="40" placeholder="Ej.: Ana Pérez"></label>
+          <label>Correo <input name="email" type="email" autocomplete="off" maxlength="254" required></label>
           <label>Rutina inicial
             <select name="template">
               <option value="none">Sin rutina asignada</option>
@@ -81,23 +92,46 @@
               <option value="diego">Rutina de ejemplo B</option>
             </select>
           </label>
-          <button type="submit">Crear invitación</button>
+          <p class="pilot-invite-note">Con su nombre, el cliente entra a la app solo creando su contraseña. Después te damos el mensaje listo para enviárselo.</p>
+          <div class="pilot-routine-actions">
+            <button type="button" id="pilot-invite-cancel" class="pilot-secondary">Cancelar</button>
+            <button type="submit">Crear invitación</button>
+          </div>
         </form>
-        <div id="pilot-coach-link" hidden>
-          <label>Enlace de un solo uso <input id="pilot-invite-url" type="text" readonly></label>
-          <p>Vence en 48 horas. Comparte este enlace con el cliente para que active su cuenta.</p>
-          <button type="button" id="pilot-copy-invite">Copiar enlace</button>
-        </div>
-        <div id="pilot-coach-recovery" hidden>
-          <label>Enlace de recuperación <input id="pilot-recovery-url" type="text" readonly autocomplete="off"></label>
-          <p id="pilot-recovery-recipient"></p>
-          <p id="pilot-recovery-copy-status" role="status"></p>
-          <button type="button" id="pilot-copy-recovery">Copiar enlace de recuperación</button>
-        </div>
-        <h2>Lista de clientes</h2>
+        <section id="pilot-coach-link" class="pilot-share" aria-labelledby="pilot-invite-ready" hidden>
+          <h3 id="pilot-invite-ready" tabindex="-1"></h3>
+          <p class="pilot-share-note">El enlace vence en 48 horas y sirve una sola vez.</p>
+          <label>Mensaje para el cliente <textarea id="pilot-invite-message" rows="5" readonly></textarea></label>
+          <div class="pilot-share-actions">
+            <a id="pilot-invite-whatsapp" class="pilot-share-whatsapp" href="#" target="_blank" rel="noopener">Enviar por WhatsApp</a>
+            <button type="button" id="pilot-share-invite" hidden>Compartir</button>
+            <button type="button" id="pilot-copy-invite">Copiar mensaje</button>
+          </div>
+          <p id="pilot-invite-copy-status" class="pilot-share-status" role="status"></p>
+          <button type="button" id="pilot-invite-done" class="pilot-auth-link">Listo, cerrar</button>
+        </section>
+        <section id="pilot-coach-recovery" class="pilot-share" aria-labelledby="pilot-recovery-recipient" hidden>
+          <h3 id="pilot-recovery-recipient" tabindex="-1"></h3>
+          <p class="pilot-share-note">Vence en 60 minutos y sirve una sola vez.</p>
+          <label>Mensaje para el cliente <textarea id="pilot-recovery-message" rows="4" readonly></textarea></label>
+          <div class="pilot-share-actions">
+            <a id="pilot-recovery-whatsapp" class="pilot-share-whatsapp" href="#" target="_blank" rel="noopener">Enviar por WhatsApp</a>
+            <button type="button" id="pilot-share-recovery" hidden>Compartir</button>
+            <button type="button" id="pilot-copy-recovery">Copiar mensaje</button>
+          </div>
+          <p id="pilot-recovery-copy-status" class="pilot-share-status" role="status"></p>
+          <button type="button" id="pilot-recovery-done" class="pilot-auth-link">Listo, cerrar</button>
+        </section>
         <p id="pilot-coach-status" role="status"></p>
-        <button type="button" id="pilot-coach-retry">Actualizar lista</button>
-        <ul id="pilot-client-list"></ul>
+        <div class="pilot-clients-tools">
+          <p id="pilot-clients-summary" class="pilot-clients-summary"></p>
+          <button type="button" id="pilot-coach-retry">Actualizar</button>
+        </div>
+        <label class="pilot-client-search" hidden>Buscar cliente
+          <input id="pilot-client-search" type="search" placeholder="Nombre o correo" autocomplete="off">
+        </label>
+        <ul id="pilot-client-list" aria-labelledby="pilot-clients-title"></ul>
+        <p id="pilot-client-empty" class="pilot-client-empty" hidden>Ningún cliente coincide con «<span></span>».</p>
         </div>
         <div class="pilot-coach-main">
         <section id="pilot-coach-log" aria-labelledby="pilot-log-title" hidden>
@@ -252,12 +286,17 @@
   const coachStatus = document.getElementById('pilot-coach-status');
   const coachRetry = document.getElementById('pilot-coach-retry');
   const clientList = document.getElementById('pilot-client-list');
+  const inviteOpen = document.getElementById('pilot-invite-open');
   const inviteResult = document.getElementById('pilot-coach-link');
-  const inviteUrl = document.getElementById('pilot-invite-url');
+  const inviteMessage = document.getElementById('pilot-invite-message');
+  const inviteCopyStatus = document.getElementById('pilot-invite-copy-status');
   const recoveryResult = document.getElementById('pilot-coach-recovery');
-  const recoveryUrl = document.getElementById('pilot-recovery-url');
+  const recoveryMessage = document.getElementById('pilot-recovery-message');
   const recoveryRecipient = document.getElementById('pilot-recovery-recipient');
   const recoveryCopyStatus = document.getElementById('pilot-recovery-copy-status');
+  const clientsSummary = document.getElementById('pilot-clients-summary');
+  const clientSearch = document.getElementById('pilot-client-search');
+  const clientEmpty = document.getElementById('pilot-client-empty');
   const routineEditor = document.getElementById('pilot-coach-routine');
   const routineHeading = document.getElementById('pilot-routine-title');
   const routineClose = document.getElementById('pilot-routine-close');
@@ -347,7 +386,7 @@
     coach.hidden = stage !== 'coach';
     retry.hidden = stage !== 'error';
     heading.textContent = {
-      onboarding: 'Configura tu cuenta',
+      onboarding: 'Un último paso',
       invite: 'Activa tu cuenta',
       'invite-with-session': 'Invitación a StrengthLab',
       'password-request': 'Recupera tu contraseña',
@@ -400,6 +439,12 @@
     return new URLSearchParams(location.hash.slice(1)).get('invitar');
   }
 
+  // Nombre que el entrenador escribió al invitar (solo para saludar; no se envía al servidor).
+  function inviteName() {
+    const name = (new URLSearchParams(location.hash.slice(1)).get('nombre') || '').trim();
+    return /^[\p{L}\p{M}\p{N} .'’-]{1,40}$/u.test(name) ? name : '';
+  }
+
   function readRecovery() {
     return new URLSearchParams(location.hash.slice(1)).get('recuperar');
   }
@@ -427,7 +472,12 @@
     if (inviteToken !== null) {
       root.classList.add('pilot-locked');
       if (user) show('invite-with-session', 'Ya tienes una sesión abierta. Ciérrala para usar esta invitación.');
-      else show('invite', 'Elige una contraseña de al menos 12 caracteres para entrar a tu registro.');
+      else {
+        show('invite', 'Tu entrenador te invitó a StrengthLab. Crea una contraseña y entra a tu plan.');
+        const name = inviteName();
+        if (name) heading.textContent = 'Hola, ' + name.split(' ')[0];
+        updatePasswordHint();
+      }
       return;
     }
     if (!user) {
@@ -448,7 +498,7 @@
       return;
     }
     if (!user.onboarded) {
-      show('onboarding', 'Elige el nombre que aparecerá en tu registro.');
+      show('onboarding', '¿Cómo te llamas? Así te saludará la app y te reconocerá tu entrenador.');
       onboarding.elements.username.focus();
       return;
     }
@@ -675,15 +725,32 @@
     }
   });
 
+  // Una sola contraseña, que se puede mostrar para revisarla antes de activar.
+  const invitePassword = acceptInvite.elements.password;
+  const invitePasswordToggle = acceptInvite.querySelector('.pilot-password-toggle');
+  const invitePasswordHint = document.getElementById('pilot-invite-hint');
+  function showInvitePassword(visible) {
+    invitePassword.type = visible ? 'text' : 'password';
+    invitePasswordToggle.textContent = visible ? 'Ocultar' : 'Mostrar';
+    invitePasswordToggle.setAttribute('aria-pressed', String(visible));
+  }
+  function updatePasswordHint() {
+    const missing = 12 - invitePassword.value.length;
+    invitePasswordHint.textContent = !invitePassword.value
+      ? 'Mínimo 12 caracteres. Una frase corta es fácil de recordar.'
+      : missing > 0 ? 'Te faltan ' + missing + (missing === 1 ? ' carácter.' : ' caracteres.') : 'Lista. Guárdala en un lugar seguro.';
+    invitePasswordHint.classList.toggle('is-ready', missing <= 0);
+  }
+  invitePasswordToggle.addEventListener('click', () => {
+    showInvitePassword(invitePassword.type === 'password');
+    invitePassword.focus();
+  });
+  invitePassword.addEventListener('input', updatePasswordHint);
+
   acceptInvite.addEventListener('submit', async event => {
     event.preventDefault();
-    const {password, repeatPassword} = acceptInvite.elements;
-    if (password.value !== repeatPassword.value) {
-      message.textContent = 'Las contraseñas deben coincidir.';
-      repeatPassword.focus();
-      return;
-    }
-    const submit = acceptInvite.querySelector('button');
+    const password = invitePassword;
+    const submit = acceptInvite.querySelector('button[type="submit"]');
     submit.disabled = true;
     try {
       const payload = await request('invite/accept', 'POST', {token: inviteToken, password: password.value});
@@ -700,7 +767,8 @@
       }
     } finally {
       password.value = '';
-      repeatPassword.value = '';
+      showInvitePassword(false);
+      updatePasswordHint();
       submit.disabled = false;
     }
   });
@@ -719,23 +787,39 @@
     showCurrentRoute();
   });
 
+  const firstName = client => (client.username || '').trim().split(/\s+/)[0];
+
+  // Mensaje listo para WhatsApp, para compartir o para copiar.
+  function fillShare(prefix, message) {
+    document.getElementById(prefix + '-message').value = message;
+    document.getElementById(prefix + '-whatsapp').href = 'https://wa.me/?text=' + encodeURIComponent(message);
+    document.getElementById('pilot-share-' + prefix.replace('pilot-', '')).hidden = typeof navigator.share !== 'function';
+  }
+
   function hideIssuedInvite() {
     issuedClientId = undefined;
-    inviteUrl.value = '';
+    inviteMessage.value = '';
+    inviteCopyStatus.textContent = '';
     inviteResult.hidden = true;
   }
 
   function showIssuedInvite(client, token) {
     const link = new URL(location.pathname, location.origin);
-    link.hash = new URLSearchParams({invitar: token}).toString();
+    const name = firstName(client);
+    link.hash = new URLSearchParams(client.username ? {invitar: token, nombre: client.username} : {invitar: token}).toString();
     issuedClientId = client.id;
-    inviteUrl.value = link.href;
+    document.getElementById('pilot-invite-ready').textContent = 'Invitación lista para ' + (client.username || client.email);
+    fillShare('pilot-invite', (name ? 'Hola ' + name + ', ' : 'Hola, ') +
+      'te invito a StrengthLab para que sigas tu plan y registres tus entrenamientos.\n\n' +
+      'Activa tu cuenta con este enlace (vence en 48 horas):\n' + link.href);
+    inviteCopyStatus.textContent = '';
     inviteResult.hidden = false;
+    document.getElementById('pilot-invite-ready').focus();
   }
 
   function hideIssuedRecovery() {
     recoveryClientId = undefined;
-    recoveryUrl.value = '';
+    recoveryMessage.value = '';
     recoveryRecipient.textContent = '';
     recoveryCopyStatus.textContent = '';
     recoveryResult.hidden = true;
@@ -743,13 +827,15 @@
 
   function showIssuedRecovery(client, token) {
     const link = new URL(location.pathname, location.origin);
+    const name = firstName(client);
     link.hash = new URLSearchParams({recuperar: token}).toString();
     recoveryClientId = client.id;
-    recoveryUrl.value = link.href;
-    recoveryRecipient.textContent = 'Vence en 60 minutos y solo se puede usar una vez. Compártelo con ' + client.email + '.';
+    recoveryRecipient.textContent = 'Enlace de recuperación para ' + (client.username || client.email);
+    fillShare('pilot-recovery', (name ? 'Hola ' + name + ', ' : 'Hola, ') +
+      'este es tu enlace para crear una nueva contraseña en StrengthLab (vence en 60 minutos):\n' + link.href);
     recoveryCopyStatus.textContent = '';
     recoveryResult.hidden = false;
-    document.getElementById('pilot-copy-recovery').focus();
+    recoveryRecipient.focus();
   }
 
   function clientStatus(status) {
@@ -769,55 +855,193 @@
     return button;
   }
 
+  const statusOrder = { active: 0, invited: 1, suspended: 2 };
+  const clientName = client => client.username || client.email;
+  const searchText = text => String(text).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  // Resumen de actividad por cliente (último entrenamiento y semana), pedido de a pocos.
+  const clientActivity = new Map();
+  let activityDay = '';
+  let activityQueue = [];
+  let activityRunning = 0;
+  let listedClients = [];
+
+  function moreActions(buttons) {
+    const more = document.createElement('details');
+    more.className = 'pilot-client-more';
+    const toggle = document.createElement('summary');
+    toggle.textContent = 'Más opciones';
+    const menu = document.createElement('div');
+    menu.className = 'pilot-client-more-menu';
+    menu.append(...buttons);
+    more.append(toggle, menu);
+    return more;
+  }
+
+  function activityText(summary, today) {
+    const since = summary.lastDate ? dayIndex(today) - dayIndex(summary.lastDate) : null;
+    const week = summary.week.planned ? ' · ' + summary.week.done + ' de ' + summary.week.planned + ' esta semana' : '';
+    if (!summary.logged) {
+      return summary.due.planned
+        ? { text: 'No registró ningún entrenamiento', attention: true }
+        : { text: 'Todavía no tiene entrenamientos', attention: false };
+    }
+    if (since === null) return { text: summary.logged + (summary.logged === 1 ? ' entrenamiento registrado' : ' entrenamientos registrados') + week, attention: false };
+    if (since > 7) return { text: 'Sin entrenar hace ' + since + ' días' + week, attention: true };
+    return { text: 'Entrenó ' + (since <= 0 ? 'hoy' : since === 1 ? 'ayer' : 'hace ' + since + ' días') + week, attention: false };
+  }
+
+  function showActivity(clientId) {
+    const item = clientList.querySelector('[data-client="' + CSS.escape(clientId) + '"]');
+    const entry = clientActivity.get(clientId);
+    if (!item || !entry) return;
+    const line = item.querySelector('.pilot-client-activity');
+    if (entry.failed) {
+      line.textContent = 'No pudimos revisar su actividad';
+      item.dataset.attention = 'false';
+    } else {
+      const { text, attention } = activityText(entry.summary, entry.today);
+      line.textContent = text;
+      item.dataset.attention = String(attention);
+    }
+    updateClientsSummary();
+  }
+
+  function rememberActivity(clientId, log) {
+    clientActivity.set(clientId, { summary: log.summary, today: log.today });
+    showActivity(clientId);
+  }
+
+  function pumpActivity() {
+    while (activityRunning < 3 && activityQueue.length) {
+      const clientId = activityQueue.shift();
+      const day = activityDay;
+      activityRunning++;
+      const params = new URLSearchParams({ clientId, today: day, summary: '1' });
+      request('coach/client-log?' + params).then(log => {
+        if (day === activityDay) rememberActivity(clientId, log);
+      }, error => {
+        if (isSessionChange(error)) lockAndReload();
+        else if (day === activityDay) {
+          clientActivity.set(clientId, { failed: true });
+          showActivity(clientId);
+        }
+      }).finally(() => {
+        activityRunning--;
+        pumpActivity();
+      });
+    }
+  }
+
+  function loadActivity(force) {
+    const today = isoDay(new Date());
+    if (force || today !== activityDay) clientActivity.clear();
+    activityDay = today;
+    activityQueue = listedClients.filter(client => client.status === 'active' && !clientActivity.has(client.id))
+      .map(client => client.id);
+    for (const client of listedClients) if (clientActivity.has(client.id)) showActivity(client.id);
+    pumpActivity();
+  }
+
+  function updateClientsSummary() {
+    const count = status => listedClients.filter(client => client.status === status).length;
+    const attention = clientList.querySelectorAll('[data-attention="true"]').length;
+    const parts = [listedClients.length + (listedClients.length === 1 ? ' cliente' : ' clientes')];
+    if (attention) parts.push(attention + (attention === 1 ? ' necesita' : ' necesitan') + ' atención');
+    if (count('invited')) parts.push(count('invited') + (count('invited') === 1 ? ' invitación pendiente' : ' invitaciones pendientes'));
+    if (count('suspended')) parts.push(count('suspended') + (count('suspended') === 1 ? ' suspendido' : ' suspendidos'));
+    clientsSummary.textContent = listedClients.length ? parts.join(' · ') : '';
+  }
+
+  function filterClients() {
+    const query = searchText(clientSearch.value.trim());
+    let shown = 0;
+    for (const item of clientList.children) {
+      item.hidden = Boolean(query) && !item.dataset.search.includes(query);
+      if (!item.hidden) shown++;
+    }
+    clientEmpty.querySelector('span').textContent = clientSearch.value.trim();
+    clientEmpty.hidden = !query || shown > 0;
+  }
+
   function renderClients(clients) {
-    const rows = clients.map(client => {
+    listedClients = clients.slice().sort((a, b) => (statusOrder[a.status] ?? 3) - (statusOrder[b.status] ?? 3) ||
+      clientName(a).localeCompare(clientName(b), 'es', { sensitivity: 'base' }));
+    const rows = listedClients.map(client => {
       const item = document.createElement('li');
+      item.className = 'pilot-client';
+      item.dataset.client = client.id;
+      item.dataset.status = client.status;
+      item.dataset.search = searchText(clientName(client) + ' ' + client.email);
+      const top = document.createElement('div');
+      top.className = 'pilot-client-top';
       const identity = document.createElement('div');
-      const name = document.createElement('strong');
-      const status = document.createElement('span');
-      name.textContent = client.username || client.email;
       identity.className = 'pilot-client-identity';
+      const name = document.createElement('strong');
+      name.textContent = clientName(client);
       identity.append(name);
       if (client.username) {
         const email = document.createElement('span');
         email.textContent = client.email;
         identity.append(email);
       }
+      const status = document.createElement('span');
       status.textContent = clientStatus(client.status);
       status.className = 'pilot-client-status';
       status.dataset.status = client.status;
-      identity.append(status);
+      top.append(identity, status);
+
+      const facts = document.createElement('p');
+      facts.className = 'pilot-client-facts';
+      const activity = document.createElement('span');
+      activity.className = 'pilot-client-activity';
+      activity.textContent = client.status === 'invited' ? 'Aún no activa su cuenta'
+        : client.status === 'suspended' ? 'No puede entrar a la app' : 'Revisando su actividad…';
       const unlocked = document.createElement('span');
       unlocked.className = 'pilot-client-unlock';
       unlocked.dataset.client = client.id;
       unlocked.textContent = unlockedText(client.unlocked);
-      identity.append(unlocked);
-      if (client.status === 'active' && client.passwordRequested) {
-        const passwordRequested = document.createElement('span');
-        passwordRequested.className = 'pilot-password-requested';
-        passwordRequested.textContent = 'Solicitó recuperar su contraseña';
-        identity.append(passwordRequested);
+      facts.append(activity, unlocked);
+      item.append(top, facts);
+
+      const passwordRequested = client.status === 'active' && client.passwordRequested;
+      if (passwordRequested) {
+        const note = document.createElement('p');
+        note.className = 'pilot-password-requested';
+        note.textContent = 'Pidió recuperar su contraseña';
+        item.append(note);
       }
+
+      const recovery = () => clientAction('Enviar enlace de recuperación', client.email, button => issueRecovery(client, button));
+      const access = () => clientAction(client.status === 'suspended' ? 'Reactivar acceso' : 'Suspender acceso', client.email,
+        button => changeAccess(client, client.status === 'suspended', button));
+      const main = [];
+      const extra = [];
+      if (client.status === 'active') {
+        main.push(clientAction('Ver registros', client.email, button => openLog(client, button)),
+          clientAction('Asignar rutina', client.email, button => openRoutine(client, button)));
+        (passwordRequested ? main : extra).push(recovery());
+        extra.push(access());
+      } else if (client.status === 'invited') {
+        main.push(clientAction('Asignar rutina', client.email, button => openRoutine(client, button)),
+          clientAction('Nuevo enlace de invitación', client.email, button => reissue(client, button)));
+        extra.push(access());
+      } else {
+        main.push(clientAction('Ver registros', client.email, button => openLog(client, button)), access());
+      }
+      main[0].classList.add('is-primary');
       const actions = document.createElement('div');
       actions.className = 'pilot-client-actions';
-      actions.append(clientAction('Asignar rutina', client.email, button => openRoutine(client, button)));
-      if (client.status === 'active' || client.status === 'suspended') {
-        actions.append(clientAction('Ver registros', client.email, button => openLog(client, button)));
-      }
-      if (client.status === 'invited') {
-        actions.append(clientAction('Generar otro enlace', client.email, button => reissue(client, button)));
-      }
-      if (client.status === 'active') {
-        actions.append(clientAction('Generar enlace de recuperación', client.email, button => issueRecovery(client, button)));
-      }
-      if (client.status === 'active' || client.status === 'invited' || client.status === 'suspended') {
-        const active = client.status === 'suspended';
-        actions.append(clientAction(active ? 'Reactivar acceso' : 'Suspender acceso', client.email, button => changeAccess(client, active, button)));
-      }
-      item.append(identity, actions);
+      actions.append(...main);
+      if (extra.length) actions.append(moreActions(extra));
+      item.append(actions);
       return item;
     });
     clientList.replaceChildren(...rows);
+    clientSearch.closest('label').hidden = listedClients.length < 6;
+    if (clientSearch.closest('label').hidden) clientSearch.value = '';
+    filterClients();
+    updateClientsSummary();
+    loadActivity(false);
   }
 
   function routineRows() {
@@ -1731,6 +1955,7 @@
       if (ticket !== logTicket) return;
       logStatus.textContent = '';
       logData = log;
+      rememberActivity(logClient.id, log);
       renderLogSummary(log);
       logSessions.hidden = !log.sessions.length;
       showMoreSessions();
@@ -2051,7 +2276,8 @@
         hideIssuedRecovery();
       }
       renderClients(clients);
-      coachStatus.textContent = successMessage || (clients.length ? '' : 'Todavía no tienes clientes.');
+      coachStatus.textContent = successMessage || (clients.length ? '' : 'Todavía no tienes clientes. Invita al primero.');
+      if (!clients.length && inviteResult.hidden && coachInvite.hidden) showInviteForm(true);
     } catch (error) {
       if (user?.role !== 'coach' || refresh !== clientRefresh) return;
       if (isSessionChange(error)) lockAndReload();
@@ -2071,29 +2297,49 @@
       await action();
     } catch (error) {
       if (isSessionChange(error)) lockAndReload();
-      else coachStatus.textContent = error.code === 'client_exists'
+      else coachStatus.textContent = error.code === 'email_exists' || error.code === 'client_exists'
         ? 'Este correo ya está en la lista de clientes.'
-        : failureMessage;
+        : error.code === 'invalid_username'
+          ? 'Revisa el nombre: de 2 a 40 letras, sin símbolos.'
+          : failureMessage;
     } finally {
       button.disabled = false;
     }
   }
 
+  function showInviteForm(open) {
+    coachInvite.hidden = !open;
+    inviteOpen.setAttribute('aria-expanded', String(open));
+    if (open) {
+      hideIssuedInvite();
+      coachInvite.elements.name.focus();
+    }
+  }
+  inviteOpen.addEventListener('click', () => showInviteForm(coachInvite.hidden));
+  document.getElementById('pilot-invite-cancel').addEventListener('click', () => {
+    coachInvite.reset();
+    coachStatus.textContent = '';
+    showInviteForm(false);
+    inviteOpen.focus();
+  });
+
   coachInvite.addEventListener('submit', event => {
     event.preventDefault();
-    const {email, template} = coachInvite.elements;
-    coachAction(coachInvite.querySelector('button'), async () => {
-      const {client, token} = await request('coach/invite', 'POST', {email: email.value.trim(), template: template.value});
-      showIssuedInvite(client, token);
+    const {name, email, template} = coachInvite.elements;
+    coachAction(coachInvite.querySelector('button[type="submit"]'), async () => {
+      const {client, token} = await request('coach/invite', 'POST',
+        {name: name.value.trim(), email: email.value.trim(), template: template.value});
       coachInvite.reset();
-      await refreshClients('Invitación creada para ' + client.email + '.');
-    }, 'No pudimos crear la invitación. Revisa el correo e inténtalo de nuevo.');
+      showInviteForm(false);
+      showIssuedInvite(client, token);
+      await refreshClients('Invitación creada para ' + clientName(client) + '.');
+    }, 'No pudimos crear la invitación. Revisa el nombre y el correo e inténtalo de nuevo.');
   });
 
   function changeAccess(client, active, button) {
     const question = active
-      ? '¿Reactivar el acceso de ' + client.email + '?'
-      : '¿Suspender el acceso de ' + client.email + '? Su registro se conservará.';
+      ? '¿Reactivar el acceso de ' + clientName(client) + '?'
+      : '¿Suspender el acceso de ' + clientName(client) + '? Su registro se conservará.';
     if (!window.confirm(question)) return;
     coachAction(button, async () => {
       await request('coach/access', 'POST', {clientId: client.id, active});
@@ -2104,11 +2350,11 @@
   }
 
   function reissue(client, button) {
-    if (!window.confirm('¿Generar otro enlace para ' + client.email + '? El enlace anterior dejará de funcionar.')) return;
+    if (!window.confirm('¿Crear un nuevo enlace de invitación para ' + clientName(client) + '? El anterior dejará de funcionar.')) return;
     coachAction(button, async () => {
       const {client: updated, token} = await request('coach/reissue', 'POST', {clientId: client.id});
       showIssuedInvite(updated, token);
-      await refreshClients('Nueva invitación creada para ' + updated.email + '.');
+      await refreshClients('Nueva invitación creada para ' + clientName(updated) + '.');
     }, 'No pudimos generar otro enlace. Actualiza la lista e inténtalo de nuevo.');
   }
 
@@ -2116,26 +2362,44 @@
     coachAction(button, async () => {
       const {client: updated, token} = await request('coach/password-link', 'POST', {clientId: client.id});
       showIssuedRecovery(updated, token);
-      await refreshClients('Enlace de recuperación generado para ' + updated.email + '.');
+      await refreshClients('Enlace de recuperación listo para ' + clientName(updated) + '.');
     }, 'No pudimos generar el enlace. Actualiza la lista e inténtalo de nuevo.');
   }
 
-  coachRetry.addEventListener('click', () => refreshClients());
-  async function copyCoachLink(input, status) {
+  coachRetry.addEventListener('click', () => {
+    clientActivity.clear();
+    refreshClients();
+  });
+  clientSearch.addEventListener('input', filterClients);
+  async function copyCoachMessage(field, status) {
     try {
-      await navigator.clipboard.writeText(input.value);
-      status.textContent = 'Enlace copiado.';
+      await navigator.clipboard.writeText(field.value);
+      status.textContent = 'Mensaje copiado. Pégalo en el chat con tu cliente.';
     } catch {
-      input.focus();
-      input.select();
-      status.textContent = 'Selecciona y copia el enlace.';
+      field.focus();
+      field.select();
+      status.textContent = 'Selecciona el mensaje y cópialo.';
     }
   }
-  document.getElementById('pilot-copy-invite').addEventListener('click', () => {
-    copyCoachLink(inviteUrl, coachStatus);
+  async function shareCoachMessage(field, status) {
+    try {
+      await navigator.share({ text: field.value });
+      status.textContent = '';
+    } catch (error) {
+      if (error?.name !== 'AbortError') copyCoachMessage(field, status);
+    }
+  }
+  document.getElementById('pilot-copy-invite').addEventListener('click', () => copyCoachMessage(inviteMessage, inviteCopyStatus));
+  document.getElementById('pilot-share-invite').addEventListener('click', () => shareCoachMessage(inviteMessage, inviteCopyStatus));
+  document.getElementById('pilot-copy-recovery').addEventListener('click', () => copyCoachMessage(recoveryMessage, recoveryCopyStatus));
+  document.getElementById('pilot-share-recovery').addEventListener('click', () => shareCoachMessage(recoveryMessage, recoveryCopyStatus));
+  document.getElementById('pilot-invite-done').addEventListener('click', () => {
+    hideIssuedInvite();
+    inviteOpen.focus();
   });
-  document.getElementById('pilot-copy-recovery').addEventListener('click', () => {
-    copyCoachLink(recoveryUrl, recoveryCopyStatus);
+  document.getElementById('pilot-recovery-done').addEventListener('click', () => {
+    hideIssuedRecovery();
+    inviteOpen.focus();
   });
 
   onboarding.addEventListener('submit', async event => {
