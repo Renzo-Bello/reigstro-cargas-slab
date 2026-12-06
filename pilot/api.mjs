@@ -1,5 +1,5 @@
 import { demoAccounts } from './fixtures.mjs';
-import { clientLogView, dayNumber } from './client-log.mjs';
+import { clientLogView, dayNumber, exerciseHistory, planDay } from './client-log.mjs';
 
 const encoder = new TextEncoder();
 const sessionSeconds = 7 * 24 * 60 * 60;
@@ -482,8 +482,8 @@ async function onboard(request, env, url) {
 }
 
 // El cliente envía el plan sin los meses bloqueados: se guarda lo suyo y se
-// conservan intactos los días bloqueados que ya preparó el entrenador.
-async function clientPlanValue(db, user, key, value, version) {
+// conservan intactos los días bloqueados que ya preparó el entrenador (`current`).
+function clientPlanValue(user, key, value, current) {
   const quarter = planQuarter(key);
   const months = readUnlocked(user.unlocked);
   if (!quarter || months >= maxUnlockMonths) return value;
@@ -493,19 +493,13 @@ async function clientPlanValue(db, user, key, value, version) {
   for (const [entryKey, entry] of Object.entries(incoming)) {
     if (!lockedEntry(quarter, entryKey, months)) merged[entryKey] = entry;
   }
-  if (version > 0) {
-    const current = await db.prepare(`
-      SELECT value FROM pilot_state WHERE user_id = ? AND key = ? AND version = ?
-    `).bind(user.id, key, version).first();
-    if (!current) throw new ApiError(409, 'state_conflict', 'El registro cambió en otra sesión.');
-    for (const [entryKey, entry] of Object.entries(planObject(current.value) || {})) {
-      if (lockedEntry(quarter, entryKey, months)) merged[entryKey] = entry;
-    }
+  for (const [entryKey, entry] of Object.entries(planObject(current?.value) || {})) {
+    if (lockedEntry(quarter, entryKey, months)) merged[entryKey] = entry;
   }
   return JSON.stringify(merged);
 }
 
-async function putState(request, env, url) {
+async function putState(request, env, url, ctx) {
   const db = env.DB;
   const user = await requireSession(request, db, url, 'client');
   const { key, value, version } = await readJson(request, maxRequestBytes);
@@ -517,7 +511,13 @@ async function putState(request, env, url) {
   if (key === unlockKey) {
     throw new ApiError(403, 'state_forbidden', 'Este ajuste lo cambia tu entrenador.');
   }
-  const stored = await clientPlanValue(db, user, key, value, version);
+  // De un plan se lee lo guardado: conserva los meses bloqueados y dice qué días empezó o terminó.
+  const planKey = planQuarter(key) > 0;
+  const current = planKey && version > 0 ? await db.prepare(`
+    SELECT value FROM pilot_state WHERE user_id = ? AND key = ? AND version = ?
+  `).bind(user.id, key, version).first() : null;
+  if (planKey && version > 0 && !current) throw new ApiError(409, 'state_conflict', 'El registro cambió en otra sesión.');
+  const stored = clientPlanValue(user, key, value, current);
   if (encoder.encode(stored).byteLength > maxValueBytes) {
     throw new ApiError(413, 'state_too_large', 'El registro es demasiado grande para guardar.');
   }
@@ -537,6 +537,7 @@ async function putState(request, env, url) {
     await requireSession(request, db, url, 'client');
     throw new ApiError(409, 'state_conflict', 'El registro cambió en otra sesión.');
   }
+  if (planKey) await recordNotices(env, url, ctx, user.id, sessionNotices(key, current?.value, stored));
   return json({ version: result.version });
 }
 
@@ -603,7 +604,7 @@ function routineSlot(input) {
     throw invalid('invalid_routine_slot', 'Selecciona el modo, trimestre, mes, semana y día.');
   }
   const key = 'slab-registro-plan' + (quarter > 1 ? '-t' + quarter : '') + (mode === 'casa' ? '-casa' : '');
-  return { clientId, key, dayKey: `m${month}w${week}d${day}` };
+  return { clientId, key, dayKey: `m${month}w${week}d${day}`, slot: { mode, quarter, month, week, day } };
 }
 
 function hasEntry(value) {
@@ -625,33 +626,57 @@ function canEditRoutine(plan, dayKey) {
   });
 }
 
+// Un ejercicio del plan tal como lo edita el entrenador.
+function routineExercise(exercise) {
+  const targets = (Array.isArray(exercise.series) ? exercise.series : []).filter(Boolean).map(set => ({
+    reps: set?.targetReps || '', weight: set?.targetPeso || '', rpe: set?.rpe || '', type: set?.coachType || '',
+  }));
+  const first = targets[0] || { reps: '', weight: '', rpe: '', type: '' };
+  const view = {
+    name: exercise.nombre,
+    sets: targets.length || boundedInteger(exercise.sets, 12) || 1,
+    reps: first.reps,
+    weight: first.weight,
+    rpe: first.rpe,
+    effort: exercise.coachEffort === 'rir' ? 'rir' : 'rpe',
+    rest: exercise.coachRest ? String(exercise.coachRest) : '',
+    note: exercise.coachNote || '',
+    tipo: exercise.coachTipo || '',
+    rir: exercise.coachRir || '',
+  };
+  // Series con metas distintas (Top set de 6, back off de 6–8; RIR 1, 2): se devuelven una a una.
+  if (targets.some(set => set.reps !== first.reps || set.weight !== first.weight || set.rpe !== first.rpe || set.type !== first.type)) {
+    view.series = targets;
+  }
+  return view;
+}
+
+const namedExercises = list => (Array.isArray(list) ? list : []).filter(exercise => exercise && hasEntry(exercise.nombre));
+
 function routineView(plan, dayKey, version) {
   const editable = canEditRoutine(plan, dayKey);
-  const exercises = editable ? (plan[dayKey] || []).filter(exercise => hasEntry(exercise.nombre)).map(exercise => {
-    const targets = (exercise.series || []).map(set => ({
-      reps: set?.targetReps || '', weight: set?.targetPeso || '', rpe: set?.rpe || '', type: set?.coachType || '',
-    }));
-    const first = targets[0] || { reps: '', weight: '', rpe: '', type: '' };
-    const view = {
-      name: exercise.nombre,
-      sets: targets.length || boundedInteger(exercise.sets, 12) || 1,
-      reps: first.reps,
-      weight: first.weight,
-      rpe: first.rpe,
-      effort: exercise.coachEffort === 'rir' ? 'rir' : 'rpe',
-      rest: exercise.coachRest ? String(exercise.coachRest) : '',
-      note: exercise.coachNote || '',
-      tipo: exercise.coachTipo || '',
-      rir: exercise.coachRir || '',
-    };
-    // Series con metas distintas (Top set de 6, back off de 6–8; RIR 1, 2): se devuelven una a una.
-    if (targets.some(set => set.reps !== first.reps || set.weight !== first.weight || set.rpe !== first.rpe || set.type !== first.type)) {
-      view.series = targets;
-    }
-    return view;
-  }) : [];
+  const exercises = editable ? namedExercises(plan[dayKey]).map(routineExercise) : [];
   const title = editable && typeof plan[dayKey + '_title'] === 'string' ? plan[dayKey + '_title'] : '';
   return { exercises, title, version, editable };
+}
+
+// El mismo día de la semana anterior más cercana que tenga rutina (dentro del trimestre),
+// para copiarla a un día vacío. Solo lo que pautó el entrenador: los ejercicios y las
+// series que sumó el cliente no se copian.
+function previousRoutine(plan, { month, week, day }) {
+  for (let index = (month - 1) * 4 + week - 2; index >= 0; index--) {
+    const m = Math.floor(index / 4) + 1;
+    const w = index % 4 + 1;
+    const exercises = namedExercises(plan[`m${m}w${w}d${day}`]).filter(exercise => exercise.assigned).map(exercise => ({
+      ...exercise,
+      series: (Array.isArray(exercise.series) ? exercise.series : []).filter(set => set?.assigned && hasEntry(set.targetReps)),
+    })).filter(exercise => exercise.series.length).map(routineExercise);
+    if (exercises.length) {
+      const title = plan[`m${m}w${w}d${day}_title`];
+      return { month: m, week: w, title: typeof title === 'string' ? title : '', exercises };
+    }
+  }
+  return null;
 }
 
 // Igual que pilot/rutina-excel.js: "8–12", "12–25/lado", "30 s", "20–40 s/lado",
@@ -937,10 +962,23 @@ async function coachRoutine(request, env, url) {
   if (!tokenHash) throw sessionRequired();
   const reading = request.method === 'GET';
   const input = reading ? Object.fromEntries(url.searchParams) : await readJson(request, 65536);
-  const { clientId, key, dayKey } = routineSlot(input);
-  const { coach, stored } = await coachRoutineContext(request, db, tokenHash, clientId, key);
+  const { clientId, key, dayKey, slot } = routineSlot(input);
+  // Al abrir un día llega también lo que registró el cliente, para sugerir los pesos.
+  const [{ coach, stored }, logState] = await Promise.all([
+    coachRoutineContext(request, db, tokenHash, clientId, key),
+    reading ? clientLogState(db, tokenHash, clientId) : null,
+  ]);
   const { plan, version } = parseClientPlan(stored);
-  if (reading) return json(routineView(plan, dayKey, version));
+  if (reading) {
+    const view = routineView(plan, dayKey, version);
+    if (!view.editable) return json(view);
+    const today = url.searchParams.get('today');
+    return json({
+      ...view,
+      previous: previousRoutine(plan, slot),
+      history: exerciseHistory(logState ?? {}, slot, dayNumber(today) === null ? undefined : today),
+    });
+  }
   if (!canEditRoutine(plan, dayKey)) {
     throw new ApiError(409, 'routine_logged', 'Este día ya tiene un entrenamiento registrado.');
   }
@@ -976,20 +1014,27 @@ async function coachRoutine(request, env, url) {
 
 // Ficha del cliente: lo que registró en cada entrenamiento frente a lo pautado.
 // `today` es la fecha local del entrenador, para contar la semana y los días sin entrenar.
-async function coachClientLog(request, env, url) {
-  const db = env.DB;
-  const coach = await requireSession(request, db, url, 'coach');
-  const clientId = readClientId(url.searchParams.get('clientId'));
-  const today = url.searchParams.get('today');
+// Lo que necesita la ficha del cliente: planes, fechas de inicio, días y meses visibles.
+// null si el cliente no existe o la sesión no es del entrenador.
+async function clientLogState(db, tokenHash, clientId) {
   const { results } = await db.prepare(`
     SELECT client.id, state.key, state.value FROM pilot_users client
     LEFT JOIN pilot_state state ON state.user_id = client.id AND (
       state.key LIKE 'slab-registro-plan%' OR state.key LIKE 'slab-start-date%' OR
       state.key IN ('${trainingDaysKey}', '${unlockKey}'))
     WHERE client.id = ? AND client.role = 'client' AND ${activeCoachSession}
-  `).bind(clientId, coach.token_hash).all();
-  if (!results.length) throw new ApiError(404, 'client_not_found', 'No encontramos esa cuenta.');
-  const state = Object.fromEntries(results.filter(row => row.key !== null).map(row => [row.key, row.value]));
+  `).bind(clientId, tokenHash).all();
+  if (!results.length) return null;
+  return Object.fromEntries(results.filter(row => row.key !== null).map(row => [row.key, row.value]));
+}
+
+async function coachClientLog(request, env, url) {
+  const db = env.DB;
+  const coach = await requireSession(request, db, url, 'coach');
+  const clientId = readClientId(url.searchParams.get('clientId'));
+  const today = url.searchParams.get('today');
+  const state = await clientLogState(db, coach.token_hash, clientId);
+  if (!state) throw new ApiError(404, 'client_not_found', 'No encontramos esa cuenta.');
   const log = clientLogView(state, dayNumber(today) === null ? undefined : today);
   // La lista de clientes solo necesita el resumen (último entrenamiento y semana).
   return json(url.searchParams.get('summary') === '1' ? { today: log.today, summary: log.summary } : log);
@@ -1116,7 +1161,7 @@ async function coachAccess(request, env, url) {
   return json({ client: await getClient(db, coach, id) });
 }
 
-async function acceptInvite(request, env, url) {
+async function acceptInvite(request, env, url, ctx) {
   const db = env.DB;
   const { token, password } = await readJson(request);
   const rejected = new ApiError(410, 'invalid_invite', 'El enlace venció o ya no está disponible. Solicita un nuevo enlace.');
@@ -1131,7 +1176,7 @@ async function acceptInvite(request, env, url) {
   if (!user) throw rejected;
   const salt = randomHex(16);
   const passwordHash = await hashPassword(password, salt);
-  return issueSession(request, db, url, {
+  const response = await issueSession(request, db, url, {
     id: user.id, password_salt: salt, auth_epoch: user.auth_epoch + 1,
   }, rejected, [
     db.prepare(`
@@ -1147,7 +1192,296 @@ async function acceptInvite(request, env, url) {
       DELETE FROM pilot_invites WHERE user_id = ? AND token_hash = ?
       AND EXISTS (SELECT 1 FROM pilot_users WHERE id = ? AND password_salt = ?)
     `).bind(user.id, inviteHash, user.id, salt),
+    // Aviso para el entrenador: solo si la cuenta quedó activa con esta contraseña.
+    db.prepare(`
+      INSERT OR IGNORE INTO pilot_events (client_id, kind, detail, dedupe, created_at)
+      SELECT id, 'joined', '{}', 'joined', unixepoch() FROM pilot_users
+      WHERE id = ? AND password_salt = ? AND status = 'active'
+    `).bind(user.id, salt),
   ]);
+  later(ctx, deliverNotices(db, url));
+  return response;
+}
+
+/* ── Avisos para el entrenador: altas y entrenamientos, en el panel y en su teléfono ── */
+const maxNotices = 30;
+const noticeDays = 90;
+const dayKeyPattern = /^m([1-3])w([1-4])d([1-5])$/;
+
+// Tareas que siguen después de responder (enviar avisos). En el servidor local corren solas.
+function later(ctx, task) {
+  const guarded = task.catch(error => console.error('StrengthLab coach notice failed', error?.name));
+  ctx?.waitUntil?.(guarded);
+}
+
+// Días que el cliente empezó o terminó con este cambio del plan.
+function sessionNotices(key, before, after) {
+  const quarter = planQuarter(key);
+  const mode = key.endsWith('-casa') ? 'casa' : 'gimnasio';
+  const previous = planObject(before) || {};
+  const plan = planObject(after) || {};
+  const notices = [];
+  for (const dayKey of Object.keys(plan)) {
+    const match = dayKeyPattern.exec(dayKey);
+    if (!match) continue;
+    const now = planDay(plan, dayKey);
+    if (now.status === 'none') continue;
+    const was = planDay(previous, dayKey).status;
+    const finished = now.status === 'complete' && was !== 'complete';
+    if (was !== 'none' && !finished) continue;
+    const id = quarter + '-' + dayKey + '-' + mode;
+    notices.push({
+      kind: finished ? 'session_finished' : 'session_started',
+      dedupe: (finished ? 'finish:' : 'start:') + id,
+      detail: {
+        month: (quarter - 1) * 3 + Number(match[1]), week: Number(match[2]), day: Number(match[3]), mode,
+        title: now.title, exercises: now.exercises.length, done: now.exercises.filter(exercise => exercise.hecho).length,
+      },
+    });
+  }
+  // Un respaldo o una migración traen muchos días de golpe: no son entrenamientos de ahora.
+  return notices.length > 2 ? [] : notices;
+}
+
+async function recordNotices(env, url, ctx, clientId, notices) {
+  if (!notices.length) return;
+  const db = env.DB;
+  try {
+    await db.batch([
+      ...notices.map(notice => db.prepare(`
+        INSERT OR IGNORE INTO pilot_events (client_id, kind, detail, dedupe, created_at) VALUES (?, ?, ?, ?, unixepoch())
+      `).bind(clientId, notice.kind, JSON.stringify(notice.detail), notice.dedupe)),
+      db.prepare(`DELETE FROM pilot_events WHERE created_at < unixepoch() - ${noticeDays * 86400}`),
+    ]);
+  } catch (error) {
+    // El registro del cliente ya quedó guardado: un aviso que falla no lo deshace.
+    console.error('StrengthLab coach notice not recorded', error?.name);
+    return;
+  }
+  later(ctx, deliverNotices(db, url));
+}
+
+function noticeText(kind, name, detail) {
+  if (kind === 'joined') return { title: name + ' activó su cuenta', body: 'Ya puede entrar a su plan de entrenamiento.' };
+  const place = ['Mes ' + detail.month, 'Semana ' + detail.week, 'Día ' + detail.day];
+  if (detail.title) place.push(detail.title);
+  if (detail.mode === 'casa') place.push('Casa');
+  if (kind === 'session_started') return { title: name + ' empezó a entrenar', body: place.join(' · ') };
+  return {
+    title: name + ' terminó su entrenamiento',
+    body: place.join(' · ') + (detail.exercises ? ' · ' + detail.done + ' de ' + detail.exercises + ' ejercicios' : ''),
+  };
+}
+
+function parseDetail(value) {
+  const detail = planObject(value);
+  return detail || {};
+}
+
+// Novedades del panel (las últimas 30) y hasta dónde las vio el entrenador.
+async function coachEvents(request, env, url) {
+  const db = env.DB;
+  const coach = await requireSession(request, db, url, 'coach');
+  if (request.method === 'PUT') {
+    const { seen } = await readJson(request);
+    if (!Number.isSafeInteger(seen) || seen < 0) throw invalid('invalid_seen', 'Indica el último aviso visto.');
+    await db.prepare(`
+      INSERT INTO pilot_state (user_id, key, value, version) VALUES (?, 'coach-events-seen', ?, 1)
+      ON CONFLICT (user_id, key) DO UPDATE SET value = excluded.value, version = pilot_state.version + 1
+      WHERE CAST(pilot_state.value AS INTEGER) < CAST(excluded.value AS INTEGER)
+    `).bind(coach.id, String(seen)).run();
+    return json({ seen });
+  }
+  const [{ results }, seenRow] = await Promise.all([
+    db.prepare(`
+      SELECT event.id, event.client_id, event.kind, event.detail, event.created_at, client.username, client.email
+      FROM pilot_events event JOIN pilot_users client ON client.id = event.client_id
+      WHERE ${activeCoachSession} ORDER BY event.id DESC LIMIT ${maxNotices}
+    `).bind(coach.token_hash).all(),
+    db.prepare(`SELECT value FROM pilot_state WHERE user_id = ? AND key = 'coach-events-seen'`).bind(coach.id).first(),
+  ]);
+  return json({
+    events: results.map(row => ({
+      id: row.id, clientId: row.client_id, kind: row.kind, at: row.created_at,
+      name: row.username || row.email, detail: parseDetail(row.detail),
+    })),
+    seen: Number(seenRow?.value) || 0,
+  });
+}
+
+/* ── Notificaciones push (Web Push con VAPID, RFC 8291/8292) ── */
+// Solo servicios de avisos conocidos: el servidor nunca envía a otras direcciones.
+const pushHosts = /^(?:fcm\.googleapis\.com|android\.googleapis\.com|updates\.push\.services\.mozilla\.com|(?:[a-z0-9-]+\.)*push\.apple\.com|(?:[a-z0-9-]+\.)*notify\.windows\.com)$/;
+const maxPushDevices = 10;
+
+function base64url(bytes) {
+  let binary = '';
+  for (const byte of new Uint8Array(bytes)) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function base64urlBytes(text) {
+  if (typeof text !== 'string' || !/^[A-Za-z0-9_-]{1,256}={0,2}$/.test(text)) return null;
+  const clean = text.replace(/=+$/, '');
+  try {
+    const binary = atob(clean.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((clean.length + 3) % 4));
+    return Uint8Array.from(binary, character => character.charCodeAt(0));
+  } catch {
+    return null;
+  }
+}
+
+function concatBytes(...parts) {
+  const result = new Uint8Array(parts.reduce((total, part) => total + part.length, 0));
+  let offset = 0;
+  for (const part of parts) {
+    result.set(part, offset);
+    offset += part.length;
+  }
+  return result;
+}
+
+// Par de claves del servidor para firmar los avisos: se crea la primera vez y se guarda.
+async function vapidKeys(db) {
+  const read = async () => {
+    const row = await db.prepare(`SELECT value FROM pilot_settings WHERE key = 'vapid'`).first();
+    return row ? JSON.parse(row.value) : null;
+  };
+  const saved = await read();
+  if (saved) return saved;
+  const pair = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+  const keys = {
+    publicKey: base64url(await crypto.subtle.exportKey('raw', pair.publicKey)),
+    privateJwk: await crypto.subtle.exportKey('jwk', pair.privateKey),
+  };
+  await db.prepare(`INSERT OR IGNORE INTO pilot_settings (key, value) VALUES ('vapid', ?)`).bind(JSON.stringify(keys)).run();
+  return read();
+}
+
+async function vapidAuthorization(keys, endpoint, subject) {
+  const part = value => base64url(encoder.encode(JSON.stringify(value)));
+  const unsigned = part({ typ: 'JWT', alg: 'ES256' }) + '.' +
+    part({ aud: new URL(endpoint).origin, exp: nowSeconds() + 12 * 60 * 60, sub: subject });
+  const key = await crypto.subtle.importKey('jwk', keys.privateJwk, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
+  const signature = await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, key, encoder.encode(unsigned));
+  return `vapid t=${unsigned}.${base64url(signature)}, k=${keys.publicKey}`;
+}
+
+async function hkdf(salt, secret, info, length) {
+  const key = await crypto.subtle.importKey('raw', secret, 'HKDF', false, ['deriveBits']);
+  return new Uint8Array(await crypto.subtle.deriveBits({ name: 'HKDF', hash: 'SHA-256', salt, info }, key, length * 8));
+}
+
+// Cifra el aviso (aes128gcm) para que solo lo lea el teléfono suscrito.
+export async function encryptPush(subscription, plaintext) {
+  const clientKey = base64urlBytes(subscription.p256dh);
+  const authSecret = base64urlBytes(subscription.auth);
+  const local = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']);
+  const localKey = new Uint8Array(await crypto.subtle.exportKey('raw', local.publicKey));
+  const remote = await crypto.subtle.importKey('raw', clientKey, { name: 'ECDH', namedCurve: 'P-256' }, false, []);
+  const shared = new Uint8Array(await crypto.subtle.deriveBits({ name: 'ECDH', public: remote }, local.privateKey, 256));
+  const secret = await hkdf(authSecret, shared, concatBytes(encoder.encode('WebPush: info\0'), clientKey, localKey), 32);
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const contentKey = await hkdf(salt, secret, encoder.encode('Content-Encoding: aes128gcm\0'), 16);
+  const nonce = await hkdf(salt, secret, encoder.encode('Content-Encoding: nonce\0'), 12);
+  const key = await crypto.subtle.importKey('raw', contentKey, 'AES-GCM', false, ['encrypt']);
+  const sealed = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv: nonce }, key,
+    concatBytes(plaintext, new Uint8Array([2]))));
+  const header = new Uint8Array(21);
+  header.set(salt);
+  new DataView(header.buffer).setUint32(16, 4096);
+  header[20] = localKey.length;
+  return concatBytes(header, localKey, sealed);
+}
+
+// Envía los avisos pendientes de la última hora a los teléfonos del entrenador.
+async function deliverNotices(db, url) {
+  const { results: notices } = await db.prepare(`
+    UPDATE pilot_events SET pushed_at = unixepoch()
+    WHERE pushed_at IS NULL AND created_at > unixepoch() - 3600
+    RETURNING id, client_id, kind, detail
+  `).all();
+  if (!notices.length) return;
+  const { results: devices } = await db.prepare(`
+    SELECT device.endpoint, device.p256dh, device.auth FROM pilot_push_subscriptions device
+    JOIN pilot_users account ON account.id = device.user_id
+    WHERE account.role = 'coach' AND account.status = 'active'
+  `).all();
+  if (!devices.length) return;
+  const ids = [...new Set(notices.map(notice => notice.client_id))];
+  const { results: clients } = await db.prepare(`
+    SELECT id, username, email FROM pilot_users WHERE id IN (${ids.map(() => '?').join(', ')})
+  `).bind(...ids).all();
+  const names = new Map(clients.map(client => [client.id, client.username || client.email]));
+  const keys = await vapidKeys(db);
+  const subject = 'https://' + url.host;
+  const gone = new Set();
+  for (const notice of notices.sort((a, b) => a.id - b.id)) {
+    const text = noticeText(notice.kind, names.get(notice.client_id) || 'Un cliente', parseDetail(notice.detail));
+    const payload = encoder.encode(JSON.stringify({ ...text, tag: 'aviso-' + notice.id, client: notice.client_id }));
+    await Promise.all(devices.filter(device => !gone.has(device.endpoint)).map(async device => {
+      const response = await fetch(device.endpoint, {
+        method: 'POST',
+        headers: {
+          Authorization: await vapidAuthorization(keys, device.endpoint, subject),
+          'Content-Encoding': 'aes128gcm',
+          'Content-Type': 'application/octet-stream',
+          TTL: '86400',
+          Urgency: 'high',
+        },
+        body: await encryptPush(device, payload),
+      });
+      // 404 o 410: el teléfono quitó el permiso o la suscripción venció.
+      if (response.status === 404 || response.status === 410) gone.add(device.endpoint);
+    }).map(task => task.catch(error => console.error('StrengthLab push not delivered', error?.name))));
+  }
+  if (gone.size) {
+    await db.batch([...gone].map(endpoint => db.prepare(`DELETE FROM pilot_push_subscriptions WHERE endpoint = ?`).bind(endpoint)));
+  }
+}
+
+function pushEndpoint(value) {
+  let endpoint;
+  try {
+    endpoint = typeof value === 'string' && value.length <= 1024 ? new URL(value) : null;
+  } catch {
+    endpoint = null;
+  }
+  if (!endpoint || endpoint.protocol !== 'https:' || endpoint.username || endpoint.password || endpoint.port ||
+      !pushHosts.test(endpoint.hostname)) {
+    throw invalid('invalid_subscription', 'Este navegador no ofrece avisos compatibles.');
+  }
+  return endpoint.href;
+}
+
+// El teléfono del entrenador se suscribe (PUT) o se da de baja (DELETE) de los avisos.
+async function coachPush(request, env, url) {
+  const db = env.DB;
+  const coach = await requireSession(request, db, url, 'coach');
+  if (request.method === 'GET') return json({ publicKey: (await vapidKeys(db)).publicKey });
+  const body = await readJson(request);
+  const endpoint = pushEndpoint(body.endpoint ?? body.subscription?.endpoint);
+  if (request.method === 'DELETE') {
+    await db.prepare(`DELETE FROM pilot_push_subscriptions WHERE endpoint = ? AND user_id = ?`).bind(endpoint, coach.id).run();
+    return json({ subscribed: false });
+  }
+  const { p256dh, auth } = body.subscription?.keys ?? {};
+  const publicKey = base64urlBytes(p256dh);
+  const secret = base64urlBytes(auth);
+  if (!publicKey || publicKey.length !== 65 || publicKey[0] !== 4 || !secret || secret.length !== 16) {
+    throw invalid('invalid_subscription', 'Este navegador no ofrece avisos compatibles.');
+  }
+  await db.batch([
+    db.prepare(`
+      INSERT INTO pilot_push_subscriptions (endpoint, user_id, p256dh, auth, created_at) VALUES (?, ?, ?, ?, unixepoch())
+      ON CONFLICT (endpoint) DO UPDATE SET user_id = excluded.user_id, p256dh = excluded.p256dh, auth = excluded.auth
+    `).bind(endpoint, coach.id, p256dh, auth),
+    db.prepare(`
+      DELETE FROM pilot_push_subscriptions WHERE user_id = ? AND endpoint NOT IN (
+        SELECT endpoint FROM pilot_push_subscriptions WHERE user_id = ? ORDER BY created_at DESC LIMIT ${maxPushDevices})
+    `).bind(coach.id, coach.id),
+  ]);
+  return json({ subscribed: true });
 }
 
 const routes = new Map([
@@ -1161,6 +1495,8 @@ const routes = new Map([
   ['/api/state', ['PUT', putState]],
   ['/api/coach/clients', ['GET', coachClients]],
   ['/api/coach/client-log', ['GET', coachClientLog]],
+  ['/api/coach/events', ['GET, PUT', coachEvents]],
+  ['/api/coach/push', ['GET, PUT, DELETE', coachPush]],
   ['/api/coach/routine', ['GET, PUT', coachRoutine]],
   ['/api/coach/routine-import', ['PUT', coachRoutineImport]],
   ['/api/coach/schedule', ['PUT', coachSchedule]],
@@ -1172,7 +1508,8 @@ const routes = new Map([
   ['/api/invite/accept', ['POST', acceptInvite]],
 ]);
 
-export async function handlePilotApi(request, env) {
+// `ctx` (Cloudflare) deja terminar los avisos al teléfono después de responder.
+export async function handlePilotApi(request, env, ctx) {
   try {
     const url = new URL(request.url);
     const route = routes.get(url.pathname);
@@ -1183,7 +1520,7 @@ export async function handlePilotApi(request, env) {
     }
     if (method !== 'GET') enforceSameOrigin(request, url);
     if (!env?.DB) throw new ApiError(503, 'storage_unavailable', 'El registro no está disponible por el momento.');
-    return await handler(request, env, url);
+    return await handler(request, env, url, ctx);
   } catch (error) {
     if (error instanceof ApiError) return json({ error: error.message, code: error.code }, error.status, error.headers);
     console.error('StrengthLab pilot API request failed', error?.name);

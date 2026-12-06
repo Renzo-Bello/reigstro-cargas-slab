@@ -77,6 +77,19 @@
             <button type="button" id="pilot-coach-logout">Cerrar sesión</button>
           </div>
         </div>
+        <section id="pilot-news" class="pilot-news" aria-labelledby="pilot-news-title">
+          <div class="pilot-news-head">
+            <h2 id="pilot-news-title">Novedades</h2>
+            <span id="pilot-news-count" class="pilot-news-count" hidden></span>
+          </div>
+          <ol id="pilot-news-list" class="pilot-news-list" aria-labelledby="pilot-news-title"></ol>
+          <p id="pilot-news-empty" class="pilot-news-empty" hidden>Aquí verás cuando un cliente active su cuenta, empiece un entrenamiento o lo termine.</p>
+          <button type="button" id="pilot-news-more" class="pilot-auth-link" hidden>Ver más novedades</button>
+          <div class="pilot-push">
+            <p id="pilot-push-status" class="pilot-push-status" role="status"></p>
+            <button type="button" id="pilot-push-toggle" aria-pressed="false" hidden>Activar avisos en este dispositivo</button>
+          </div>
+        </section>
         <div class="pilot-clients-head">
           <h2 id="pilot-clients-title">Tus clientes</h2>
           <button type="button" id="pilot-invite-open" aria-expanded="false" aria-controls="pilot-coach-invite">Invitar cliente</button>
@@ -223,6 +236,14 @@
             <section class="pilot-step" aria-labelledby="pilot-exercises-title">
             <h3 id="pilot-exercises-title" class="pilot-routine-step"><span class="pilot-step-num" aria-hidden="true">4</span>Ejercicios</h3>
             <datalist id="pilot-routine-catalog"></datalist>
+            <div id="pilot-progress-copy" class="pilot-progress-box" hidden>
+              <p id="pilot-progress-copy-text"></p>
+              <button type="button" id="pilot-progress-copy-button">Copiar con pesos sugeridos</button>
+            </div>
+            <div id="pilot-progress-bar" class="pilot-progress-box" hidden>
+              <p id="pilot-progress-summary"></p>
+              <button type="button" id="pilot-progress-apply">Aplicar las sugerencias</button>
+            </div>
             <div id="pilot-routine-exercises"></div>
             <div class="pilot-routine-actions">
               <button type="button" id="pilot-routine-add">Añadir ejercicio</button>
@@ -495,6 +516,7 @@
       show('coach', 'Invita a tus clientes y gestiona su acceso al registro.');
       document.getElementById('pilot-coach-email').textContent = user.email;
       refreshClients();
+      startNews();
       return;
     }
     if (!user.onboarded) {
@@ -1227,6 +1249,7 @@
     });
     updateSuggestionState();
     updateRoutineButtons();
+    scheduleProgress();
   }
 
   // Esfuerzo pautado: RIR de 0 a 5 o RPE de 5 a 10, de medio en medio.
@@ -1354,6 +1377,13 @@
           </div>
         </div>
         <p class="pilot-goal-hint pilot-routine-uniform">Marca «Distinto en cada serie» para pautar Top set, Back off, calentamiento o metas propias de cada serie.</p>
+        <div class="pilot-progress" hidden>
+          <p class="pilot-progress-last"></p>
+          <p class="pilot-progress-next"><span class="pilot-progress-badge"></span><span class="pilot-progress-text"></span></p>
+          <p class="pilot-progress-why"></p>
+          <button type="button" class="pilot-progress-use"></button>
+          <p class="pilot-progress-ok" hidden>✓ Ya tiene el peso sugerido</p>
+        </div>
       </div>
       <label class="pilot-routine-note">Indicación para el cliente <input name="note" type="text" maxlength="500" placeholder="Opcional"></label>
       <input name="tipo" type="hidden"><input name="rir" type="hidden">`;
@@ -1435,6 +1465,238 @@
     const row = event.target.closest('.pilot-routine-row');
     if (event.target.name === 'sets') syncSetRows(row, false);
     if (event.target.name === 'name') showRowHeading(row);
+    scheduleProgress();
+  });
+  routineExercises.addEventListener('change', scheduleProgress);
+
+  /* ── Progresión sugerida: el peso de la próxima vez según lo que registró el cliente ── */
+  // El mismo motor que usa el servidor en la ficha (pilot/progression.mjs).
+  let progressionApi = null;
+  let progressionLoading = null;
+  let routineHistory = new Map();
+  let routinePrevious = null;
+  let progressFrame = 0;
+  const progressCopy = document.getElementById('pilot-progress-copy');
+  const progressCopyText = document.getElementById('pilot-progress-copy-text');
+  const progressCopyButton = document.getElementById('pilot-progress-copy-button');
+  const progressBar = document.getElementById('pilot-progress-bar');
+  const progressSummary = document.getElementById('pilot-progress-summary');
+  const progressApply = document.getElementById('pilot-progress-apply');
+  const decisionLabels = { up: 'Sube', keep: 'Mantiene', down: 'Baja' };
+  const decisionArrows = { up: '↑', keep: '=', down: '↓' };
+  const decimal = value => String(value).replace('.', ',');
+  const kg = value => decimal(value) + ' kg';
+  const sameWeight = (field, weight) => field.value.trim() !== '' && Number(field.value.replace(',', '.')) === Number(weight);
+  // Semana 1 a 12 del trimestre, como la numera la app del cliente.
+  const weekNumber = (month, week) => ((month - 1) % 3) * 4 + week;
+
+  function loadProgression() {
+    if (progressionApi) return Promise.resolve(progressionApi);
+    progressionLoading ||= import(new URL('pilot/progression.mjs?v=progresion-1', document.baseURI).href)
+      .then(module => (progressionApi = module))
+      .catch(error => {
+        progressionLoading = null;
+        throw error;
+      });
+    return progressionLoading;
+  }
+
+  function effortText(rir, scale) {
+    if (rir === null || rir === undefined) return '';
+    return scale === 'rir' ? 'RIR ' + decimal(rir) : 'RPE ' + decimal(10 - rir);
+  }
+
+  // Pesos por serie en grupos seguidos: «S2 ↑ 102,5 kg · S3–S4 = 87,5 kg».
+  function setLoads(sets) {
+    const groups = [];
+    sets.forEach((set, index) => {
+      if (!set) return;
+      const last = groups.at(-1);
+      if (last && last.end === index - 1 && last.weight === set.weight && last.decision === set.decision) last.end = index;
+      else groups.push({ start: index, end: index, weight: set.weight, decision: set.decision });
+    });
+    return groups.map(group => 'S' + (group.start + 1) + (group.end > group.start ? '–' + (group.end + 1) : '') + ' ' +
+      decisionArrows[group.decision] + ' ' + kg(group.weight)).join(' · ');
+  }
+
+  const mixedDecision = suggestion => new Set(suggestion.sets.filter(Boolean).map(set => set.decision + set.weight)).size > 1;
+
+  // Qué cambia: «a 102,5 kg (antes 100 kg)», «100 kg» o, por series, «S1 ↑ 105 kg · S2–3 = 90 kg».
+  function progressLoad(suggestion, perSet) {
+    if (perSet) return setLoads(suggestion.sets);
+    return suggestion.decision === 'keep' ? kg(suggestion.weight)
+      : 'a ' + kg(suggestion.weight) + ' (antes ' + kg(suggestion.from) + ')';
+  }
+
+  // Por qué: lo que hizo frente a la meta («llegó al tope: 8 reps con RIR 2»).
+  function progressReason(suggestion, scale) {
+    const judged = suggestion.sets.filter(Boolean);
+    const first = judged.find(set => set.decision === suggestion.decision) || judged[0];
+    const effort = effortText(first.rir, scale);
+    const did = first.reps + ' reps' + (effort ? ' con ' + effort : '');
+    if (suggestion.decision === 'up') return 'Llegó al tope de repeticiones (' + did + ').';
+    if (suggestion.decision === 'down') return 'No llegó al mínimo de repeticiones (' + did + ').';
+    return (judged.some(set => set.decision === 'up') ? 'No todas las series llegaron al tope' : 'Quedó dentro del rango') +
+      ': que busque más repeticiones con el mismo peso.';
+  }
+
+  function lastTimeText(entry) {
+    const { exercise } = entry;
+    const sets = exercise.sets.filter(set => set.type !== 'Calentamiento' && (set.done || exercise.done) &&
+      set.actual.weight && set.actual.reps).map(set => decimal(set.actual.weight) + '×' + set.actual.reps +
+      (set.actual.effort ? ' ' + effortName(exercise.scale) + ' ' + decimal(set.actual.effort) : ''));
+    const when = entry.date ? longDate(entry.date) : 'Semana ' + weekNumber(entry.month, entry.week);
+    return 'Última vez · ' + when + ': ' + sets.join(' · ');
+  }
+
+  // Metas que tiene ahora la fila (las de la próxima vez).
+  function rowTargets(row) {
+    const scale = rowEffort(row);
+    if (row.querySelector('[name="detail"]').checked) {
+      return { scale, sets: setRows(row).map(set => {
+        const target = setTargetOf(set);
+        return { type: target.type, reps: target.reps, effort: target.rpe };
+      }) };
+    }
+    const count = Number(row.querySelector('[name="sets"]').value);
+    const target = uniformTarget(row);
+    return { scale, sets: Array.from({ length: Number.isInteger(count) && count >= 1 && count <= 12 ? count : 1 },
+      () => ({ type: '', reps: target.reps, effort: target.rpe })) };
+  }
+
+  function rowSuggestion(row) {
+    if (!progressionApi) return null;
+    const entry = routineHistory.get(progressionApi.exerciseKey(row.querySelector('[name="name"]').value));
+    return entry ? { entry, suggestion: progressionApi.suggestProgression(entry.exercise, rowTargets(row)) } : null;
+  }
+
+  // Campos de peso que cambiaría «Usar»: uno si las series son iguales; uno por serie si van detalladas.
+  function pendingWeights(row, suggestion) {
+    if (!suggestion) return [];
+    if (!row.querySelector('[name="detail"]').checked) {
+      const field = row.querySelector('[name="weight"]');
+      return sameWeight(field, suggestion.weight) ? [] : [[field, suggestion.weight]];
+    }
+    return setRows(row).map((set, index) => [set.querySelector('[name="setWeight"]'), suggestion.sets[index]?.weight])
+      .filter(([field, weight]) => weight && !sameWeight(field, weight));
+  }
+
+  function renderRowProgress(row) {
+    const box = row.querySelector('.pilot-progress');
+    const found = rowSuggestion(row);
+    box.hidden = !found;
+    if (!found) return null;
+    const { entry, suggestion } = found;
+    const next = box.querySelector('.pilot-progress-next');
+    const why = box.querySelector('.pilot-progress-why');
+    const use = box.querySelector('.pilot-progress-use');
+    const ok = box.querySelector('.pilot-progress-ok');
+    box.querySelector('.pilot-progress-last').textContent = lastTimeText(entry);
+    next.hidden = why.hidden = !suggestion;
+    if (!suggestion) {
+      use.hidden = ok.hidden = true;
+      box.dataset.decision = '';
+      return null;
+    }
+    const perSet = row.querySelector('[name="detail"]').checked;
+    const mixed = perSet && mixedDecision(suggestion);
+    box.dataset.decision = mixed ? 'mixed' : suggestion.decision;
+    next.querySelector('.pilot-progress-badge').textContent = mixed ? 'Por serie' : decisionLabels[suggestion.decision];
+    next.querySelector('.pilot-progress-text').textContent = progressLoad(suggestion, perSet);
+    why.textContent = mixed ? '↑ sube · = mantiene · ↓ baja, según lo que hizo en cada serie.' : progressReason(suggestion, rowEffort(row));
+    const pending = pendingWeights(row, suggestion);
+    use.hidden = !pending.length;
+    use.textContent = perSet ? 'Usar estos pesos' : 'Usar ' + kg(suggestion.weight);
+    ok.hidden = pending.length > 0;
+    return { decision: suggestion.decision, pending: pending.length };
+  }
+
+  function applyRowProgress(row) {
+    const pending = pendingWeights(row, rowSuggestion(row)?.suggestion);
+    for (const [field, weight] of pending) field.value = weight;
+    return pending.length;
+  }
+
+  // Día vacío: ofrece copiar el mismo día de la semana anterior con los pesos ajustados.
+  function updateCopyOffer() {
+    const offer = Boolean(routinePrevious) && !routineExercises.children.length;
+    progressCopy.hidden = !offer;
+    if (!offer) return;
+    const count = routinePrevious.exercises.length;
+    progressCopyText.textContent = 'La Semana ' + weekNumber(routinePrevious.month, routinePrevious.week) + ' de este día' +
+      (routinePrevious.title ? ' (' + routinePrevious.title + ')' : '') + ' tiene ' + count +
+      (count === 1 ? ' ejercicio' : ' ejercicios') + '. Cópiala con los pesos ajustados a lo que registró el cliente.';
+  }
+
+  function refreshProgress() {
+    progressFrame = 0;
+    updateCopyOffer();
+    const counts = { up: 0, keep: 0, down: 0 };
+    let pending = 0;
+    if (progressionApi) {
+      for (const row of routineExercises.children) {
+        const result = renderRowProgress(row);
+        if (!result) continue;
+        counts[result.decision]++;
+        pending += result.pending;
+      }
+    }
+    const parts = [
+      counts.up && counts.up + (counts.up === 1 ? ' sube' : ' suben'),
+      counts.keep && counts.keep + (counts.keep === 1 ? ' se mantiene' : ' se mantienen'),
+      counts.down && counts.down + (counts.down === 1 ? ' baja' : ' bajan'),
+    ].filter(Boolean);
+    progressBar.hidden = !parts.length;
+    progressSummary.textContent = 'Según lo que registró la última vez: ' + parts.join(' · ') + '.' +
+      (pending ? '' : ' Ya tienen los pesos sugeridos.');
+    progressApply.hidden = !pending;
+  }
+
+  function scheduleProgress() {
+    if (!progressFrame) progressFrame = requestAnimationFrame(refreshProgress);
+  }
+
+  routineExercises.addEventListener('click', event => {
+    const use = event.target.closest('.pilot-progress-use');
+    if (!use || routineBusy) return;
+    const row = use.closest('.pilot-routine-row');
+    applyRowProgress(row);
+    refreshProgress();
+    updateRoutineButtons();
+    (row.querySelector('.pilot-routine-uniform [name="weight"]:not(:disabled)') || row.querySelector('[name="setWeight"]'))?.focus();
+  });
+
+  progressApply.addEventListener('click', () => {
+    if (routineBusy) return;
+    let changed = 0;
+    for (const row of routineExercises.children) changed += applyRowProgress(row) ? 1 : 0;
+    refreshProgress();
+    updateRoutineButtons();
+    routineStatus.textContent = changed
+      ? 'Pesos sugeridos en ' + changed + (changed === 1 ? ' ejercicio' : ' ejercicios') + '. Revisa y guarda la rutina.' : '';
+    routineSave.focus();
+  });
+
+  progressCopyButton.addEventListener('click', async () => {
+    if (routineBusy || !routinePrevious || routineExercises.children.length) return;
+    const source = routinePrevious;
+    routineExercises.replaceChildren(...source.exercises.map(routineRow));
+    if (!currentDayTitle() && source.title) showDayTitle(source.title);
+    numberRoutineRows();
+    let changed = 0;
+    try {
+      await loadProgression();
+      for (const row of routineExercises.children) changed += applyRowProgress(row) ? 1 : 0;
+    } catch {
+      changed = 0;
+    }
+    refreshProgress();
+    updateRoutineButtons();
+    schedulePreview();
+    routineStatus.textContent = 'Copiamos la Semana ' + weekNumber(source.month, source.week) +
+      (changed ? ' y ajustamos el peso de ' + changed + (changed === 1 ? ' ejercicio' : ' ejercicios') + ' según lo que registró' : '') +
+      '. Revisa y guarda la rutina.';
+    routineExercises.querySelector('[name="name"]')?.focus();
   });
 
   /* ── Vista del cliente: la rutina del día tal como la verá en su registro ── */
@@ -1569,6 +1831,9 @@
   function showRoutineDay(payload, messageText) {
     routineVersion = payload.editable ? payload.version : undefined;
     routineForm.hidden = !payload.editable;
+    // Al guardar, la respuesta no trae el historial: se conserva el del día abierto.
+    if (payload.history) routineHistory = new Map(payload.history.map(entry => [entry.key, entry]));
+    if (payload.previous !== undefined) routinePrevious = payload.previous;
     routineExercises.replaceChildren(...payload.exercises.map(routineRow));
     showDayTitle(payload.title || '');
     routineOriginal = routineRows();
@@ -1577,16 +1842,20 @@
       ? payload.exercises.length ? '' : 'Añade los ejercicios de este día.'
       : 'Este día ya tiene un entrenamiento registrado. Elige otro día para asignar una rutina.');
     schedulePreview();
+    refreshProgress();
+    if (routineHistory.size) loadProgression().then(refreshProgress, () => {});
   }
 
   async function loadRoutine() {
     routineLocation = routineLocationValues();
     routineVersion = undefined;
+    routineHistory = new Map();
+    routinePrevious = null;
     routineReload.hidden = true;
     routineStatus.textContent = 'Cargando día…';
     setRoutineBusy(true);
     try {
-      const params = new URLSearchParams({ clientId:routineClient.id, ...routineLocation });
+      const params = new URLSearchParams({ clientId:routineClient.id, ...routineLocation, today: isoDay(new Date()) });
       showRoutineDay(await request('coach/routine?' + params));
     } catch (error) {
       routineForm.hidden = true;
@@ -1899,12 +2168,29 @@
       table.append(thead, body);
       item.append(table);
     }
+    if (exercise.next) item.append(logNext(exercise));
     if (exercise.note) {
       const note = logNode('p', 'pilot-log-note');
       note.append(logNode('span', '', 'Nota del cliente'), document.createTextNode(exercise.note));
       item.append(note);
     }
     return item;
+  }
+
+  // La última vez que hizo el ejercicio: qué peso usar la próxima vez y por qué.
+  function logNext(exercise) {
+    const { next } = exercise;
+    // Como en el editor: por serie solo si el entrenador pautó metas distintas en cada una.
+    const targets = exercise.sets.filter(set => set.target)
+      .map(set => [set.type, set.target.reps, set.target.weight, set.target.effort].join('|'));
+    const perSet = new Set(targets).size > 1;
+    const mixed = perSet && mixedDecision(next);
+    const line = logNode('p', 'pilot-log-next');
+    line.dataset.decision = mixed ? 'mixed' : next.decision;
+    line.append(logNode('span', 'pilot-progress-badge', mixed ? 'Por serie' : decisionLabels[next.decision]),
+      logNode('span', 'pilot-log-next-text', 'Próxima vez: ' + progressLoad(next, perSet) + '. ' +
+        (mixed ? '↑ sube · = mantiene · ↓ baja.' : progressReason(next, exercise.scale))));
+    return line;
   }
 
   function logSessionItem(session, open) {
@@ -2265,6 +2551,240 @@
     }
   });
 
+  /* ── Novedades: altas y entrenamientos de los clientes, en el panel y como avisos ── */
+  const newsList = document.getElementById('pilot-news-list');
+  const newsCount = document.getElementById('pilot-news-count');
+  const newsEmpty = document.getElementById('pilot-news-empty');
+  const newsMore = document.getElementById('pilot-news-more');
+  const pushStatus = document.getElementById('pilot-push-status');
+  const pushToggle = document.getElementById('pilot-push-toggle');
+  const newsPage = 5;
+  let newsEvents = [];
+  let newsSeen = 0;
+  let newsLatest = 0;
+  let newsLoaded = false;
+  let newsAll = false;
+  let newsTicket = 0;
+  let newsTimer = 0;
+  let seenTimer = 0;
+  // Tocar un aviso abre la app en «#registros=<cliente>»: se abre su ficha al cargar la lista.
+  let noticeClient = (() => {
+    const match = /^#registros=([a-z0-9-]{1,64})$/.exec(location.hash);
+    if (match) history.replaceState(null, '', location.pathname + location.search);
+    return match ? match[1] : null;
+  })();
+
+  function newsTime(seconds) {
+    const date = new Date(seconds * 1000);
+    const minutes = Math.floor((Date.now() - date.getTime()) / 60000);
+    if (minutes < 1) return 'Ahora';
+    if (minutes < 60) return 'Hace ' + minutes + ' min';
+    const time = date.toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' });
+    const days = dayIndex(isoDay(new Date())) - dayIndex(isoDay(date));
+    if (days === 0) return 'Hoy, ' + time;
+    if (days === 1) return 'Ayer, ' + time;
+    return date.toLocaleDateString('es', { day: 'numeric', month: 'short' }) + ', ' + time;
+  }
+
+  function newsText(event) {
+    const { detail } = event;
+    if (event.kind === 'joined') return [event.name + ' activó su cuenta', 'Ya puede entrar a su plan'];
+    const place = ['Mes ' + detail.month, 'Semana ' + detail.week, 'Día ' + detail.day];
+    if (detail.title) place.push(detail.title);
+    if (detail.mode === 'casa') place.push('Casa');
+    if (event.kind === 'session_started') return [event.name + ' empezó a entrenar', place.join(' · ')];
+    return [event.name + ' terminó su entrenamiento',
+      place.join(' · ') + (detail.exercises ? ' · ' + detail.done + ' de ' + detail.exercises + ' ejercicios' : '')];
+  }
+
+  function renderNews() {
+    const shown = newsAll ? newsEvents : newsEvents.slice(0, newsPage);
+    newsList.replaceChildren(...shown.map(event => {
+      const item = logNode('li', 'pilot-news-item' + (event.id > newsSeen ? ' is-new' : ''));
+      item.dataset.kind = event.kind;
+      const open = logNode('button', 'pilot-news-open');
+      open.type = 'button';
+      open.dataset.client = event.clientId;
+      const [title, detail] = newsText(event);
+      open.append(logNode('strong', 'pilot-news-title', title), logNode('span', 'pilot-news-detail', detail),
+        logNode('span', 'pilot-news-time', newsTime(event.at)));
+      if (event.id > newsSeen) open.setAttribute('aria-description', 'Nueva');
+      item.append(open);
+      return item;
+    }));
+    const unseen = newsEvents.filter(event => event.id > newsSeen).length;
+    newsCount.hidden = !unseen;
+    newsCount.textContent = unseen + (unseen === 1 ? ' nueva' : ' nuevas');
+    newsEmpty.hidden = newsEvents.length > 0;
+    newsMore.hidden = newsAll || newsEvents.length <= newsPage;
+  }
+
+  // Lo que se ve unos segundos con el panel delante queda como visto para la próxima vez.
+  function markNewsSeen(latest) {
+    clearTimeout(seenTimer);
+    if (latest <= newsSeen || document.visibilityState !== 'visible') return;
+    seenTimer = setTimeout(() => {
+      if (user?.role === 'coach') request('coach/events', 'PUT', { seen: latest }).catch(() => {});
+    }, 4000);
+  }
+
+  async function loadNews() {
+    if (user?.role !== 'coach') return;
+    const ticket = ++newsTicket;
+    try {
+      const { events, seen } = await request('coach/events');
+      if (ticket !== newsTicket || user?.role !== 'coach') return;
+      const latest = events[0]?.id || 0;
+      const fresh = newsLoaded ? events.filter(event => event.id > newsLatest) : [];
+      newsLoaded = true;
+      newsEvents = events;
+      newsSeen = Math.max(newsSeen, seen);
+      newsLatest = Math.max(newsLatest, latest);
+      renderNews();
+      markNewsSeen(latest);
+      // Algo cambió mientras el panel estaba abierto: la lista de clientes se pone al día.
+      if (fresh.some(event => event.kind === 'joined')) refreshClients();
+      else if (fresh.length) loadActivity(true);
+    } catch (error) {
+      if (ticket === newsTicket && isSessionChange(error)) lockAndReload();
+    }
+  }
+
+  function startNews() {
+    loadNews();
+    updatePushState();
+    clearInterval(newsTimer);
+    newsTimer = setInterval(() => {
+      if (document.visibilityState === 'visible') loadNews();
+    }, 60000);
+  }
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && user?.role === 'coach') loadNews();
+  });
+  newsMore.addEventListener('click', () => {
+    newsAll = true;
+    renderNews();
+    newsList.children[newsPage]?.querySelector('button')?.focus();
+  });
+  newsList.addEventListener('click', event => {
+    const open = event.target.closest('.pilot-news-open');
+    if (!open) return;
+    noticeClient = open.dataset.client;
+    openNoticeClient(open);
+  });
+
+  function openNoticeClient(button) {
+    if (!noticeClient || user?.role !== 'coach') return;
+    const client = listedClients.find(item => item.id === noticeClient);
+    if (!client) return;
+    noticeClient = null;
+    openLog(client, button || null);
+  }
+
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.addEventListener('message', event => {
+      if (event.data?.type !== 'strengthlab-open-client' || typeof event.data.client !== 'string') return;
+      noticeClient = event.data.client;
+      loadNews();
+      openNoticeClient();
+    });
+  }
+
+  /* Avisos en el teléfono: el entrenador los activa en cada dispositivo. */
+  const pushSupported = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+  const appleMobile = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const pushAbout = 'cuando un cliente active su cuenta, empiece un entrenamiento o lo termine.';
+  let pushOn = false;
+  let pushKey = '';
+  let pushBusy = false;
+  let pushSynced = false;
+  const keyBytes = text => Uint8Array.from(atob(text.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((text.length + 3) % 4)),
+    character => character.charCodeAt(0));
+
+  async function pushRegistration() {
+    return await navigator.serviceWorker.getRegistration() || navigator.serviceWorker.register('./sw.js');
+  }
+
+  async function updatePushState() {
+    if (!pushSupported) {
+      pushToggle.hidden = true;
+      pushStatus.textContent = appleMobile
+        ? 'Para recibir avisos en el iPhone, añade StrengthLab a la pantalla de inicio y ábrela desde ahí.'
+        : 'Este navegador no muestra avisos. Las novedades siempre quedan aquí.';
+      return;
+    }
+    if (Notification.permission === 'denied') {
+      pushOn = false;
+      pushToggle.hidden = true;
+      pushStatus.textContent = 'Los avisos están bloqueados para StrengthLab. Puedes permitirlos en los ajustes del navegador o del teléfono.';
+      return;
+    }
+    let subscription = null;
+    try {
+      subscription = await (await pushRegistration()).pushManager.getSubscription();
+    } catch {
+      subscription = null;
+    }
+    pushOn = Boolean(subscription) && Notification.permission === 'granted';
+    pushToggle.hidden = false;
+    pushToggle.textContent = pushOn ? 'Desactivar avisos' : 'Activar avisos en este dispositivo';
+    pushToggle.setAttribute('aria-pressed', String(pushOn));
+    pushStatus.textContent = pushOn ? 'Te avisamos en este dispositivo ' + pushAbout : 'Recibe un aviso en este dispositivo ' + pushAbout;
+    // La clave se pide antes: en el iPhone, suscribirse tiene que seguir de cerca al toque.
+    if (!pushOn && !pushKey) request('coach/push').then(result => { pushKey = result.publicKey; }, () => {});
+    // Si el servidor no tiene este dispositivo (por ejemplo, tras un error), se vuelve a registrar.
+    if (pushOn && !pushSynced) {
+      pushSynced = true;
+      request('coach/push', 'PUT', { subscription: subscription.toJSON() }).catch(() => { pushSynced = false; });
+    }
+  }
+
+  async function forgetPushDevice() {
+    if (!pushSupported) return;
+    try {
+      const subscription = await (await pushRegistration()).pushManager.getSubscription();
+      if (!subscription) return;
+      await request('coach/push', 'DELETE', { endpoint: subscription.endpoint });
+      await subscription.unsubscribe();
+    } catch {}
+  }
+
+  pushToggle.addEventListener('click', async () => {
+    if (pushBusy) return;
+    // El permiso se pide en el mismo toque, antes de cualquier espera.
+    const permission = pushOn || Notification.permission === 'granted' ? Promise.resolve(Notification.permission)
+      : Notification.requestPermission();
+    pushBusy = true;
+    pushToggle.disabled = true;
+    let failure = '';
+    try {
+      const registration = await pushRegistration();
+      if (pushOn) {
+        await forgetPushDevice();
+      } else if (await permission === 'granted') {
+        if (!pushKey) pushKey = (await request('coach/push')).publicKey;
+        const subscription = await registration.pushManager.getSubscription() ||
+          await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(pushKey) });
+        await request('coach/push', 'PUT', { subscription: subscription.toJSON() });
+        pushSynced = true;
+      }
+    } catch (error) {
+      if (isSessionChange(error)) {
+        lockAndReload();
+        return;
+      }
+      failure = error.code === 'invalid_subscription'
+        ? 'Este navegador no ofrece avisos compatibles. Prueba con Chrome o Safari.'
+        : 'No pudimos cambiar los avisos en este dispositivo. Inténtalo de nuevo.';
+    } finally {
+      pushBusy = false;
+      pushToggle.disabled = false;
+    }
+    await updatePushState();
+    if (failure) pushStatus.textContent = failure;
+  });
+
   async function refreshClients(successMessage) {
     const refresh = ++clientRefresh;
     coachRetry.disabled = true;
@@ -2276,6 +2796,7 @@
         hideIssuedRecovery();
       }
       renderClients(clients);
+      openNoticeClient();
       coachStatus.textContent = successMessage || (clients.length ? '' : 'Todavía no tienes clientes. Invita al primero.');
       if (!clients.length && inviteResult.hidden && coachInvite.hidden) showInviteForm(true);
     } catch (error) {
@@ -2484,6 +3005,8 @@
       saveBeforeExit();
       await flush();
       if (pending.size && !window.confirm('Hay cambios sin sincronizar. ¿Quieres cerrar sesión y descartarlos?')) return;
+      // Al cerrar sesión, este dispositivo deja de recibir los avisos del entrenador.
+      if (user?.role === 'coach') await forgetPushDevice();
       await request('logout', 'POST');
       accountChanged(null);
       lockAndReload();

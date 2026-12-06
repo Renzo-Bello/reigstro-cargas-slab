@@ -7,9 +7,9 @@ const inlineMedia = __PILOT_MEDIA__;
 const publicMedia = 'https://raw.githubusercontent.com/Renzo-Bello/reigstro-cargas-slab/e892b137896321c8bb803ccd9c15f0ad14a0fe76/';
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const { pathname } = new URL(request.url);
-    if (pathname.startsWith('/api/')) return handlePilotApi(request, env);
+    if (pathname.startsWith('/api/')) return handlePilotApi(request, env, ctx);
     if (request.method !== 'GET' && request.method !== 'HEAD') return new Response(null, { status: 405 });
     const asset = appAsset(pathname);
     if (!asset) return new Response('No encontrado.', { status: 404 });

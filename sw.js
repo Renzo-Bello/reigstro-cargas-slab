@@ -1,10 +1,11 @@
-const CACHE_NAME = 'strengthlab-pilot-shell-v16';
+const CACHE_NAME = 'strengthlab-pilot-shell-v17';
 const APP_SHELL = [
   './',
   './index.html',
-  './pilot/browser.css?v=clientes-1',
+  './pilot/browser.css?v=progresion-1',
   './pilot/rutina-excel.js?v=tabla-3',
-  './pilot/browser.js?v=clientes-1',
+  './pilot/browser.js?v=progresion-1',
+  './pilot/progression.mjs?v=progresion-1',
   './assets/app-enhancements.css?v=20261205-tabla3',
   './assets/app-enhancements.js?v=20261204-pantalla',
   './assets/progress.css?v=20261125-progress-tabs',
@@ -40,4 +41,32 @@ self.addEventListener('fetch', event => {
     if (response.ok) caches.open(CACHE_NAME).then(cache => cache.put(request, response.clone()));
     return response;
   })));
+});
+// Avisos para el entrenador: un cliente activó su cuenta, empezó o terminó un entrenamiento.
+self.addEventListener('push', event => {
+  let notice = {};
+  try {
+    notice = event.data ? event.data.json() : {};
+  } catch (error) {
+    notice = {};
+  }
+  event.waitUntil(self.registration.showNotification(notice.title || 'StrengthLab', {
+    body: notice.body || 'Tienes novedades de tus clientes.',
+    icon: './favicon.png',
+    badge: './favicon-32.png',
+    tag: notice.tag || 'strengthlab-aviso',
+    data: { client: typeof notice.client === 'string' ? notice.client : '' }
+  }));
+});
+// Tocar el aviso abre la app (o la trae al frente) en la ficha de ese cliente.
+self.addEventListener('notificationclick', event => {
+  event.notification.close();
+  const client = event.notification.data && event.notification.data.client;
+  const target = new URL(client ? './#registros=' + encodeURIComponent(client) : './', self.registration.scope).href;
+  event.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(windows => {
+    const open = windows.find(item => item.url.startsWith(self.registration.scope));
+    if (!open) return self.clients.openWindow(target);
+    if (client) open.postMessage({ type: 'strengthlab-open-client', client });
+    return open.focus();
+  }));
 });

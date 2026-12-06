@@ -1,6 +1,8 @@
 // Ficha del cliente para el entrenador: qué entrenó cada día frente a lo que se le pautó.
 // Lee el plan tal como lo guarda la app del cliente y nunca lo modifica.
 
+import { exerciseKey, hasWorkSets, suggestProgression } from './progression.mjs';
+
 const planKeyPattern = /^slab-registro-plan(?:-t([1-9][0-9]?))?(-casa)?$/;
 const dayKeyPattern = /^m([1-3])w([1-4])d([1-5])$/;
 const datePattern = /^\d{4}-\d{2}-\d{2}$/;
@@ -119,7 +121,7 @@ function exerciseLogged(exercise) {
 }
 
 // Un día del plan en un modo (gimnasio o casa): qué se pautó y qué registró el cliente.
-function planDay(plan, dayKey) {
+export function planDay(plan, dayKey) {
   const list = Array.isArray(plan[dayKey]) ? plan[dayKey].filter(exercise => exercise && typeof exercise === 'object') : [];
   const exercises = list.filter(exercise => has(exercise.nombre));
   const balance = plan[dayKey + '_session'];
@@ -228,10 +230,43 @@ export function clientLogView(state, todayValue) {
   // Lo más reciente primero: trimestre, mes, semana y día del plan; gimnasio antes que casa.
   sessions.sort((a, b) => b.quarter - a.quarter || b.month - a.month || b.week - a.week || b.day - a.day ||
     (a.mode === b.mode ? 0 : a.mode === 'gimnasio' ? -1 : 1));
+  // La última vez que hizo cada ejercicio lleva la sugerencia para la próxima.
+  const suggested = new Set();
+  for (const session of sessions) {
+    for (const exercise of session.exercises) {
+      const key = session.mode + ':' + exerciseKey(exercise.name);
+      if (suggested.has(key) || !hasWorkSets(exercise)) continue;
+      suggested.add(key);
+      const next = suggestProgression(exercise);
+      if (next) exercise.next = next;
+    }
+  }
   return {
     today: dayString(today),
     summary: { ...summary, lastDate: summary.lastDate === null ? null : dayString(summary.lastDate) },
     sessions: sessions.slice(0, maxSessions),
     more: sessions.length > maxSessions,
   };
+}
+
+// Lo último que registró el cliente de cada ejercicio antes de un día del plan, en el
+// mismo modo (gimnasio o casa). El editor de rutinas lo usa para sugerir los pesos.
+// `slot`: { mode, quarter, month (1 a 3 del trimestre), week, day }.
+export function exerciseHistory(state, slot, todayValue) {
+  const order = (month, week, day) => ((month - 1) * 4 + week - 1) * 5 + day - 1;
+  const limit = order((slot.quarter - 1) * 3 + slot.month, slot.week, slot.day);
+  const latest = new Map();
+  for (const session of clientLogView(state, todayValue).sessions) {
+    if (session.mode !== slot.mode || order(session.month, session.week, session.day) >= limit) continue;
+    for (const exercise of session.exercises) {
+      const key = exerciseKey(exercise.name);
+      if (latest.has(key) || !hasWorkSets(exercise)) continue;
+      const { next, ...last } = exercise;
+      latest.set(key, {
+        key, date: session.date, quarter: session.quarter, month: session.month, week: session.week, day: session.day,
+        exercise: last,
+      });
+    }
+  }
+  return [...latest.values()];
 }

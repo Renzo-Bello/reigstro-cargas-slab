@@ -5,6 +5,7 @@ const types = {
   jpeg: 'image/jpeg',
   jpg: 'image/jpeg',
   js: 'text/javascript; charset=utf-8',
+  mjs: 'text/javascript; charset=utf-8',
   png: 'image/png',
   svg: 'image/svg+xml',
   webmanifest: 'application/manifest+json',
@@ -22,6 +23,7 @@ const appFiles = new Set([
   'pilot/browser.js',
   'pilot/browser.css',
   'pilot/rutina-excel.js',
+  'pilot/progression.mjs',
 ]);
 
 export function appAsset(pathname) {
