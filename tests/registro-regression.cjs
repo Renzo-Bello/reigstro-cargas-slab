@@ -318,3 +318,45 @@ test('a set shows its type, then the coach targets above the fields the client f
   const own = c.buildSerieRow({peso: '', reps: '', rpe: ''}, 2);
   assert.equal(own.children[1].children[7].className, 'set-sheet-box set-sheet-select set-sheet-aim-select');
 });
+test('swapping a busy machine keeps the coach targets, drops the weights, and can be undone', () => {
+  const c = vm.createContext({});
+  vm.runInContext(section('  function emptySerie(', '\n') +
+    section('  var EXERCISE_REPLACEMENT_GROUPS', '  /* ── Cambio de ejercicio') +
+    section('  /* ── Cambio de ejercicio', '  // Franja visible'), c);
+  const target = (reps, weight, type) => ({
+    assigned: true, targetReps: reps, targetPeso: weight, rpe: '2', coachType: type,
+    peso: '', reps: '', rpeReal: '', done: false, warmup: type === 'Calentamiento',
+  });
+  const press = {
+    nombre: 'Prensa de piernas', assigned: true, coachEffort: 'rir', coachRest: '120', coachNote: 'Pausa abajo', hecho: false,
+    series: [target('10', '40', 'Calentamiento'), target('8–10', '160', 'Top set'), target('8–10', '140', 'Back off')],
+  };
+  press.series[0].done = true; press.series[0].peso = '40';
+  const options = c.swapOptions(press);
+  assert.ok(options.length > 0 && !options.includes('Prensa de piernas'));
+
+  c.swapExercise(press, options[0], 'La máquina estaba ocupada', '');
+  assert.equal(press.nombre, options[0]);
+  assert.deepEqual(JSON.parse(JSON.stringify(press.series.map(set => [set.targetReps, set.targetPeso, set.rpe, set.coachType || '', set.warmup, set.done, set.peso]))), [
+    ['10', '', '2', 'Calentamiento', true, false, ''],
+    ['8–10', '', '2', 'Top set', false, false, ''],
+    ['8–10', '', '2', 'Back off', false, false, ''],
+  ], 'same sets, reps and effort; no weight carried over');
+  assert.deepEqual([press.coachEffort, press.coachRest, press.coachNote], ['rir', '120', 'Pausa abajo']);
+  assert.equal(press.cambioVariante.anterior, 'Prensa de piernas');
+  assert.equal(press.cambioVariante.motivo, 'La máquina estaba ocupada');
+
+  // Si la alternativa también está ocupada, el original sigue siendo lo que pautó el coach.
+  press.series[1].peso = '90';
+  const others = c.swapOptions(press);
+  assert.ok(!others.includes(options[0]));
+  c.swapExercise(press, others[0], 'No estaba la máquina o el equipo', '');
+  assert.equal(press.cambioVariante.anterior, 'Prensa de piernas');
+  assert.equal(press.series[1].peso, '');
+
+  c.undoSwap(press);
+  assert.equal(press.nombre, 'Prensa de piernas');
+  assert.equal(press.cambioVariante, undefined);
+  assert.equal(press.seriesAnterioresVariante, undefined);
+  assert.deepEqual([press.series[0].peso, press.series[0].done, press.series[1].targetPeso], ['40', true, '160'], 'what was logged and planned comes back');
+});

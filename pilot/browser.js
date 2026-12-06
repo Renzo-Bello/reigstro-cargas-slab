@@ -2593,6 +2593,10 @@
     if (detail.title) place.push(detail.title);
     if (detail.mode === 'casa') place.push('Casa');
     if (event.kind === 'session_started') return [event.name + ' empezó a entrenar', place.join(' · ')];
+    if (event.kind === 'exercise_swapped') {
+      const reason = (detail.reason ? ' · ' + detail.reason : '') + (detail.detail ? ': ' + detail.detail : '');
+      return [event.name + ' cambió un ejercicio', detail.from + ' → ' + detail.to + reason + ' · ' + place.join(' · ')];
+    }
     return [event.name + ' terminó su entrenamiento',
       place.join(' · ') + (detail.exercises ? ' · ' + detail.done + ' de ' + detail.exercises + ' ejercicios' : '')];
   }

@@ -179,3 +179,100 @@ test('only real push services can be registered, and a phone that left is forgot
   assert.equal((await context.call('coach/events', { cookie: client.cookie })).status, 403);
   assert.equal((await context.call('coach/push', { method: 'PUT', cookie: client.cookie, account: 'oz@notices.test', body: { subscription: device.subscription } })).status, 403);
 });
+
+test('swapping an exercise tells the coach what changed and why, once per swap', async () => {
+  const context = await setup();
+  const invited = await invite(context, { email: 'pe@notices.test', name: 'Pe' });
+  const accepted = await context.call('invite/accept', { method: 'POST', body: { token: invited.body.token, password: 'una-clave-larga-7' } });
+  const clientId = invited.body.client.id;
+  const assign = await coachCall(context, 'coach/routine', 'PUT', {
+    clientId, mode: 'gimnasio', quarter: '1', month: '1', week: '1', day: '1', version: 0, title: 'Pierna',
+    exercises: [{ name: 'Prensa de piernas', sets: 2, reps: '10', weight: '160', rpe: '2', effort: 'rir' }],
+  });
+  assert.equal(assign.status, 200);
+  const device = await phone('coach-watch');
+  await coachCall(context, 'coach/push', 'PUT', { subscription: device.subscription });
+
+  let version = 1;
+  const plan = JSON.parse(context.sqlite.prepare("SELECT value FROM pilot_state WHERE user_id = ? AND key = 'slab-registro-plan'").get(clientId).value);
+  const save = async () => {
+    const service = pushService();
+    const work = background();
+    try {
+      const saved = await context.call('state', {
+        method: 'PUT', cookie: accepted.cookie, account: 'pe@notices.test', ctx: work.ctx,
+        body: { key: 'slab-registro-plan', value: JSON.stringify(plan), version },
+      });
+      assert.equal(saved.status, 200);
+      version = saved.body.version;
+      await work.settle();
+    } finally {
+      service.restore();
+    }
+    const notices = await Promise.all(service.sent.map(item => device.read(item.body)));
+    return notices.map(notice => [notice.title, notice.body]).sort();
+  };
+  // Lo que hace la app al cambiar: guarda lo pautado y conserva series y objetivos sin el peso.
+  const press = plan.m1w1d1[0];
+  const swap = (to, reason, detail) => {
+    if (!press.cambioVariante) press.seriesAnterioresVariante = press.series.map(set => ({ ...set }));
+    press.cambioVariante = { anterior: 'Prensa de piernas', nueva: to, motivo: reason, detalle: detail, fecha: '2026-12-06T10:00:00Z' };
+    press.nombre = to;
+    press.series = press.seriesAnterioresVariante.map(set => ({ ...set, targetPeso: '' }));
+  };
+
+  swap('Sentadilla hack', 'La máquina estaba ocupada', '');
+  assert.deepEqual(await save(), [
+    ['Pe cambió un ejercicio', 'Prensa de piernas → Sentadilla hack · La máquina estaba ocupada · Mes 1 · Semana 1 · Día 1 · Pierna'],
+    ['Pe empezó a entrenar', 'Mes 1 · Semana 1 · Día 1 · Pierna'],
+  ]);
+  assert.deepEqual(await save(), [], 'saving again is not a new swap');
+
+  // Vuelve al original y otra vez a la misma alternativa: ya se avisó.
+  press.nombre = 'Prensa de piernas';
+  press.series = press.seriesAnterioresVariante;
+  delete press.cambioVariante;
+  delete press.seriesAnterioresVariante;
+  assert.deepEqual(await save(), []);
+  swap('Sentadilla hack', 'La máquina estaba ocupada', '');
+  assert.deepEqual(await save(), []);
+
+  swap('Sentadilla pendular', 'Me molesta hacerlo', 'Rodilla');
+  assert.deepEqual(await save(), [
+    ['Pe cambió un ejercicio', 'Prensa de piernas → Sentadilla pendular · Me molesta hacerlo: Rodilla · Mes 1 · Semana 1 · Día 1 · Pierna'],
+  ]);
+  const feed = (await coachCall(context, 'coach/events', 'GET')).body.events;
+  assert.deepEqual(feed.map(event => event.kind), ['exercise_swapped', 'exercise_swapped', 'session_started', 'joined']);
+  assert.deepEqual([feed[0].detail.from, feed[0].detail.to, feed[0].detail.reason, feed[0].detail.detail],
+    ['Prensa de piernas', 'Sentadilla pendular', 'Me molesta hacerlo', 'Rodilla']);
+});
+
+test('the notices table keeps every earlier notice when it learns the swap notice', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const { DatabaseSync } = require('node:sqlite');
+  const root = path.join(__dirname, '..');
+  const migration = tag => fs.readFileSync(path.join(root, 'drizzle', tag + '.sql'), 'utf8');
+  const { entries } = JSON.parse(fs.readFileSync(path.join(root, 'drizzle/meta/_journal.json'), 'utf8'));
+  const sqlite = new DatabaseSync(':memory:');
+  sqlite.exec('PRAGMA foreign_keys = ON;');
+  const before = entries.filter(entry => entry.idx < 4);
+  for (const { tag } of before) sqlite.exec(migration(tag));
+  sqlite.prepare("INSERT INTO pilot_users (id, email, password_salt, password_hash, created_at) VALUES ('c1', 'c1@notices.test', ?, ?, 1)")
+    .run('a'.repeat(32), 'b'.repeat(64));
+  sqlite.prepare("INSERT INTO pilot_events (client_id, kind, detail, dedupe, created_at, pushed_at) VALUES ('c1', 'joined', '{}', 'joined', 5, 6)").run();
+  sqlite.prepare("INSERT INTO pilot_events (client_id, kind, detail, dedupe, created_at) VALUES ('c1', 'session_started', '{\"week\":1}', 'start:x', 7)").run();
+  assert.throws(() => sqlite.prepare("INSERT INTO pilot_events (client_id, kind, dedupe, created_at) VALUES ('c1', 'exercise_swapped', 'swap:x', 8)").run());
+
+  sqlite.exec(migration(entries.find(entry => entry.idx === 4).tag));
+  assert.deepEqual(sqlite.prepare('SELECT id, kind, detail, dedupe, created_at, pushed_at FROM pilot_events ORDER BY id').all().map(row => ({ ...row })), [
+    { id: 1, kind: 'joined', detail: '{}', dedupe: 'joined', created_at: 5, pushed_at: 6 },
+    { id: 2, kind: 'session_started', detail: '{"week":1}', dedupe: 'start:x', created_at: 7, pushed_at: null },
+  ]);
+  sqlite.prepare("INSERT INTO pilot_events (client_id, kind, dedupe, created_at) VALUES ('c1', 'exercise_swapped', 'swap:x', 8)").run();
+  assert.equal(sqlite.prepare("SELECT id FROM pilot_events WHERE dedupe = 'swap:x'").get().id, 3, 'ids keep counting, so the coach seen marker still works');
+  assert.throws(() => sqlite.prepare("INSERT INTO pilot_events (client_id, kind, dedupe, created_at) VALUES ('c1', 'joined', 'joined', 9)").run(), /UNIQUE/);
+  assert.ok(sqlite.prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND name = 'pilot_events_pending'").get());
+  sqlite.exec("DELETE FROM pilot_users WHERE id = 'c1'");
+  assert.equal(sqlite.prepare('SELECT COUNT(*) AS n FROM pilot_events').get().n, 0, 'notices still go away with the client');
+});

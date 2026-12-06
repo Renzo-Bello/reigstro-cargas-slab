@@ -3365,14 +3365,6 @@ body.light-mode .home-primary { background:#856329; color:#fff; }
 .quarter-bar :disabled {opacity:.5;cursor:wait;}
 </style>
 <style>
-.exercise-replacements { margin-top:10px; border:1px solid var(--border-hover); border-radius:10px; background:var(--dark-2); font:400 12px/1.6 var(--font-body); color:var(--text-mid); }
-.exercise-replacements[hidden] { display:none; }
-.exercise-replacements summary { padding:10px 12px; cursor:pointer; color:var(--gold); font-weight:600; }
-.exercise-replacements summary:focus-visible { outline:2px solid var(--gold); outline-offset:2px; border-radius:8px; }
-.exercise-replacements ul { margin:0; padding:0 14px 4px 28px; }
-.exercise-replacements li { margin:4px 0; overflow-wrap:anywhere; }
-.exercise-replacements p { margin:6px 12px 12px; font-size:11px; line-height:1.6; }
-body.light-mode .exercise-replacements summary { color:#765823; }
 
 
 /* Interacciones de sesión: el estado sigue perteneciendo al registro existente. */
@@ -3389,7 +3381,7 @@ body.light-mode .exercise-replacements summary { color:#765823; }
 body.light-mode #journeyPercent {color:#765823;}
 @media(prefers-reduced-motion:reduce) {#journeyFill,#journeyNext {transition:none;}}
 </style>
-<link rel="stylesheet" href="assets/app-enhancements.css?v=20261205-tabla3">
+<link rel="stylesheet" href="assets/app-enhancements.css?v=20261206-cambio">
 <link rel="stylesheet" href="pilot/browser.css?v=progresion-1">
 <style>
 .home .home-nutrition {margin-top:18px;}
@@ -3622,7 +3614,10 @@ body.light-mode #journeyPercent {color:#765823;}
   <div id="focusBody">
     <div id="focusExName">—</div>
     <div id="focusMuscles" class="exercise-muscles"></div>
-    <button id="focusTechnique" type="button" hidden>Ver foto y técnica</button>
+    <div class="focus-ref-actions">
+      <button id="focusTechnique" type="button" hidden>Ver foto y técnica</button>
+      <button id="focusSwap" type="button" hidden></button>
+    </div>
     <div id="focusPrevData"></div>
     <div class="focus-series-list" id="focusSeriesList"></div>
     <button id="focusAddSerieBtn">+ Añadir serie</button>
@@ -4303,7 +4298,7 @@ body.light-mode #journeyPercent {color:#765823;}
 <script src="assets/muscle-atlas-data.js?v=20261125-atlas"></script>
 <script src="assets/exercise-muscles.js"></script>
 <script src="pilot/rutina-excel.js?v=tabla-3"></script>
-<script src="pilot/browser.js?v=progresion-1"></script>
+<script src="pilot/browser.js?v=cambio-1"></script>
 <script>
   /* ── MODAL IMAGEN EJERCICIO ── */
   window.openExImg = function(imgUrl, nombre, musculo) {
@@ -5805,28 +5800,106 @@ body.light-mode #journeyPercent {color:#765823;}
     if (key === 'jalon al pecho') options = ['Jalón al pecho en máquina', 'Dominadas contra liga'];
     return options.slice(0, 6);
   }
-  function renderExerciseReplacements(card, name) {
-    var host = card.querySelector('.exercise-replacements');
-    if (!host) return;
-    var wasOpen = host.open;
-    host.replaceChildren();
-    var options = getExerciseReplacements(name);
-    host.hidden = !options.length;
-    if (host.hidden) return;
-    var summary = document.createElement('summary');
-    summary.textContent = 'Sugerencias de reemplazo';
-    host.appendChild(summary);
-    var list = document.createElement('ul');
-    options.forEach(function(option) {
-      var item = document.createElement('li');
-      item.textContent = option;
-      list.appendChild(item);
+  /* ── Cambio de ejercicio: máquina ocupada, sin equipo, otro gimnasio… ── */
+  // [valor, texto que ve el coach, etiqueta corta del botón]
+  var SWAP_REASONS = [
+    ['ocupada', 'La máquina estaba ocupada', 'Está ocupada'],
+    ['sin-maquina', 'No estaba la máquina o el equipo', 'No hay equipo'],
+    ['otro-lugar', 'Estaba en otro gimnasio o lugar', 'Otro gimnasio'],
+    ['molestia', 'Me molesta hacerlo', 'Me molesta'],
+    ['otro', 'Otro motivo', 'Otro motivo']
+  ];
+  // El ejercicio que pautó el coach, aunque ya se haya cambiado por una variante.
+  function swapOriginal(ex) {
+    return ex.cambioVariante && ex.cambioVariante.anterior ? ex.cambioVariante.anterior : ex.nombre;
+  }
+  function swapOptions(ex) {
+    var current = replacementKey(ex.nombre);
+    return getExerciseReplacements(swapOriginal(ex)).filter(function(name) { return replacementKey(name) !== current; });
+  }
+  function exerciseHasEntries(ex) {
+    return (ex.series || []).some(function(serie) { return serie && (serie.done || serie.peso || serie.reps || serie.rpeReal); });
+  }
+  // La variante conserva lo que pautó el coach (series, repeticiones, esfuerzo y tipo);
+  // el peso no se traslada porque cada ejercicio tiene su propia carga.
+  function variantSeries(series) {
+    var next = (series || []).filter(Boolean).map(function(serie) {
+      var fresh = emptySerie();
+      ['assigned', 'targetReps', 'rpe', 'coachType', 'warmup'].forEach(function(field) {
+        if (serie[field] !== undefined) fresh[field] = serie[field];
+      });
+      if (fresh.assigned) fresh.targetPeso = '';
+      return fresh;
     });
-    host.appendChild(list);
-    var note = document.createElement('p');
-    note.textContent = 'Ajusta la carga al esfuerzo objetivo de la variante.';
-    host.appendChild(note);
-    host.open = wasOpen;
+    return next.length ? next : [emptySerie()];
+  }
+  function swapExercise(ex, nextName, reason, detail) {
+    if (!ex.cambioVariante) ex.seriesAnterioresVariante = (ex.series || []).map(function(serie) { return Object.assign({}, serie); });
+    ex.cambioVariante = { anterior: swapOriginal(ex), nueva: nextName, motivo: reason, detalle: detail, fecha: new Date().toISOString() };
+    ex.series = variantSeries(ex.seriesAnterioresVariante);
+    ex.nombre = nextName;
+    ex.hecho = false;
+  }
+  function undoSwap(ex) {
+    var saved = ex.seriesAnterioresVariante;
+    ex.nombre = ex.cambioVariante.anterior;
+    ex.series = Array.isArray(saved) && saved.length ? saved : variantSeries(ex.series);
+    delete ex.cambioVariante;
+    delete ex.seriesAnterioresVariante;
+    ex.hecho = false;
+  }
+  function afterSwap() {
+    scheduleSave(); renderExercises(); renderDayPills();
+    if (document.getElementById('focusModeOverlay').classList.contains('open')) renderFocusMode();
+  }
+  function confirmUndoSwap(ex) {
+    var original = ex.cambioVariante.anterior;
+    if (exerciseHasEntries(ex) && !confirm('Se borrará lo que registraste en ' + ex.nombre + '. ¿Volver a ' + original + '?')) return;
+    undoSwap(ex);
+    afterSwap();
+    showToast('Volviste a ' + original + '.', 'ok', 2500);
+  }
+  function swapReasonLabel(change) {
+    return change.motivo + (change.detalle ? ' — ' + change.detalle : '');
+  }
+
+  // Franja visible en cada ejercicio: si la máquina está ocupada, se cambia en dos toques.
+  function renderExerciseSwap(card, name) {
+    var host = card.querySelector('.exercise-swap');
+    if (!host || !host._exercise) return;
+    var ex = host._exercise;
+    var change = ex.cambioVariante && ex.cambioVariante.anterior ? ex.cambioVariante : null;
+    var options = name && name.trim() ? swapOptions(ex) : [];
+    host.replaceChildren();
+    host.classList.toggle('is-swapped', !!change);
+    host.hidden = !change && !options.length;
+    if (host.hidden) return;
+    var text = document.createElement('p'); text.className = 'exercise-swap-text';
+    var strong = document.createElement('strong');
+    if (change) {
+      strong.textContent = change.anterior;
+      text.append('En lugar de ', strong, ' · ' + swapReasonLabel(change));
+    } else {
+      strong.textContent = '¿Máquina ocupada?';
+      text.append(strong, ' ' + options.length + (options.length === 1 ? ' alternativa' : ' alternativas'));
+    }
+    host.appendChild(text);
+    var buttons = document.createElement('div'); buttons.className = 'exercise-swap-actions';
+    if (options.length) {
+      var swapBtn = document.createElement('button'); swapBtn.type = 'button'; swapBtn.className = 'exercise-swap-btn';
+      swapBtn.innerHTML = '<span aria-hidden="true">⇄</span> ';
+      swapBtn.append(change ? 'Otra' : 'Cambiar');
+      swapBtn.setAttribute('aria-label', change ? 'Elegir otra alternativa a ' + change.anterior : 'Cambiar ' + ex.nombre + ' por una alternativa');
+      swapBtn.onclick = function() { openExerciseSwap(ex); };
+      buttons.appendChild(swapBtn);
+    }
+    if (change) {
+      var undoBtn = document.createElement('button'); undoBtn.type = 'button'; undoBtn.className = 'exercise-swap-undo';
+      undoBtn.textContent = 'Volver a ' + change.anterior;
+      undoBtn.onclick = function() { confirmUndoSwap(ex); };
+      buttons.appendChild(undoBtn);
+    }
+    host.appendChild(buttons);
   }
 
   function findExercise(name) {
@@ -5876,7 +5949,7 @@ body.light-mode #journeyPercent {color:#765823;}
     if (video.hidden) video.removeAttribute('href');
     else video.href = entry.videoUrl;
     renderMuscleLabels(card.querySelector('.exercise-muscles'), entry, false);
-    renderExerciseReplacements(card, name);
+    renderExerciseSwap(card, name);
   }
 
   function slabMotionAllowed() {
@@ -5964,60 +6037,165 @@ body.light-mode #journeyPercent {color:#765823;}
     modal = document.createElement('div');
     modal.id = 'exerciseActionModal'; modal.className = 'exercise-action-modal';
     modal.setAttribute('role','dialog'); modal.setAttribute('aria-modal','true'); modal.setAttribute('aria-labelledby','exerciseActionTitle');
-    modal.innerHTML = '<div class="exercise-action-sheet"><button type="button" class="exercise-action-close" aria-label="Cerrar">×</button><div class="progress-eyebrow">STRENGTHLAB / EJERCICIO</div><h2 id="exerciseActionTitle"></h2><div class="exercise-action-start"><button type="button" data-action="technique"><span>01</span><strong>Cómo se hace</strong><small>Técnica, consejos y errores frecuentes</small></button><button type="button" data-action="variant"><span>02</span><strong>Cambiar por una variante</strong><small>Elige una alternativa y registra el motivo</small></button></div><div class="exercise-variant-panel" hidden></div></div>';
+    modal.innerHTML = '<div class="exercise-action-sheet"><button type="button" class="exercise-action-close" aria-label="Cerrar">×</button><div class="progress-eyebrow">STRENGTHLAB / EJERCICIO</div><h2 id="exerciseActionTitle"></h2><div class="exercise-action-start"><button type="button" data-action="technique"><span>01</span><strong>Cómo se hace</strong><small>Técnica, consejos y errores frecuentes</small></button><button type="button" data-action="variant"><span>02</span><strong>Cambiar por otro ejercicio</strong><small>Si la máquina está ocupada o no hay equipo</small></button></div><div class="exercise-variant-panel" hidden></div></div>';
     document.body.appendChild(modal);
-    var close = function() { modal.classList.remove('open'); modal.querySelector('.exercise-variant-panel').hidden = true; modal.querySelector('.exercise-action-start').hidden = false; };
-    modal.querySelector('.exercise-action-close').onclick = close;
-    modal.addEventListener('click', function(event) { if (event.target === modal) close(); });
+    var start = modal.querySelector('.exercise-action-start');
+    var panel = modal.querySelector('.exercise-variant-panel');
+    modal._showStart = function() { panel.hidden = true; panel.replaceChildren(); start.hidden = false; };
+    modal._close = function() {
+      modal.classList.remove('open');
+      modal._showStart();
+      var opener = modal._opener;
+      modal._opener = null;
+      if (opener && opener.isConnected) opener.focus();
+    };
+    modal.querySelector('.exercise-action-close').onclick = modal._close;
+    modal.addEventListener('click', function(event) { if (event.target === modal) modal._close(); });
+    modal.addEventListener('keydown', function(event) { if (event.key === 'Escape') modal._close(); });
     modal.querySelector('[data-action="technique"]').onclick = function() {
-      var ctx = modal._exerciseContext; if (!ctx) return; close();
-      openTecnicaDetail(findExercise(ctx.exercise.nombre) || {nombre: ctx.exercise.nombre});
+      var ex = modal._exercise; if (!ex) return; modal._close();
+      openTecnicaDetail(findExercise(ex.nombre) || {nombre: ex.nombre});
     };
     modal.querySelector('[data-action="variant"]').onclick = function() {
-      var ctx = modal._exerciseContext; if (!ctx) return;
-      var panel = modal.querySelector('.exercise-variant-panel');
-      modal.querySelector('.exercise-action-start').hidden = true; panel.hidden = false; panel.replaceChildren();
-      var heading = document.createElement('h3'); heading.textContent = 'Elige la variante';
-      var intro = document.createElement('p'); intro.textContent = 'Las series y cargas anteriores no se trasladan. Registra una carga adecuada para esta variante.';
-      var variantLabel = document.createElement('label'); variantLabel.textContent = 'Variante cercana';
-      var variantSelect = document.createElement('select');
-      var suggestions = getExerciseReplacements(ctx.exercise.nombre);
-      var placeholderOption = document.createElement('option'); placeholderOption.value = ''; placeholderOption.textContent = suggestions.length ? 'Selecciona una alternativa similar' : 'Sin alternativas validadas para este ejercicio'; variantSelect.appendChild(placeholderOption);
-      suggestions.forEach(function(value){var option=document.createElement('option');option.value=value;option.textContent=value;variantSelect.appendChild(option);});
-      variantSelect.disabled = !suggestions.length;
-      var reasonLabel = document.createElement('label'); reasonLabel.textContent = '¿Por qué la cambias?';
-      var reason = document.createElement('select');
-      [['','Selecciona un motivo'],['sin-maquina','No estaba la máquina o el equipo'],['ocupada','La máquina estaba ocupada'],['otro-lugar','Estaba en otro gimnasio o lugar'],['molestia','Me molesta hacerlo'],['otro','Otro motivo']].forEach(function(pair){var option=document.createElement('option');option.value=pair[0];option.textContent=pair[1];reason.appendChild(option);});
-      var detail = document.createElement('textarea'); detail.placeholder = 'Detalle opcional para Renzo'; detail.rows = 2; detail.hidden = true;
-      reason.onchange = function(){detail.hidden = !(reason.value==='otro'||reason.value==='molestia');};
-      var feedback = document.createElement('p'); feedback.className = 'exercise-variant-feedback'; feedback.setAttribute('aria-live','polite');
-      var actions = document.createElement('div'); actions.className = 'exercise-variant-actions';
-      var back = document.createElement('button'); back.type='button'; back.textContent='Volver'; back.onclick=function(){panel.hidden=true;modal.querySelector('.exercise-action-start').hidden=false;};
-      var apply = document.createElement('button'); apply.type='button'; apply.className='exercise-variant-confirm'; apply.textContent='Usar variante'; apply.disabled = !suggestions.length;
-      apply.onclick = function() {
-        var nextName = variantSelect.value;
-        if (!nextName || !reason.value) { feedback.textContent='Elige una variante cercana y el motivo del cambio.'; return; }
-        if (replacementKey(nextName) === replacementKey(ctx.exercise.nombre)) { feedback.textContent='Elige un ejercicio distinto al actual.'; return; }
-        ctx.exercise.cambioVariante = { anterior:ctx.exercise.nombre, nueva:nextName, motivo:reason.options[reason.selectedIndex].text, detalle:detail.value.trim(), fecha:new Date().toISOString() };
-        ctx.exercise.seriesAnterioresVariante = (ctx.exercise.series || []).map(function(serie){return Object.assign({},serie);});
-        ctx.exercise.nombre = nextName; ctx.exercise.series = [emptySerie()]; ctx.exercise.hecho = false; ctx.input.value = nextName;
-        scheduleSave(); renderExercises(); renderDayPills(); close();
-        showToast('Variante guardada. Registra la carga desde cero.', 'ok', 3000);
-      };
-      actions.append(back,apply);
-      panel.append(heading,intro,variantLabel,variantSelect,reasonLabel,reason,detail,feedback,actions);
-      if (!suggestions.length) feedback.textContent = 'Aún no tenemos una variante realmente similar. Puedes mantener el ejercicio o consultar con Renzo.';
-      else variantSelect.focus();
+      if (modal._exercise) renderSwapPanel(modal, modal._exercise, true);
     };
+    return modal;
+  }
+
+  // Músculo principal y lo que hizo la última vez: ayuda a elegir y a poner el peso.
+  function swapOptionMeta(name) {
+    var entry = findExercise(name);
+    var parts = [];
+    var muscles = exerciseMuscles(entry);
+    if (muscles && muscles[0] && muscles[0].length) parts.push(muscles[0].slice(0, 2).join(', '));
+    else if (entry && entry.musculo) parts.push(entry.musculo);
+    var last = getPrevSeriesData(name).filter(function(serie) { return serie && !serie.warmup && serie.peso; })[0];
+    if (last) parts.push('Última vez ' + last.peso + ' kg' + (last.reps ? ' × ' + last.reps : ''));
+    return parts.join(' · ');
+  }
+
+  function renderSwapPanel(modal, ex, fromStart) {
+    var panel = modal.querySelector('.exercise-variant-panel');
+    modal.querySelector('.exercise-action-start').hidden = true;
+    panel.hidden = false; panel.replaceChildren();
+    var change = ex.cambioVariante && ex.cambioVariante.anterior ? ex.cambioVariante : null;
+    var original = swapOriginal(ex);
+    var choices = (change ? [original] : []).concat(swapOptions(ex));
+
+    var heading = document.createElement('h3'); heading.id = 'exerciseSwapHeading'; heading.tabIndex = -1;
+    heading.textContent = '¿Por cuál lo cambias?';
+    var intro = document.createElement('p');
+    var assigned = (ex.series || []).some(function(serie) { return serie && serie.assigned; });
+    intro.textContent = (assigned ? 'Tus series, repeticiones y esfuerzo pautados se mantienen.' : 'Tus series se mantienen.') +
+      ' Solo elige un peso adecuado para el nuevo ejercicio.';
+    var back = document.createElement('button'); back.type = 'button';
+    back.textContent = fromStart ? 'Volver' : 'Cancelar';
+    back.onclick = fromStart ? modal._showStart : modal._close;
+    var actions = document.createElement('div'); actions.className = 'exercise-variant-actions';
+    actions.appendChild(back);
+
+    if (!choices.length) {
+      var none = document.createElement('p'); none.className = 'exercise-variant-feedback';
+      none.textContent = 'Aún no tenemos una alternativa validada para este ejercicio. Si no puedes hacerlo, consulta con Renzo.';
+      panel.append(heading, none, actions);
+      heading.focus();
+      return;
+    }
+
+    var list = document.createElement('div'); list.className = 'swap-options';
+    list.setAttribute('role', 'radiogroup'); list.setAttribute('aria-labelledby', 'exerciseSwapHeading');
+    choices.forEach(function(name, index) {
+      var isOriginal = !!change && index === 0;
+      var option = document.createElement('label'); option.className = 'swap-option' + (isOriginal ? ' is-original' : '');
+      var input = document.createElement('input'); input.type = 'radio'; input.name = 'exercise-swap-choice'; input.value = name;
+      var photo = document.createElement('span'); photo.className = 'swap-option-photo'; photo.setAttribute('aria-hidden', 'true');
+      var url = getExerciseImgUrl(name);
+      if (url) {
+        var img = document.createElement('img'); img.src = url; img.alt = ''; img.loading = 'lazy'; img.decoding = 'async';
+        img.onerror = function() { img.remove(); photo.textContent = name.charAt(0); };
+        photo.appendChild(img);
+      } else {
+        photo.textContent = name.charAt(0);
+      }
+      var info = document.createElement('span'); info.className = 'swap-option-info';
+      var title = document.createElement('strong'); title.textContent = name;
+      info.appendChild(title);
+      var meta = isOriginal ? 'Lo que pautó tu coach' : swapOptionMeta(name);
+      if (meta) { var small = document.createElement('small'); small.textContent = meta; info.appendChild(small); }
+      option.append(input, photo, info);
+      list.appendChild(option);
+    });
+
+    var reasons = document.createElement('fieldset'); reasons.className = 'swap-reasons';
+    var legend = document.createElement('legend'); legend.textContent = '¿Por qué lo cambias?';
+    var chips = document.createElement('div'); chips.className = 'swap-reason-chips';
+    SWAP_REASONS.forEach(function(reason, index) {
+      var chip = document.createElement('label'); chip.className = 'swap-reason';
+      var input = document.createElement('input'); input.type = 'radio'; input.name = 'exercise-swap-reason'; input.value = reason[0];
+      input.checked = index === 0;
+      chip.append(input, document.createTextNode(reason[2]));
+      chips.appendChild(chip);
+    });
+    var detail = document.createElement('textarea'); detail.rows = 2; detail.maxLength = 200; detail.hidden = true;
+    detail.placeholder = 'Cuéntale a Renzo qué pasó (opcional)';
+    detail.setAttribute('aria-label', 'Detalle para tu coach');
+    reasons.append(legend, chips, detail);
+    chips.onchange = function() {
+      var value = chips.querySelector('input:checked').value;
+      detail.hidden = !(value === 'molestia' || value === 'otro');
+    };
+
+    var feedback = document.createElement('p'); feedback.className = 'exercise-variant-feedback'; feedback.setAttribute('aria-live', 'polite');
+    var apply = document.createElement('button'); apply.type = 'button'; apply.className = 'exercise-variant-confirm';
+    apply.textContent = 'Elige un ejercicio'; apply.disabled = true;
+    var logged = exerciseHasEntries(ex);
+    list.onchange = function() {
+      var chosen = list.querySelector('input:checked');
+      var goingBack = !!change && chosen.value === original;
+      reasons.hidden = goingBack;
+      apply.disabled = false;
+      apply.textContent = (goingBack ? 'Volver a ' : 'Cambiar por ') + chosen.value;
+      feedback.textContent = !logged ? ''
+        : change ? 'Se borrará lo que registraste en ' + ex.nombre + '.'
+        : 'Lo que ya registraste en ' + ex.nombre + ' queda guardado por si vuelves a este ejercicio.';
+    };
+    apply.onclick = function() {
+      var chosen = list.querySelector('input:checked');
+      if (!chosen) return;
+      if (change && chosen.value === original) {
+        undoSwap(ex);
+        modal._close(); afterSwap();
+        showToast('Volviste a ' + original + '.', 'ok', 2500);
+        return;
+      }
+      var picked = chips.querySelector('input:checked').value;
+      var reason = SWAP_REASONS.filter(function(item) { return item[0] === picked; })[0];
+      swapExercise(ex, chosen.value, reason[1], detail.hidden ? '' : detail.value.trim());
+      modal._close(); afterSwap();
+      showToast('Cambiado por ' + chosen.value, 'ok', 3000);
+    };
+    actions.appendChild(apply);
+    panel.append(heading, intro, list, reasons, feedback, actions);
+    heading.focus();
+  }
+
+  function openExerciseModal(exercise) {
+    var modal = ensureExerciseActionModal();
+    modal._exercise = exercise;
+    if (!modal.classList.contains('open')) modal._opener = document.activeElement;
+    modal.querySelector('#exerciseActionTitle').textContent = exercise.nombre;
+    modal._showStart();
+    modal.classList.add('open');
     return modal;
   }
   function openExerciseActions(exercise, card, input) {
     if (!exercise.nombre || !exercise.nombre.trim()) { input.focus(); return; }
-    var modal = ensureExerciseActionModal();
-    modal._exerciseContext = {exercise:exercise,card:card,input:input};
-    modal.querySelector('#exerciseActionTitle').textContent = exercise.nombre;
-    modal.querySelector('.exercise-variant-panel').hidden = true; modal.querySelector('.exercise-action-start').hidden = false;
-    modal.classList.add('open'); modal.querySelector('.exercise-action-close').focus();
+    openExerciseModal(exercise).querySelector('.exercise-action-close').focus();
+  }
+  // Directo a elegir la alternativa, desde la franja del ejercicio o el modo entrenamiento.
+  function openExerciseSwap(exercise) {
+    if (!exercise.nombre || !exercise.nombre.trim()) return;
+    renderSwapPanel(openExerciseModal(exercise), exercise, false);
   }
 
   function getWorkoutAchievementStats() {
@@ -6270,10 +6448,9 @@ body.light-mode #journeyPercent {color:#765823;}
       nameWrap.appendChild(autoEl);
       var muscleSummary = document.createElement('div'); muscleSummary.className = 'exercise-muscles';
       nameWrap.appendChild(muscleSummary);
-      var replacements = document.createElement('details'); replacements.className = 'exercise-replacements';
-      replacements.ontoggle = function() {
-        if (this.open) { slabReveal(this.querySelector('ul')); slabReveal(this.querySelector('p')); }
-      };
+      // Visible en cada ejercicio: muchos clientes no sabían que podían cambiarlo si la máquina estaba ocupada.
+      var swapStrip = document.createElement('div'); swapStrip.className = 'exercise-swap'; swapStrip.hidden = true;
+      swapStrip._exercise = ex;
 
       var videoBtn = document.createElement('a');
       videoBtn.className = 'ex-video-btn';
@@ -6334,23 +6511,17 @@ body.light-mode #journeyPercent {color:#765823;}
       var exerciseOptionsBtn = document.createElement('button');
       exerciseOptionsBtn.type = 'button'; exerciseOptionsBtn.className = 'ex-options-btn';
       exerciseOptionsBtn.textContent = 'Opciones';
-      exerciseOptionsBtn.title = 'Cómo se hace o cambiar variante';
+      exerciseOptionsBtn.title = 'Cómo se hace o cambiar por otro ejercicio';
       exerciseOptionsBtn.onclick = function(){ openExerciseActions(ex,card,nameInput); };
       actRow.appendChild(videoBtn);
       actRow.appendChild(exerciseOptionsBtn);
       actRow.appendChild(rpeBtn);
       head.appendChild(actRow);
-      // Las alternativas quedan junto a «Opciones», que es donde se cambia de variante.
-      head.appendChild(replacements);
 
       card.appendChild(head);
+      card.appendChild(swapStrip);
       var coachBrief = buildCoachBrief(ex);
       if (coachBrief) card.appendChild(coachBrief);
-      if (ex.cambioVariante) {
-        var variationNote = document.createElement('div'); variationNote.className = 'exercise-variant-note';
-        variationNote.textContent = 'Variante de ' + ex.cambioVariante.anterior + ' · ' + ex.cambioVariante.motivo + (ex.cambioVariante.detalle ? ' — ' + ex.cambioVariante.detalle : '');
-        card.appendChild(variationNote);
-      }
       refreshExerciseReference(card, ex.nombre);
 
       // Inline picker — se expande cuando el nombre está vacío
@@ -9057,6 +9228,11 @@ body.light-mode #journeyPercent {color:#765823;}
     var technique = document.getElementById('focusTechnique');
     technique.hidden = !entry;
     technique.onclick = entry ? function() { openTecnicaDetail(entry); } : null;
+    var swap = document.getElementById('focusSwap');
+    var swapChange = ex.cambioVariante && ex.cambioVariante.anterior ? ex.cambioVariante : null;
+    swap.hidden = !swapChange && (ex.hecho || !swapOptions(ex).length);
+    swap.textContent = swapChange ? '⇄ En lugar de ' + swapChange.anterior : '⇄ ¿Ocupada? Cambiar';
+    swap.onclick = function() { openExerciseSwap(ex); };
     var prevSeries = getPrevSeriesData(ex.nombre);
     var prevEl = document.getElementById('focusPrevData');
     if (prevSeries.length) {

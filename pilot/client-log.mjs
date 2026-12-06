@@ -120,6 +120,20 @@ function exerciseLogged(exercise) {
     exerciseSets(exercise).some(set => set.done || [set.peso, set.reps, set.rpeReal].some(has));
 }
 
+// Ejercicios que el cliente cambió en un día (máquina ocupada, sin equipo…), por «original>variante».
+export function daySwaps(list) {
+  const swaps = new Map();
+  for (const exercise of Array.isArray(list) ? list : []) {
+    const change = exercise && typeof exercise === 'object' ? exercise.cambioVariante : null;
+    if (!change || typeof change !== 'object' || !has(change.anterior) || !has(exercise.nombre)) continue;
+    swaps.set(exerciseKey(change.anterior) + '>' + exerciseKey(exercise.nombre), {
+      from: text(change.anterior, 100), to: text(exercise.nombre, 100),
+      reason: text(change.motivo, 100), detail: text(change.detalle, 200),
+    });
+  }
+  return swaps;
+}
+
 // Un día del plan en un modo (gimnasio o casa): qué se pautó y qué registró el cliente.
 export function planDay(plan, dayKey) {
   const list = Array.isArray(plan[dayKey]) ? plan[dayKey].filter(exercise => exercise && typeof exercise === 'object') : [];

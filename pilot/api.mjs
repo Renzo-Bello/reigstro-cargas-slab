@@ -1,5 +1,5 @@
 import { demoAccounts } from './fixtures.mjs';
-import { clientLogView, dayNumber, exerciseHistory, planDay } from './client-log.mjs';
+import { clientLogView, dayNumber, daySwaps, exerciseHistory, planDay } from './client-log.mjs';
 
 const encoder = new TextEncoder();
 const sessionSeconds = 7 * 24 * 60 * 60;
@@ -1221,6 +1221,7 @@ function sessionNotices(key, before, after) {
   const previous = planObject(before) || {};
   const plan = planObject(after) || {};
   const notices = [];
+  let days = 0;
   for (const dayKey of Object.keys(plan)) {
     const match = dayKeyPattern.exec(dayKey);
     if (!match) continue;
@@ -1228,19 +1229,26 @@ function sessionNotices(key, before, after) {
     if (now.status === 'none') continue;
     const was = planDay(previous, dayKey).status;
     const finished = now.status === 'complete' && was !== 'complete';
-    if (was !== 'none' && !finished) continue;
     const id = quarter + '-' + dayKey + '-' + mode;
-    notices.push({
-      kind: finished ? 'session_finished' : 'session_started',
-      dedupe: (finished ? 'finish:' : 'start:') + id,
-      detail: {
-        month: (quarter - 1) * 3 + Number(match[1]), week: Number(match[2]), day: Number(match[3]), mode,
-        title: now.title, exercises: now.exercises.length, done: now.exercises.filter(exercise => exercise.hecho).length,
-      },
-    });
+    const place = { month: (quarter - 1) * 3 + Number(match[1]), week: Number(match[2]), day: Number(match[3]), mode, title: now.title };
+    const found = [];
+    if (was === 'none' || finished) {
+      found.push({
+        kind: finished ? 'session_finished' : 'session_started',
+        dedupe: (finished ? 'finish:' : 'start:') + id,
+        detail: { ...place, exercises: now.exercises.length, done: now.exercises.filter(exercise => exercise.hecho).length },
+      });
+    }
+    // Un cambio de ejercicio avisa una vez por día y por par original→variante.
+    const earlier = daySwaps(previous[dayKey]);
+    for (const [pair, swap] of daySwaps(plan[dayKey])) {
+      if (!earlier.has(pair)) found.push({ kind: 'exercise_swapped', dedupe: 'swap:' + id + ':' + pair, detail: { ...place, ...swap } });
+    }
+    if (found.length) days += 1;
+    notices.push(...found);
   }
   // Un respaldo o una migración traen muchos días de golpe: no son entrenamientos de ahora.
-  return notices.length > 2 ? [] : notices;
+  return days > 2 ? [] : notices;
 }
 
 async function recordNotices(env, url, ctx, clientId, notices) {
@@ -1261,12 +1269,18 @@ async function recordNotices(env, url, ctx, clientId, notices) {
   later(ctx, deliverNotices(db, url));
 }
 
+// «Prensa de piernas → Sentadilla hack · La máquina estaba ocupada: detalle»
+function swapText(detail) {
+  return detail.from + ' → ' + detail.to + (detail.reason ? ' · ' + detail.reason : '') + (detail.detail ? ': ' + detail.detail : '');
+}
+
 function noticeText(kind, name, detail) {
   if (kind === 'joined') return { title: name + ' activó su cuenta', body: 'Ya puede entrar a su plan de entrenamiento.' };
   const place = ['Mes ' + detail.month, 'Semana ' + detail.week, 'Día ' + detail.day];
   if (detail.title) place.push(detail.title);
   if (detail.mode === 'casa') place.push('Casa');
   if (kind === 'session_started') return { title: name + ' empezó a entrenar', body: place.join(' · ') };
+  if (kind === 'exercise_swapped') return { title: name + ' cambió un ejercicio', body: swapText(detail) + ' · ' + place.join(' · ') };
   return {
     title: name + ' terminó su entrenamiento',
     body: place.join(' · ') + (detail.exercises ? ' · ' + detail.done + ' de ' + detail.exercises + ' ejercicios' : ''),
