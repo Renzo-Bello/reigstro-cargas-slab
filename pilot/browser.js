@@ -3073,6 +3073,24 @@
       ' del trimestre ' + start.quarter + ' · ' + mode + '. Los días con entrenamientos registrados no se tocan.';
   }
 
+  // "3 × 10", o por series: "2 × 5 top set + 2 × 5 back off", "1 × 8 + 2 × 10".
+  function importTargets(exercise) {
+    if (!exercise.series) return exercise.sets + ' × ' + exercise.reps;
+    const runs = [];
+    for (const set of exercise.series) {
+      const label = set.reps + (set.type ? ' ' + set.type.toLowerCase() : '');
+      const last = runs.at(-1);
+      if (last && last.label === label) last.count++;
+      else runs.push({ label, count: 1 });
+    }
+    return runs.map(run => run.count + ' × ' + run.label).join(' + ');
+  }
+
+  // Nombres de la biblioteca de ejercicios (los mismos que sugiere el editor de rutina).
+  function libraryNames() {
+    return Array.from(document.querySelectorAll('#pilot-routine-catalog option'), option => option.value).filter(Boolean);
+  }
+
   function renderImportPreview() {
     const { days, warnings, schedule } = importResult;
     importDays.replaceChildren(...days.map(day => {
@@ -3081,18 +3099,23 @@
       title.textContent = 'Día ' + day.number + (day.weekday ? ' · ' + weekdayNames[day.weekday] : '') + (day.title ? ' — ' + day.title : '');
       const detail = document.createElement('span');
       detail.textContent = day.exercises.length + (day.exercises.length === 1 ? ' ejercicio: ' : ' ejercicios: ') +
-        day.exercises.map(exercise => exercise.name + ' (' + exercise.sets + ' × ' + exercise.reps + ')').join(' · ');
+        day.exercises.map(exercise => exercise.name + ' (' + importTargets(exercise) + ')').join(' · ');
       item.append(title, detail);
       return item;
     }));
-    importWarnings.replaceChildren(...warnings.map(text => {
+    importWarnings.replaceChildren(...(importResult.notices || []).map(text => {
+      const item = document.createElement('li');
+      item.className = 'pilot-import-notice';
+      item.textContent = text;
+      return item;
+    }), ...warnings.map(text => {
       const item = document.createElement('li');
       item.textContent = text;
       return item;
     }));
     importSchedule.textContent = schedule
       ? 'Entrena los ' + listText(schedule.filter(Boolean).map(day => weekdayNames[day])) + '. La app marcará «Hoy» en esos días.'
-      : 'El Excel no indica los días de la semana: la app usará lunes a viernes.';
+      : 'El Excel no indica los días de la semana: se mantienen los días de entrenamiento que ya tiene el cliente.';
     importPreview.hidden = false;
     updateImportRange();
     const total = days.reduce((sum, day) => sum + day.exercises.length, 0);
@@ -3114,7 +3137,7 @@
     if (!file) return;
     importStatus.textContent = 'Leyendo el Excel…';
     try {
-      const result = await window.StrengthLabExcel.parseRoutineWorkbook(await file.arrayBuffer());
+      const result = await window.StrengthLabExcel.parseRoutineWorkbook(await file.arrayBuffer(), { library: libraryNames() });
       if (importFile.files?.[0] !== file) return;
       importResult = result;
       renderImportPreview();
@@ -3148,8 +3171,11 @@
         day: day.number,
         title: day.title || '',
         exercises: day.exercises.map(exercise => ({
-          name: exercise.name, sets: exercise.sets, reps: exercise.reps, weight: '', rpe: exercise.rpe,
+          name: exercise.name, sets: exercise.sets, reps: exercise.reps, weight: exercise.weight || '', rpe: exercise.rpe,
           rir: exercise.rir, rest: exercise.rest ? String(exercise.rest) : '', note: exercise.note, tipo: exercise.tipo,
+          // Meta por serie (top set, back off, "1X8 2X10") y escala RIR cuando el Excel solo trae RIR.
+          ...(exercise.effort === 'rir' ? { effort: 'rir' } : {}),
+          ...(exercise.series ? { series: exercise.series } : {}),
         })),
       })),
     };

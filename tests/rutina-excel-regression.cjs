@@ -153,3 +153,115 @@ test('a file without a routine sheet explains what is missing', async () => {
     error => error.code === 'empty_routine');
   await assert.rejects(X.parseRoutineWorkbook(new ArrayBuffer(10)), error => error.code === 'not_xlsx');
 });
+
+// Plantilla en inglés ("Day 1:", Type / Exercise / Sets…), como la de las semanas W9–W11.
+const englishHeader = {2:'Type', 3:'Exercise', 4:'Sets', 5:'Reps', 6:'RPE', 7:'RIR', 8:'Weight used', 9:'ANTIGUO', 10:'Notes'};
+const english = sheet([
+  [1, {2:'STRENGHTLAB.'}],
+  [3, {2:'BLOQUE DE ENTRENAMIENTO: INTRODUCCIÓN'}],
+  [5, {2:'Day 1: PUSH PECHO-HOMBRO', 4:'WEEK 8'}],
+  [6, englishHeader],
+  [7, {2:'push basic', 3:'Press Banca bilbo AMRAP', 4:1, 5:'AMRAP', 6:8.5, 8:'50 KG', 9:'40kg x16', 10:'ultima semana con 50kg'}],
+  [8, {2:'TOP SET', 3:'Fondos Tempo 3 0 0', 4:2, 5:5, 6:8.5, 9:'10 @10'}],
+  [9, {2:'Back off', 3:'Fondos Tempo 0 1 0', 4:2, 5:5, 6:8}],
+  [10, {2:'accesorio', 3:'Vuelos laterales Mancuernas', 4:4, 5:10, 7:0, 9:'7 KG'}],
+  [11, {2:'Condicionantes: Sobrecarga progresiva en accesorios', 4:'Descanso:', 5:'3-4 minutos mínimo'}],
+  [13, {2:'Day 2: PULL', 4:'WEEK 8'}],
+  [14, englishHeader],
+  [15, {2:'Top set', 3:'Dominadas Pausa 1" Arriba', 4:2, 5:5, 6:8}],
+  [16, {2:'Back off', 3:'Dominadas', 4:2, 5:5, 6:9, 7:1}],
+  [17, {2:'Pull top set', 3:'Jalon al pecho cerrado', 4:1, 5:8, 6:10, 9:'57 KG', 10:'top set. subir peso'}],
+  [18, {2:'Back off', 3:'Jalon al pecho cerrado', 4:3, 5:10, 6:9}],
+  [19, {2:'push basic', 3:'Prensa de piernas', 4:3, 5:'1X8 2X10', 6:'1X10 2X9'}],
+  [20, {2:'Push basic', 3:'Fondos Tempo 1 2 0', 4:2, 5:5, 6:8, 10:'Pausa 2 Seg abajo'}],
+  [21, {2:'Push basic', 3:'Fondos', 4:2, 5:'Rir 1', 6:9, 7:1}],
+  [22, {2:'Abdomen', 3:'Rueda abdominal', 4:3, 5:'fallo', 6:10}],
+  [23, {2:'Condicionantes: Sobrecarga progresiva en accesorios', 4:'Descanso:', 5:'3 minutos mínimo', 8:'RPE global:',
+    10:'Condicionantes: 4 mín Desc. en dominadas'}],
+  // Tabla vacía de feedback del final de la hoja.
+  [26, {2:'Type', 3:'Exercise', 4:'Sets', 5:'Reps', 6:'RPE', 7:'RPE REAL', 8:'Weight used', 9:'Your Feedback', 10:'Notes'}],
+]);
+const library = ['Press banca', 'Fondos', 'Dominadas', 'Jalón al pecho', 'Prensa de piernas',
+  'Vuelos laterales con mancuernas', 'Curl martillo', 'Curl bíceps'];
+const englishBook = () => workbook([{name:'PORTADA · FAQ', xml: sheet([[4, {2:'PREGUNTA', 3:'RESPUESTA'}]])}, {name:'RUTINA', xml: english}]);
+const sets = exercise => exercise.series.map(set => [set.reps, set.rpe, set.type]);
+
+test('reads the English template: top set and back off become one exercise with typed sets', async () => {
+  const X = await excel();
+  const result = await X.parseRoutineWorkbook(englishBook(), { library });
+  assert.deepEqual(result.days.map(d => [d.number, d.title, d.exercises.length]), [[1, 'PUSH PECHO-HOMBRO', 3], [2, 'PULL', 5]]);
+  assert.deepEqual(result.warnings, []);
+  const [banca, fondos, vuelos] = result.days[0].exercises;
+  assert.deepEqual({...banca}, {tipo:'Básico', name:'Press banca', sets:1, reps:'AMRAP', weight:'50', rpe:'8.5', rir:'',
+    rest:240, note:'Bilbo AMRAP. ultima semana con 50kg. Antes: 40kg x16.'});
+  assert.equal(fondos.name, 'Fondos');
+  assert.equal(fondos.sets, 4);
+  assert.deepEqual(sets(fondos), [['5', '8.5', 'Top set'], ['5', '8.5', 'Top set'], ['5', '8', 'Back off'], ['5', '8', 'Back off']]);
+  assert.equal(fondos.note, 'Top set: Tempo 3 0 0. Antes: 10 @10. Back off: Tempo 0 1 0.');
+  // Solo RIR: la meta de cada serie es el RIR.
+  assert.deepEqual([vuelos.name, vuelos.effort, vuelos.rpe, vuelos.rir, vuelos.series, vuelos.note],
+    ['Vuelos laterales con mancuernas', 'rir', '0', '', undefined, 'Antes: 7 KG']);
+
+  const [dominadas, jalon, prensa, fondos2, rueda] = result.days[1].exercises;
+  assert.deepEqual(sets(dominadas).map(set => set[1]), ['8', '8', '9', '9']);
+  assert.equal(dominadas.rest, 240, '"4 mín Desc. en dominadas" changes only that exercise');
+  assert.equal(dominadas.note, 'Top set: Pausa 1" Arriba. 4 mín Desc. en dominadas.');
+  assert.equal(jalon.name, 'Jalón al pecho');
+  assert.deepEqual(sets(jalon).map(set => set[0]), ['8', '10', '10', '10']);
+  assert.equal(jalon.note, 'Jalon al pecho cerrado. Top set: Subir peso. Antes: 57 KG.');
+  assert.equal(jalon.rest, 180);
+  assert.deepEqual(sets(prensa), [['8', '10', ''], ['10', '9', ''], ['10', '9', '']]);
+  assert.deepEqual(sets(fondos2).map(set => set[0]), ['5', '5', 'AMRAP', 'AMRAP']);
+  assert.equal(fondos2.note, 'Series 1–2: Tempo 1 2 0. Pausa 2 Seg abajo. Series 3–4: Hasta RIR 1.');
+  assert.deepEqual([rueda.reps, rueda.series], ['Al fallo', undefined]);
+
+  assert.deepEqual(result.notices, [
+    'Con el nombre de la biblioteca (el del Excel queda en la nota): «Jalon al pecho cerrado» → Jalón al pecho.',
+    'No están en la biblioteca (sin foto ni video): Rueda abdominal.',
+    'Indicación del día que no se importa: «Sobrecarga progresiva en accesorios» (días 1 y 2).',
+  ]);
+  assert.equal(X.restSeconds('3-4 minutos mínimo'), 240);
+  assert.equal(X.restSeconds('3 minutos mínimo'), 180);
+});
+
+test('without the library the Excel names stay as written', async () => {
+  const X = await excel();
+  const result = await X.parseRoutineWorkbook(englishBook());
+  assert.deepEqual(result.days[1].exercises.map(e => e.name),
+    ['Dominadas', 'Jalon al pecho cerrado', 'Prensa de piernas', 'Fondos', 'Rueda abdominal']);
+  assert.equal(result.days[0].exercises[0].name, 'Press Banca bilbo AMRAP');
+  assert.equal(result.days[0].exercises[0].note, 'ultima semana con 50kg. Antes: 40kg x16.');
+});
+
+test('the server accepts what the importer reads from the English template', async () => {
+  const { setup, invite, coach } = require('./support/pilot-api.cjs');
+  const X = await excel();
+  const result = await X.parseRoutineWorkbook(englishBook(), { library });
+  const context = await setup();
+  const invited = await invite(context, { email: 'excel@import.test', name: 'Ana' });
+  const clientId = invited.body.client.id;
+  // El mismo cuerpo que arma el panel (pilot/browser.js, importSave).
+  const body = {
+    clientId, mode: 'gimnasio', quarter: 1, month: 1, week: 2, weeks: 1, schedule: result.schedule,
+    days: result.days.map(day => ({
+      day: day.number, title: day.title,
+      exercises: day.exercises.map(exercise => ({
+        name: exercise.name, sets: exercise.sets, reps: exercise.reps, weight: exercise.weight || '', rpe: exercise.rpe,
+        rir: exercise.rir, rest: exercise.rest ? String(exercise.rest) : '', note: exercise.note, tipo: exercise.tipo,
+        ...(exercise.effort === 'rir' ? { effort: 'rir' } : {}),
+        ...(exercise.series ? { series: exercise.series } : {}),
+      })),
+    })),
+  };
+  const saved = await context.call('coach/routine-import', { method: 'PUT', body, cookie: context.coachCookie, account: coach.email });
+  assert.equal(saved.status, 200, JSON.stringify(saved.body));
+  assert.equal(saved.body.saved.length, 2);
+  const plan = JSON.parse(context.sqlite.prepare(`SELECT value FROM pilot_state WHERE user_id = ? AND key = 'slab-registro-plan'`)
+    .get(clientId).value);
+  const [banca, fondos, vuelos] = plan.m1w2d1;
+  assert.equal(banca.series[0].targetPeso, '50');
+  assert.deepEqual(fondos.series.map(set => set.coachType), ['Top set', 'Top set', 'Back off', 'Back off']);
+  assert.deepEqual([vuelos.coachEffort, vuelos.series[0].rpe], ['rir', '0']);
+  assert.equal(plan.m1w2d2[0].coachRest, 240);
+  assert.equal(plan.m1w2d1_title, 'PUSH PECHO-HOMBRO');
+});

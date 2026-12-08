@@ -869,6 +869,12 @@ html.pilot-locked body > :not(#pilot-auth, #pilot-password-dialog, #pilot-codes-
   display: none;
 }
 
+/* Información (nombres de la biblioteca, indicaciones del día), no errores. */
+.pilot-import-warnings .pilot-import-notice {
+  color: var(--text-mid);
+  overflow-wrap: anywhere;
+}
+
 #pilot-coach-routine #pilot-import-cancel {
   background: var(--card-alt);
   color: var(--text);
