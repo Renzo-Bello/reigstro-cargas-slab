@@ -50,6 +50,13 @@
       "when": 1796011200006,
       "tag": "0006_coach_client_alias",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1796011200007,
+      "tag": "0007_recovery_code_expiration",
+      "breakpoints": true
     }
   ]
 }

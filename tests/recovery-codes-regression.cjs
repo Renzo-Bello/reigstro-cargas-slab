@@ -1,5 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const { createHash } = require('node:crypto');
 const { setup, invite, coach } = require('./support/pilot-api.cjs');
 
 const codePattern = /^[2-9A-HJKMNP-Z]{4}-[2-9A-HJKMNP-Z]{4}-[2-9A-HJKMNP-Z]{4}$/;
@@ -68,6 +69,27 @@ test('new codes replace the old ones', async () => {
   assert.equal(context.sqlite.prepare('SELECT count(*) AS n FROM pilot_recovery_codes').get().n, 8);
   assert.equal((await recover(context, first.body.codes[0])).status, 401);
   assert.equal((await recover(context, second.body.codes[0])).status, 200);
+});
+
+test('an emergency code works only once before its expiration', async () => {
+  const context = await setup();
+  const code = 'N2F3-4567-89AB';
+  const normalized = code.replaceAll('-', '').toLowerCase();
+  const hash = createHash('sha256').update(`recovery-code:coach:${normalized}`).digest('hex');
+  context.sqlite.prepare(`
+    INSERT INTO pilot_recovery_codes (user_id, code_hash, created_at, expires_at)
+    VALUES ('coach', ?, unixepoch() - 60, unixepoch())
+  `).run(hash);
+
+  const expired = await recover(context, code);
+  assert.equal(expired.status, 401);
+  assert.equal(expired.body.code, 'invalid_recovery_code');
+  assert.equal((await context.call('coach/recovery-codes', { cookie: context.coachCookie })).body.remaining, 0);
+
+  context.sqlite.prepare('UPDATE pilot_recovery_codes SET expires_at = unixepoch() + 60 WHERE code_hash = ?').run(hash);
+  assert.equal((await context.call('coach/recovery-codes', { cookie: context.coachCookie })).body.remaining, 1);
+  assert.equal((await recover(context, code)).status, 200);
+  assert.equal((await recover(context, code)).status, 401);
 });
 
 test('a short new password is refused without spending the code', async () => {

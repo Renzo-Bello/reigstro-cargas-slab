@@ -499,7 +499,7 @@ function recoveryCodeHash(userId, code) {
 async function recoveryStatus(db, userId) {
   const row = await db.prepare(`
     SELECT count(*) AS total, coalesce(sum(used_at IS NULL), 0) AS remaining, max(created_at) AS created_at
-    FROM pilot_recovery_codes WHERE user_id = ?
+    FROM pilot_recovery_codes WHERE user_id = ? AND (expires_at IS NULL OR expires_at > unixepoch())
   `).bind(userId).first();
   return { total: Number(row.total), remaining: Number(row.remaining), createdAt: row.created_at };
 }
@@ -555,6 +555,7 @@ async function recoverPassword(request, env, url) {
   const codeHash = await recoveryCodeHash(user.id, code);
   const unused = `EXISTS (
     SELECT 1 FROM pilot_recovery_codes WHERE user_id = pilot_users.id AND code_hash = ? AND used_at IS NULL
+      AND (expires_at IS NULL OR expires_at > unixepoch())
   )`;
   const response = await rotatePassword(db, url, user, body.password, `role = 'coach' AND ${unused}`, [codeHash], [
     ['UPDATE pilot_recovery_codes SET used_at = unixepoch() WHERE user_id = ? AND code_hash = ? AND used_at IS NULL',
