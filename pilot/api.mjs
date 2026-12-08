@@ -8,6 +8,10 @@ const passwordLinkSeconds = 60 * 60;
 const passwordRequestWindow = 5 * 60;
 const loginWindow = 10 * 60;
 const loginAttempts = 20;
+const recoveryCodeCount = 8;
+const recoveryCodeLength = 12;
+// Sin 0, 1, i, l ni o, que se confunden al copiarlos a mano.
+const recoveryAlphabet = '23456789abcdefghjkmnpqrstuvwxyz';
 const maxValueBytes = 1_000_000;
 const maxRequestBytes = 2_000_000;
 const stateKeyPattern = /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,95}$/;
@@ -252,7 +256,7 @@ function normalizeEmail(value) {
 
 function findUser(db, email) {
   return db.prepare(`
-    SELECT id, status, credentials_ready, auth_epoch, password_salt, password_hash
+    SELECT id, role, status, credentials_ready, auth_epoch, password_salt, password_hash
     FROM pilot_users WHERE email = ?
   `).bind(email).first();
 }
@@ -376,7 +380,12 @@ function passwordChangeIdentity(userId) {
   return `password-change:${userId}`;
 }
 
-async function rotatePassword(db, url, user, password, guard, parameters) {
+function recoveryIdentity(userId) {
+  return `recovery-code:${userId}`;
+}
+
+// `extra`: más cambios [sql, valores] que solo se aplican si la contraseña sí cambió.
+async function rotatePassword(db, url, user, password, guard, parameters, extra = []) {
   const salt = randomHex(16);
   const passwordHash = await hashPassword(password, salt);
   const replaced = `EXISTS (
@@ -392,11 +401,107 @@ async function rotatePassword(db, url, user, password, guard, parameters) {
     db.prepare(`DELETE FROM pilot_sessions WHERE user_id = ? AND ${replaced}`).bind(user.id, ...newCredentials),
     db.prepare(`DELETE FROM pilot_password_resets WHERE user_id = ? AND ${replaced}`)
       .bind(user.id, ...newCredentials),
-    db.prepare(`DELETE FROM pilot_login_limits WHERE identity IN (?, ?) AND ${replaced}`)
-      .bind(user.id, passwordChangeIdentity(user.id), ...newCredentials),
+    db.prepare(`DELETE FROM pilot_login_limits WHERE identity IN (?, ?, ?) AND ${replaced}`)
+      .bind(user.id, passwordChangeIdentity(user.id), recoveryIdentity(user.id), ...newCredentials),
+    ...extra.map(([sql, values]) => db.prepare(`${sql} AND ${replaced}`).bind(...values, ...newCredentials)),
   ]);
   if (results[0].meta.changes !== 1) return null;
   return json({ ok: true }, 200, { 'Set-Cookie': sessionCookie(url) });
+}
+
+function newRecoveryCode() {
+  let code = '';
+  while (code.length < recoveryCodeLength) {
+    for (const byte of crypto.getRandomValues(new Uint8Array(16))) {
+      // Descarta los bytes que inclinarían el reparto entre los 31 caracteres.
+      if (byte < 248 && code.length < recoveryCodeLength) code += recoveryAlphabet[byte % recoveryAlphabet.length];
+    }
+  }
+  return code;
+}
+
+// Se muestran como XXXX-XXXX-XXXX; al escribirlos dan igual mayúsculas, espacios y guiones.
+function formatRecoveryCode(code) {
+  return code.toUpperCase().match(/.{4}/g).join('-');
+}
+
+function normalizeRecoveryCode(value) {
+  if (typeof value !== 'string' || value.length > 64) return null;
+  const code = value.toLowerCase().replace(/[\s-]/g, '');
+  return code.length === recoveryCodeLength && [...code].every(char => recoveryAlphabet.includes(char)) ? code : null;
+}
+
+function recoveryCodeHash(userId, code) {
+  return sha256(`recovery-code:${userId}:${code}`);
+}
+
+async function recoveryStatus(db, userId) {
+  const row = await db.prepare(`
+    SELECT count(*) AS total, coalesce(sum(used_at IS NULL), 0) AS remaining, max(created_at) AS created_at
+    FROM pilot_recovery_codes WHERE user_id = ?
+  `).bind(userId).first();
+  return { total: Number(row.total), remaining: Number(row.remaining), createdAt: row.created_at };
+}
+
+// El entrenador ve cuántos códigos le quedan (GET) o crea una tanda nueva con su
+// contraseña actual (POST): los anteriores dejan de servir y los nuevos se muestran una vez.
+async function coachRecoveryCodes(request, env, url) {
+  const db = env.DB;
+  const coach = await requireSession(request, db, url, 'coach');
+  if (request.method === 'GET') return json(await recoveryStatus(db, coach.id));
+  const { currentPassword } = await readJson(request, 8192);
+  const rejected = invalid('invalid_current_password', 'La contraseña actual no coincide.');
+  if (typeof currentPassword !== 'string' || !currentPassword || currentPassword.length > 512) throw rejected;
+  const user = await findUser(db, coach.email);
+  if (user?.id !== coach.id || user.status !== 'active' || user.credentials_ready !== 1) throw sessionRequired();
+  await throttleLogin(db, passwordChangeIdentity(user.id));
+  if (!equalDigests(user.password_hash, await hashPassword(currentPassword, user.password_salt))) throw rejected;
+
+  const codes = Array.from({ length: recoveryCodeCount }, newRecoveryCode);
+  const hashes = await Promise.all(codes.map(code => recoveryCodeHash(user.id, code)));
+  // Solo si la sesión sigue abierta y la contraseña no cambió mientras tanto.
+  const unchanged = `EXISTS (SELECT 1 ${activeSession} AND account.id = ? AND account.password_salt = ?)`;
+  const guard = [coach.token_hash, user.id, user.password_salt];
+  const results = await db.batch([
+    db.prepare(`DELETE FROM pilot_recovery_codes WHERE user_id = ? AND ${unchanged}`).bind(user.id, ...guard),
+    db.prepare(`
+      INSERT INTO pilot_recovery_codes (user_id, code_hash, created_at)
+      SELECT ?, value, unixepoch() FROM json_each(?) WHERE ${unchanged}
+    `).bind(user.id, JSON.stringify(hashes), ...guard),
+    db.prepare(`DELETE FROM pilot_login_limits WHERE identity = ? AND ${unchanged}`)
+      .bind(passwordChangeIdentity(user.id), ...guard),
+  ]);
+  if (results[1].meta.changes !== recoveryCodeCount) {
+    await requireSession(request, db, url, 'coach');
+    throw new ApiError(409, 'password_changed', 'La contraseña cambió. Vuelve a iniciar sesión.');
+  }
+  return json({ codes: codes.map(formatRecoveryCode), ...await recoveryStatus(db, user.id) });
+}
+
+// Nadie le manda un enlace al entrenador: con uno de sus códigos elige una contraseña nueva.
+// El código queda usado en el mismo paso, y se cierran sus sesiones abiertas.
+async function recoverPassword(request, env, url) {
+  const db = env.DB;
+  const body = await readJson(request, 8192);
+  const rejected = new ApiError(401, 'invalid_recovery_code', 'El correo o el código no coinciden.');
+  const email = normalizeEmail(body.email);
+  const code = normalizeRecoveryCode(body.code);
+  if (!email || !code) throw rejected;
+  validateNewPassword(body.password);
+  const user = await findUser(db, email);
+  if (!user || user.role !== 'coach' || user.status !== 'active' || user.credentials_ready !== 1) throw rejected;
+  await throttleLogin(db, recoveryIdentity(user.id));
+  const codeHash = await recoveryCodeHash(user.id, code);
+  const unused = `EXISTS (
+    SELECT 1 FROM pilot_recovery_codes WHERE user_id = pilot_users.id AND code_hash = ? AND used_at IS NULL
+  )`;
+  const response = await rotatePassword(db, url, user, body.password, `role = 'coach' AND ${unused}`, [codeHash], [
+    ['UPDATE pilot_recovery_codes SET used_at = unixepoch() WHERE user_id = ? AND code_hash = ? AND used_at IS NULL',
+      [user.id, codeHash]],
+  ]);
+  if (!response) throw rejected;
+  const { remaining } = await recoveryStatus(db, user.id);
+  return json({ ok: true, remaining }, 200, { 'Set-Cookie': sessionCookie(url) });
 }
 
 async function resetPassword(request, env, url) {
@@ -1505,6 +1610,7 @@ const routes = new Map([
   ['/api/password/request', ['POST', requestPassword]],
   ['/api/password/reset', ['POST', resetPassword]],
   ['/api/password/change', ['POST', changePassword]],
+  ['/api/password/recover', ['POST', recoverPassword]],
   ['/api/onboarding', ['PUT', onboard]],
   ['/api/state', ['PUT', putState]],
   ['/api/coach/clients', ['GET', coachClients]],
@@ -1519,6 +1625,7 @@ const routes = new Map([
   ['/api/coach/access', ['POST', coachAccess]],
   ['/api/coach/reissue', ['POST', coachReissue]],
   ['/api/coach/password-link', ['POST', coachPasswordLink]],
+  ['/api/coach/recovery-codes', ['GET, POST', coachRecoveryCodes]],
   ['/api/invite/accept', ['POST', acceptInvite]],
 ]);
 

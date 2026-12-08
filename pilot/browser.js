@@ -38,6 +38,14 @@
       <form id="pilot-password-request" hidden>
         <label>Correo <input name="email" type="email" autocomplete="email" maxlength="254" required></label>
         <button type="submit">Solicitar recuperación</button>
+        <button type="button" id="pilot-password-use-code" class="pilot-auth-link">¿Eres entrenador? Usa tu código de recuperación</button>
+      </form>
+      <form id="pilot-password-code" hidden>
+        <label>Correo <input name="email" type="email" autocomplete="username" maxlength="254" required></label>
+        <label>Código de recuperación <input name="code" type="text" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" maxlength="64" placeholder="XXXX-XXXX-XXXX" required></label>
+        <label>Nueva contraseña <input name="password" type="password" autocomplete="new-password" minlength="12" maxlength="512" required></label>
+        <label>Repite tu contraseña <input name="repeatPassword" type="password" autocomplete="new-password" minlength="12" maxlength="512" required></label>
+        <button type="submit">Guardar nueva contraseña</button>
       </form>
       <form id="pilot-password-reset" hidden>
         <label>Nueva contraseña <input name="password" type="password" autocomplete="new-password" minlength="12" maxlength="512" required></label>
@@ -75,6 +83,10 @@
           <div class="pilot-account-actions">
             <button type="button" id="pilot-coach-password">Cambiar contraseña</button>
             <button type="button" id="pilot-coach-logout">Cerrar sesión</button>
+          </div>
+          <div class="pilot-coach-codes">
+            <p id="pilot-codes-status"></p>
+            <button type="button" id="pilot-codes-open" hidden>Crear códigos de recuperación</button>
           </div>
         </div>
         <section id="pilot-news" class="pilot-news" aria-labelledby="pilot-news-title">
@@ -290,6 +302,8 @@
   const forgotPassword = document.getElementById('pilot-password-forgot');
   const passwordRequest = document.getElementById('pilot-password-request');
   const passwordReset = document.getElementById('pilot-password-reset');
+  const passwordUseCode = document.getElementById('pilot-password-use-code');
+  const passwordCode = document.getElementById('pilot-password-code');
   const passwordBack = document.getElementById('pilot-password-back');
   const recoverySession = document.getElementById('pilot-recovery-session');
   const recoveryLogout = document.getElementById('pilot-recovery-logout');
@@ -382,6 +396,39 @@
   const passwordChange = passwordDialog.querySelector('form');
   const passwordStatus = passwordDialog.querySelector('[role="status"]');
   const passwordCancel = passwordDialog.querySelector('button[type="button"]');
+  // Códigos de recuperación del entrenador: se piden con la contraseña actual y se muestran una vez.
+  const codesDialog = document.createElement('dialog');
+  codesDialog.id = 'pilot-codes-dialog';
+  codesDialog.className = 'pilot-auth-card';
+  codesDialog.setAttribute('aria-labelledby', 'pilot-codes-title');
+  codesDialog.innerHTML = `
+    <h2 id="pilot-codes-title">Códigos de recuperación</h2>
+    <p id="pilot-codes-note" role="status"></p>
+    <form>
+      <label>Contraseña actual <input name="currentPassword" type="password" autocomplete="current-password" maxlength="512" required autofocus></label>
+      <div class="pilot-account-actions">
+        <button type="submit">Crear códigos</button>
+        <button type="button" class="pilot-secondary" data-close>Cancelar</button>
+      </div>
+    </form>
+    <div class="pilot-codes-result" hidden>
+      <ol class="pilot-codes-list" aria-label="Tus códigos de recuperación"></ol>
+      <div class="pilot-account-actions">
+        <button type="button" data-copy>Copiar códigos</button>
+        <button type="button" class="pilot-secondary" data-download>Descargar</button>
+      </div>
+      <p class="pilot-share-status" role="status"></p>
+      <button type="button" class="pilot-secondary" data-close>Listo, ya los guardé</button>
+    </div>`;
+  document.body.append(codesDialog);
+  const codesForm = codesDialog.querySelector('form');
+  const codesNote = document.getElementById('pilot-codes-note');
+  const codesResult = codesDialog.querySelector('.pilot-codes-result');
+  const codesList = codesDialog.querySelector('.pilot-codes-list');
+  const codesCopyStatus = codesResult.querySelector('.pilot-share-status');
+  const codesStatus = document.getElementById('pilot-codes-status');
+  const codesOpen = document.getElementById('pilot-codes-open');
+  let issuedCodes = [];
   const sync = document.createElement('div');
   sync.className = 'pilot-sync';
   sync.hidden = true;
@@ -396,6 +443,7 @@
     login.hidden = stage !== 'login';
     passwordRequest.hidden = stage !== 'password-request';
     passwordReset.hidden = stage !== 'password-reset';
+    passwordCode.hidden = stage !== 'password-code';
     recoverySession.hidden = stage !== 'password-with-session';
     passwordBack.hidden = !stage.startsWith('password-');
     passwordBack.textContent = user ? 'Volver a mi cuenta' : 'Volver al inicio de sesión';
@@ -413,6 +461,7 @@
       'password-request': 'Recupera tu contraseña',
       'password-requested': 'Solicitud recibida',
       'password-reset': 'Crea una nueva contraseña',
+      'password-code': 'Recupera tu cuenta',
       'password-with-session': 'Recupera tu contraseña',
       coach: 'Clientes',
     }[stage] || 'Tu entrenamiento';
@@ -517,6 +566,7 @@
       document.getElementById('pilot-coach-email').textContent = user.email;
       refreshClients();
       startNews();
+      refreshCodesStatus();
       return;
     }
     if (!user.onboarded) {
@@ -577,6 +627,7 @@
     hideIssuedRecovery();
     passwordDialog.close();
     passwordChange.reset();
+    codesDialog.close();
     clientList.replaceChildren();
     saveBeforeExit = () => {};
     hasAppChanges = () => false;
@@ -601,6 +652,8 @@
     } catch (error) {
       if (error.code === 'account_suspended') {
         message.textContent = 'Tu acceso está suspendido. Comunícate con tu entrenador.';
+      } else if (error.code === 'login_limited') {
+        message.textContent = 'Hubo demasiados intentos. Vuelve a probar en unos minutos.';
       } else {
         message.textContent = error.status === 401
           ? 'Revisa el correo y la contraseña.'
@@ -677,10 +730,61 @@
     }
   });
 
+  passwordUseCode.addEventListener('click', () => {
+    passwordCode.reset();
+    passwordCode.elements.email.value = passwordRequest.elements.email.value;
+    show('password-code', 'Escribe tu correo, uno de tus códigos de recuperación y tu nueva contraseña. Cada código sirve una sola vez.');
+    (passwordCode.elements.email.value ? passwordCode.elements.code : passwordCode.elements.email).focus();
+  });
+
+  passwordCode.addEventListener('submit', async event => {
+    event.preventDefault();
+    const {email, code, password, repeatPassword} = passwordCode.elements;
+    if (password.value !== repeatPassword.value) {
+      message.textContent = 'Las contraseñas deben coincidir.';
+      repeatPassword.focus();
+      return;
+    }
+    const submit = passwordCode.querySelector('button[type="submit"]');
+    if (submit.disabled) return;
+    submit.disabled = true;
+    passwordBack.disabled = true;
+    const accountEmail = email.value.trim();
+    try {
+      const {remaining} = await request('password/recover', 'POST', {email: accountEmail, code: code.value, password: password.value});
+      if (passwordCode.hidden) return;
+      passwordCode.reset();
+      const left = remaining === 0
+        ? ' Ya usaste todos tus códigos: crea nuevos desde tu panel.'
+        : remaining <= 2 ? ' Te ' + (remaining === 1 ? 'queda 1 código' : 'quedan ' + remaining + ' códigos') + ': crea nuevos desde tu panel.' : '';
+      show('login', 'Contraseña actualizada. Inicia sesión con tu nueva contraseña.' + left);
+      login.elements.email.value = accountEmail;
+      login.elements.password.focus();
+    } catch (error) {
+      if (passwordCode.hidden) return;
+      password.value = '';
+      repeatPassword.value = '';
+      if (error.code === 'invalid_recovery_code') {
+        message.textContent = 'El correo o el código no coinciden. Revisa el código: cada uno sirve una sola vez.';
+        code.focus();
+      } else {
+        message.textContent = error.code === 'invalid_password'
+          ? 'Elige una contraseña de 12 a 512 caracteres.'
+          : error.code === 'login_limited'
+            ? 'Hubo demasiados intentos. Vuelve a probar en unos minutos.'
+            : 'No pudimos guardar tu contraseña. Inténtalo de nuevo.';
+      }
+    } finally {
+      submit.disabled = false;
+      passwordBack.disabled = false;
+    }
+  });
+
   passwordBack.addEventListener('click', () => {
     if (recoveryToken !== null) clearAuthLink();
     passwordRequest.reset();
     passwordReset.reset();
+    passwordCode.reset();
     showCurrentRoute();
     if (!login.hidden) login.elements.email.focus();
   });
@@ -693,6 +797,115 @@
 
   clientPassword.addEventListener('click', openPasswordChange);
   coachPassword.addEventListener('click', openPasswordChange);
+
+  function renderCodesStatus({total, remaining}) {
+    codesOpen.hidden = false;
+    codesOpen.textContent = total ? 'Crear códigos nuevos' : 'Crear códigos de recuperación';
+    codesOpen.classList.toggle('pilot-secondary', remaining > 2);
+    codesStatus.classList.toggle('is-warning', remaining <= 2);
+    codesStatus.textContent = !total
+      ? 'Crea tus códigos de recuperación: te dejan entrar si olvidas tu contraseña.'
+      : remaining === 0
+        ? 'Ya usaste todos tus códigos de recuperación. Crea nuevos.'
+        : 'Códigos de recuperación: te ' + (remaining === 1 ? 'queda 1' : 'quedan ' + remaining) + ' de ' + total + '.';
+  }
+
+  async function refreshCodesStatus() {
+    try {
+      renderCodesStatus(await request('coach/recovery-codes'));
+    } catch (error) {
+      if (isSessionChange(error)) lockAndReload();
+    }
+  }
+
+  function showCodesForm() {
+    issuedCodes = [];
+    codesList.replaceChildren();
+    codesCopyStatus.textContent = '';
+    codesForm.reset();
+    codesForm.hidden = false;
+    codesResult.hidden = true;
+    codesNote.textContent = 'Te sirven para entrar si olvidas tu contraseña: en el inicio de sesión toca «Olvidé mi contraseña». Se crean 8 códigos nuevos y los anteriores dejan de servir.';
+  }
+
+  codesOpen.addEventListener('click', () => {
+    showCodesForm();
+    codesDialog.showModal();
+  });
+  codesDialog.addEventListener('keydown', event => {
+    if (event.key === 'Escape') event.stopPropagation();
+  });
+  // Los códigos se muestran una sola vez: se cierra con «Listo», no por accidente.
+  codesDialog.addEventListener('cancel', event => {
+    if (!codesResult.hidden || codesForm.querySelector('[type="submit"]').disabled) event.preventDefault();
+  });
+  codesDialog.addEventListener('close', showCodesForm);
+  codesDialog.querySelectorAll('[data-close]').forEach(button => button.addEventListener('click', () => {
+    codesDialog.close();
+    codesOpen.focus();
+  }));
+
+  codesForm.addEventListener('submit', async event => {
+    event.preventDefault();
+    const submit = codesForm.querySelector('[type="submit"]');
+    if (submit.disabled) return;
+    submit.disabled = true;
+    const {currentPassword} = codesForm.elements;
+    try {
+      const result = await request('coach/recovery-codes', 'POST', {currentPassword: currentPassword.value});
+      if (!codesDialog.open) return;
+      issuedCodes = result.codes;
+      codesList.replaceChildren(...issuedCodes.map(code => {
+        const item = document.createElement('li');
+        item.textContent = code;
+        return item;
+      }));
+      codesForm.hidden = true;
+      codesResult.hidden = false;
+      codesNote.textContent = 'Guárdalos ahora en tu gestor de contraseñas o en papel: no se vuelven a mostrar. Cada código sirve una sola vez.';
+      codesResult.querySelector('[data-copy]').focus();
+      renderCodesStatus(result);
+    } catch (error) {
+      if (isSessionChange(error) || error.code === 'password_changed') lockAndReload();
+      else if (error.code === 'invalid_current_password') {
+        codesNote.textContent = 'La contraseña actual no coincide.';
+        currentPassword.focus();
+      } else {
+        codesNote.textContent = error.code === 'login_limited'
+          ? 'Hubo demasiados intentos. Vuelve a probar en unos minutos.'
+          : 'No pudimos crear los códigos. Inténtalo de nuevo.';
+      }
+    } finally {
+      currentPassword.value = '';
+      submit.disabled = false;
+    }
+  });
+
+  function codesText() {
+    return 'StrengthLab · códigos de recuperación del entrenador\n' +
+      (user?.email ? 'Cuenta: ' + user.email + '\n' : '') +
+      'Cada código sirve una sola vez. Úsalos en «Olvidé mi contraseña».\n\n' + issuedCodes.join('\n') + '\n';
+  }
+
+  codesResult.querySelector('[data-copy]').addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(codesText());
+      codesCopyStatus.textContent = 'Códigos copiados. Pégalos en tu gestor de contraseñas o en una nota segura.';
+    } catch {
+      codesCopyStatus.textContent = 'No pudimos copiarlos. Anótalos o usa «Descargar».';
+    }
+  });
+
+  codesResult.querySelector('[data-download]').addEventListener('click', () => {
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob([codesText()], {type: 'text/plain;charset=utf-8'}));
+    link.download = 'strengthlab-codigos-recuperacion.txt';
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    codesCopyStatus.textContent = 'Archivo descargado. Guárdalo en un lugar seguro.';
+  });
   passwordCancel.addEventListener('click', () => passwordDialog.close());
   passwordDialog.addEventListener('keydown', event => {
     if (event.key === 'Escape') event.stopPropagation();

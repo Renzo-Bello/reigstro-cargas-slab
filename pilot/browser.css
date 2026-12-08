@@ -1,9 +1,10 @@
-html.pilot-locked body > :not(#pilot-auth, #pilot-password-dialog, script, noscript) {
+html.pilot-locked body > :not(#pilot-auth, #pilot-password-dialog, #pilot-codes-dialog, script, noscript) {
   display: none !important;
 }
 
 #pilot-auth[hidden],
 #pilot-auth [hidden],
+#pilot-codes-dialog [hidden],
 .pilot-sync[hidden],
 .pilot-sync [hidden] {
   display: none !important;
@@ -40,7 +41,8 @@ html.pilot-locked body > :not(#pilot-auth, #pilot-password-dialog, script, noscr
 }
 
 #pilot-auth-message,
-#pilot-password-status {
+#pilot-password-status,
+#pilot-codes-note {
   margin: 0;
   color: var(--text-mid);
   font-size: 14px;
@@ -112,18 +114,76 @@ html.pilot-locked body > :not(#pilot-auth, #pilot-password-dialog, script, noscr
   margin-top: 8px;
 }
 
-#pilot-password-dialog {
+#pilot-password-request .pilot-auth-link {
+  margin-top: -4px;
+  text-align: left;
+}
+
+/* Códigos de recuperación del entrenador */
+.pilot-coach-codes {
+  display: flex;
+  flex-basis: 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+
+.pilot-coach-account .pilot-coach-codes p:empty {
+  display: none;
+}
+
+.pilot-coach-account .pilot-coach-codes p.is-warning {
+  color: var(--gold);
+}
+
+.pilot-codes-result {
+  display: grid;
+  gap: 14px;
+  margin-top: 18px;
+}
+
+.pilot-codes-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8.6em, 1fr));
+  gap: 6px 8px;
+  margin: 0;
+  padding: 12px 10px;
+  border: 1px solid var(--border-hover);
+  border-radius: 10px;
+  background: var(--dark-2);
+  list-style: none;
+}
+
+.pilot-codes-list li {
+  padding: 6px 4px;
+  color: var(--text);
+  font: 500 14px/1.2 var(--font-mono, ui-monospace, monospace);
+  letter-spacing: .02em;
+  text-align: center;
+  white-space: nowrap;
+  user-select: all;
+}
+
+.pilot-codes-result > .pilot-secondary {
+  justify-self: start;
+}
+
+#pilot-password-dialog,
+#pilot-codes-dialog {
   max-height: calc(100dvh - 24px);
   width: min(calc(100% - 32px), 410px);
   margin: auto;
   color: var(--text);
 }
 
-#pilot-password-dialog::backdrop {
+#pilot-password-dialog::backdrop,
+#pilot-codes-dialog::backdrop {
   background: rgba(0, 0, 0, .65);
 }
 
-#pilot-password-title {
+#pilot-password-title,
+#pilot-codes-title {
   margin: 0 0 10px;
   font: 600 25px/1.2 var(--font-display);
 }
