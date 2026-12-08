@@ -107,7 +107,11 @@ async function route(incoming) {
 const server = createServer(async (incoming, outgoing) => {
   try {
     const response = await route(incoming);
-    outgoing.writeHead(response.status, Object.fromEntries(response.headers));
+    // Varias cookies (cuenta activa y otras cuentas) van en cabeceras Set-Cookie separadas.
+    const headers = Object.fromEntries([...response.headers].filter(([name]) => name !== 'set-cookie'));
+    const cookies = response.headers.getSetCookie();
+    if (cookies.length) headers['set-cookie'] = cookies;
+    outgoing.writeHead(response.status, headers);
     if (response.body) Readable.fromWeb(response.body).pipe(outgoing);
     else outgoing.end();
   } catch (error) {

@@ -30,10 +30,17 @@
       <h1 id="pilot-auth-title">Tu entrenamiento</h1>
       <p id="pilot-auth-message" role="status"></p>
       <form id="pilot-login" hidden>
-        <label>Correo <input name="email" type="email" autocomplete="username" maxlength="254" required></label>
-        <label>Contraseña <input name="password" type="password" autocomplete="current-password" maxlength="512" required></label>
+        <label>Correo <input name="email" type="email" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="254" required></label>
+        <div class="pilot-password-field">
+          <label for="pilot-login-password">Contraseña</label>
+          <div class="pilot-password-input">
+            <input id="pilot-login-password" name="password" type="password" autocomplete="current-password" autocapitalize="none" spellcheck="false" maxlength="512" required>
+            <button type="button" class="pilot-password-toggle" aria-controls="pilot-login-password" aria-pressed="false">Mostrar</button>
+          </div>
+        </div>
         <button type="submit">Iniciar sesión</button>
         <button type="button" id="pilot-password-forgot" class="pilot-auth-link">Olvidé mi contraseña</button>
+        <button type="button" id="pilot-add-cancel" class="pilot-auth-link" hidden>Cancelar y volver a mi cuenta</button>
       </form>
       <form id="pilot-password-request" hidden>
         <label>Correo <input name="email" type="email" autocomplete="email" maxlength="254" required></label>
@@ -77,18 +84,57 @@
       </div>
       <button type="button" id="pilot-password-back" class="pilot-auth-link" hidden>Volver al inicio de sesión</button>
       <section id="pilot-coach" aria-label="Gestionar clientes" hidden>
+        <header class="pilot-coach-bar">
+          <div class="pilot-coach-bar-title">
+            <span class="pilot-coach-bar-brand">StrengthLab</span>
+            <span class="pilot-coach-bar-heading" role="heading" aria-level="1">Clientes</span>
+          </div>
+          <button type="button" id="pilot-menu-open" class="pilot-menu-open" aria-haspopup="dialog" aria-controls="pilot-coach-menu">
+            <span class="pilot-menu-icon" aria-hidden="true"><span></span></span>
+            <span class="pilot-menu-label">Menú</span>
+            <span id="pilot-menu-dot" class="pilot-menu-dot" hidden></span>
+          </button>
+        </header>
+        <dialog id="pilot-coach-menu" class="pilot-coach-menu" aria-labelledby="pilot-menu-title">
+          <div class="pilot-menu-body">
+          <div class="pilot-menu-head">
+            <h2 id="pilot-menu-title">Menú</h2>
+            <button type="button" id="pilot-menu-close" class="pilot-menu-close" aria-label="Cerrar menú">×</button>
+          </div>
+          <section class="pilot-menu-section" aria-labelledby="pilot-menu-accounts-title">
+            <h3 id="pilot-menu-accounts-title">Cuenta</h3>
+            <div class="pilot-menu-current">
+              <span class="pilot-menu-avatar" aria-hidden="true">E</span>
+              <div><p id="pilot-coach-email"></p><span class="pilot-menu-role">Entrenador · cuenta activa</span></div>
+            </div>
+            <div id="pilot-menu-others" class="pilot-menu-others"></div>
+            <button type="button" id="pilot-menu-add" class="pilot-menu-item">Añadir otra cuenta</button>
+            <p id="pilot-menu-accounts-status" class="pilot-menu-status" role="status"></p>
+          </section>
+          <section class="pilot-menu-section" aria-labelledby="pilot-menu-view-title">
+            <h3 id="pilot-menu-view-title">Vista registro</h3>
+            <p class="pilot-menu-hint">Mira la app de un cliente tal como la ve en su teléfono. Es solo lectura: nada de lo que toques se guarda.</p>
+            <div id="pilot-menu-view-list" class="pilot-menu-view-list"></div>
+          </section>
+          <section class="pilot-menu-section" aria-labelledby="pilot-menu-push-title">
+            <h3 id="pilot-menu-push-title">Avisos en este dispositivo</h3>
+            <div class="pilot-push">
+              <p id="pilot-push-status" class="pilot-push-status" role="status"></p>
+              <button type="button" id="pilot-push-toggle" aria-pressed="false" hidden>Activar avisos en este dispositivo</button>
+            </div>
+          </section>
+          <section class="pilot-menu-section" aria-labelledby="pilot-menu-security-title">
+            <h3 id="pilot-menu-security-title">Seguridad</h3>
+            <div class="pilot-coach-codes">
+              <p id="pilot-codes-status"></p>
+              <button type="button" id="pilot-codes-open" hidden>Crear códigos de recuperación</button>
+            </div>
+            <button type="button" id="pilot-coach-password" class="pilot-menu-item">Cambiar contraseña</button>
+          </section>
+          <button type="button" id="pilot-coach-logout" class="pilot-menu-logout">Cerrar sesión</button>
+          </div>
+        </dialog>
         <div class="pilot-coach-side">
-        <div class="pilot-coach-account">
-          <p id="pilot-coach-email"></p>
-          <div class="pilot-account-actions">
-            <button type="button" id="pilot-coach-password">Cambiar contraseña</button>
-            <button type="button" id="pilot-coach-logout">Cerrar sesión</button>
-          </div>
-          <div class="pilot-coach-codes">
-            <p id="pilot-codes-status"></p>
-            <button type="button" id="pilot-codes-open" hidden>Crear códigos de recuperación</button>
-          </div>
-        </div>
         <section id="pilot-news" class="pilot-news" aria-labelledby="pilot-news-title">
           <div class="pilot-news-head">
             <h2 id="pilot-news-title">Novedades</h2>
@@ -97,10 +143,6 @@
           <ol id="pilot-news-list" class="pilot-news-list" aria-labelledby="pilot-news-title"></ol>
           <p id="pilot-news-empty" class="pilot-news-empty" hidden>Aquí verás cuando un cliente active su cuenta, empiece un entrenamiento o lo termine.</p>
           <button type="button" id="pilot-news-more" class="pilot-auth-link" hidden>Ver más novedades</button>
-          <div class="pilot-push">
-            <p id="pilot-push-status" class="pilot-push-status" role="status"></p>
-            <button type="button" id="pilot-push-toggle" aria-pressed="false" hidden>Activar avisos en este dispositivo</button>
-          </div>
         </section>
         <div class="pilot-clients-head">
           <h2 id="pilot-clients-title">Tus clientes</h2>
@@ -166,6 +208,7 @@
               <p id="pilot-log-client"></p>
             </div>
             <div class="pilot-log-actions">
+              <button type="button" id="pilot-log-view" class="pilot-secondary">Vista registro</button>
               <button type="button" id="pilot-log-routine">Asignar rutina</button>
               <button type="button" id="pilot-log-close">Volver a clientes</button>
             </div>
@@ -300,6 +343,9 @@
   const message = gate.querySelector('[role="status"]');
   const login = document.getElementById('pilot-login');
   const forgotPassword = document.getElementById('pilot-password-forgot');
+  const addCancel = document.getElementById('pilot-add-cancel');
+  let addingAccount = false;
+  let viewing = null;
   const passwordRequest = document.getElementById('pilot-password-request');
   const passwordReset = document.getElementById('pilot-password-reset');
   const passwordUseCode = document.getElementById('pilot-password-use-code');
@@ -371,6 +417,8 @@
   account.className = 'pilot-account';
   account.innerHTML = `
     <p id="pilot-account-email"></p>
+    <div id="pilot-account-others" class="pilot-account-others" hidden></div>
+    <p id="pilot-account-switch-status" class="pilot-menu-status" role="status"></p>
     <button type="button" id="pilot-client-password">Cambiar contraseña</button>
     <button type="button" id="pilot-client-logout">Cerrar sesión</button>`;
   document.getElementById('drawer').append(account);
@@ -441,6 +489,8 @@
     gate.hidden = false;
     gate.classList.toggle('pilot-coach-open', stage === 'coach');
     login.hidden = stage !== 'login';
+    addCancel.hidden = !(stage === 'login' && addingAccount);
+    forgotPassword.hidden = stage === 'login' && addingAccount;
     passwordRequest.hidden = stage !== 'password-request';
     passwordReset.hidden = stage !== 'password-reset';
     passwordCode.hidden = stage !== 'password-code';
@@ -527,7 +577,8 @@
 
   function revealApp() {
     appRevealed = true;
-    if (inviteToken !== null || recoveryToken !== null || !user?.onboarded || user.role === 'coach') return;
+    if (inviteToken !== null || recoveryToken !== null) return;
+    if (!viewing && (!user?.onboarded || user.role === 'coach')) return;
     gate.hidden = true;
     root.classList.remove('pilot-locked');
   }
@@ -574,6 +625,7 @@
       onboarding.elements.username.focus();
       return;
     }
+    loadClientAccounts();
     if (appRevealed) {
       revealApp();
       return;
@@ -595,12 +647,12 @@
     }
   }
 
-  async function revalidateSession() {
+  async function revalidateSession(opened) {
     if (!user || checkingSession || document.visibilityState === 'hidden') return;
     const expected = user;
     checkingSession = true;
     try {
-      const result = await request('session?check=1');
+      const result = await request('session?check=1' + (opened === true ? '&opened=1' : ''));
       if (user === expected && result.user.email !== expected.email) lockAndReload();
     } catch (error) {
       if (user === expected && isSessionChange(error)) lockAndReload();
@@ -617,7 +669,7 @@
     return error.status === 401 || error.code === 'session_changed' || error.code === 'account_suspended';
   }
 
-  function lockAndReload() {
+  function lockAndReload(text = 'Cerrando la sesión…') {
     root.classList.add('pilot-locked');
     gate.hidden = false;
     pending.clear();
@@ -632,7 +684,7 @@
     saveBeforeExit = () => {};
     hasAppChanges = () => false;
     user = undefined;
-    show('loading', 'Cerrando la sesión…');
+    show('loading', text);
     window.location.reload();
   }
 
@@ -640,13 +692,37 @@
     if (user && event.data !== user.email) lockAndReload();
   });
 
+  function bindPasswordVisibility(form) {
+    const input = form.elements.password;
+    const toggle = form.querySelector('.pilot-password-toggle');
+    function setVisible(visible) {
+      input.type = visible ? 'text' : 'password';
+      toggle.textContent = visible ? 'Ocultar' : 'Mostrar';
+      toggle.setAttribute('aria-pressed', String(visible));
+    }
+    toggle.addEventListener('click', () => {
+      setVisible(input.type === 'password');
+      input.focus();
+    });
+    return setVisible;
+  }
+
+  const showLoginPassword = bindPasswordVisibility(login);
   login.addEventListener('submit', async event => {
     event.preventDefault();
     const {email, password} = login.elements;
-    const submit = login.querySelector('button');
+    const submit = login.querySelector('[type="submit"]');
     submit.disabled = true;
+    showLoginPassword(false);
     try {
-      const payload = await request('login', 'POST', {email: email.value.trim(), password: password.value});
+      const payload = await request('login', 'POST', {
+        email: email.value.trim(), password: password.value, ...(addingAccount ? {add: true} : {}),
+      });
+      if (addingAccount) {
+        accountChanged(payload.user.email);
+        lockAndReload('Abriendo ' + payload.user.email + '…');
+        return;
+      }
       adopt(payload);
       accountChanged(user.email);
     } catch (error) {
@@ -667,6 +743,7 @@
 
   forgotPassword.addEventListener('click', () => {
     login.elements.password.value = '';
+    showLoginPassword(false);
     passwordRequest.elements.email.value = login.elements.email.value;
     show('password-request', 'Escribe el correo que usas para entrar a StrengthLab.');
     passwordRequest.elements.email.focus();
@@ -790,6 +867,7 @@
   });
 
   function openPasswordChange() {
+    if (coachMenu.open) coachMenu.close();
     passwordChange.reset();
     passwordStatus.textContent = 'Usa una contraseña de al menos 12 caracteres. Tendrás que volver a iniciar sesión en tus dispositivos.';
     passwordDialog.showModal();
@@ -803,6 +881,9 @@
     codesOpen.textContent = total ? 'Crear códigos nuevos' : 'Crear códigos de recuperación';
     codesOpen.classList.toggle('pilot-secondary', remaining > 2);
     codesStatus.classList.toggle('is-warning', remaining <= 2);
+    // Sin códigos (o casi sin ellos), un punto en el botón del menú lo recuerda.
+    document.getElementById('pilot-menu-dot').hidden = remaining > 2;
+    document.getElementById('pilot-menu-open').setAttribute('aria-label', remaining > 2 ? 'Menú' : 'Menú: crea tus códigos de recuperación');
     codesStatus.textContent = !total
       ? 'Crea tus códigos de recuperación: te dejan entrar si olvidas tu contraseña.'
       : remaining === 0
@@ -829,6 +910,7 @@
   }
 
   codesOpen.addEventListener('click', () => {
+    if (coachMenu.open) coachMenu.close();
     showCodesForm();
     codesDialog.showModal();
   });
@@ -962,13 +1044,8 @@
 
   // Una sola contraseña, que se puede mostrar para revisarla antes de activar.
   const invitePassword = acceptInvite.elements.password;
-  const invitePasswordToggle = acceptInvite.querySelector('.pilot-password-toggle');
+  const showInvitePassword = bindPasswordVisibility(acceptInvite);
   const invitePasswordHint = document.getElementById('pilot-invite-hint');
-  function showInvitePassword(visible) {
-    invitePassword.type = visible ? 'text' : 'password';
-    invitePasswordToggle.textContent = visible ? 'Ocultar' : 'Mostrar';
-    invitePasswordToggle.setAttribute('aria-pressed', String(visible));
-  }
   function updatePasswordHint() {
     const missing = 12 - invitePassword.value.length;
     invitePasswordHint.textContent = !invitePassword.value
@@ -976,10 +1053,6 @@
       : missing > 0 ? 'Te faltan ' + missing + (missing === 1 ? ' carácter.' : ' caracteres.') : 'Lista. Guárdala en un lugar seguro.';
     invitePasswordHint.classList.toggle('is-ready', missing <= 0);
   }
-  invitePasswordToggle.addEventListener('click', () => {
-    showInvitePassword(invitePassword.type === 'password');
-    invitePassword.focus();
-  });
   invitePassword.addEventListener('input', updatePasswordHint);
 
   acceptInvite.addEventListener('submit', async event => {
@@ -1043,7 +1116,7 @@
     const name = firstName(client);
     link.hash = new URLSearchParams(client.username ? {invitar: token, nombre: client.username} : {invitar: token}).toString();
     issuedClientId = client.id;
-    document.getElementById('pilot-invite-ready').textContent = 'Invitación lista para ' + (client.username || client.email);
+    document.getElementById('pilot-invite-ready').textContent = 'Invitación lista para ' + clientName(client);
     fillShare('pilot-invite', (name ? 'Hola ' + name + ', ' : 'Hola, ') +
       'te invito a StrengthLab para que sigas tu plan y registres tus entrenamientos.\n\n' +
       'Activa tu cuenta con este enlace (vence en 48 horas):\n' + link.href);
@@ -1065,7 +1138,7 @@
     const name = firstName(client);
     link.hash = new URLSearchParams({recuperar: token}).toString();
     recoveryClientId = client.id;
-    recoveryRecipient.textContent = 'Enlace de recuperación para ' + (client.username || client.email);
+    recoveryRecipient.textContent = 'Enlace de recuperación para ' + clientName(client);
     fillShare('pilot-recovery', (name ? 'Hola ' + name + ', ' : 'Hola, ') +
       'este es tu enlace para crear una nueva contraseña en StrengthLab (vence en 60 minutos):\n' + link.href);
     recoveryCopyStatus.textContent = '';
@@ -1091,7 +1164,7 @@
   }
 
   const statusOrder = { active: 0, invited: 1, suspended: 2 };
-  const clientName = client => client.username || client.email;
+  const clientName = client => client.alias || client.username || client.email;
   const searchText = text => String(text).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
   // Resumen de actividad por cliente (último entrenamiento y semana), pedido de a pocos.
   const clientActivity = new Map();
@@ -1214,10 +1287,16 @@
       const name = document.createElement('strong');
       name.textContent = clientName(client);
       identity.append(name);
-      if (client.username) {
+      if (clientName(client) !== client.email) {
         const email = document.createElement('span');
         email.textContent = client.email;
         identity.append(email);
+      }
+      if (client.alias && client.username && client.alias !== client.username) {
+        const own = document.createElement('span');
+        own.className = 'pilot-client-own';
+        own.textContent = 'En su app: ' + client.username;
+        identity.append(own);
       }
       const status = document.createElement('span');
       status.textContent = clientStatus(client.status);
@@ -1249,19 +1328,23 @@
       const recovery = () => clientAction('Enviar enlace de recuperación', client.email, button => issueRecovery(client, button));
       const access = () => clientAction(client.status === 'suspended' ? 'Reactivar acceso' : 'Suspender acceso', client.email,
         button => changeAccess(client, client.status === 'suspended', button));
+      const viewApp = () => clientAction('Vista registro', client.email, button => openRegistroView(client, button));
+      const alias = () => clientAction('Editar alias', client.email, () => editAlias(client, item));
       const main = [];
       const extra = [];
       if (client.status === 'active') {
         main.push(clientAction('Ver registros', client.email, button => openLog(client, button)),
           clientAction('Asignar rutina', client.email, button => openRoutine(client, button)));
+        extra.push(viewApp(), alias());
         (passwordRequested ? main : extra).push(recovery());
         extra.push(access());
       } else if (client.status === 'invited') {
         main.push(clientAction('Asignar rutina', client.email, button => openRoutine(client, button)),
           clientAction('Nuevo enlace de invitación', client.email, button => reissue(client, button)));
-        extra.push(access());
+        extra.push(alias(), access());
       } else {
         main.push(clientAction('Ver registros', client.email, button => openLog(client, button)), access());
+        extra.push(viewApp(), alias());
       }
       main[0].classList.add('is-primary');
       const actions = document.createElement('div');
@@ -1278,6 +1361,268 @@
     updateClientsSummary();
     loadActivity(false);
   }
+
+  // Alias del cliente: solo lo ve el entrenador (panel y avisos). Vacío vuelve al nombre que eligió el cliente.
+  function editAlias(client, item) {
+    const opened = item.querySelector('.pilot-alias-form');
+    if (opened) {
+      opened.elements.alias.focus();
+      return;
+    }
+    item.querySelector('.pilot-client-more')?.removeAttribute('open');
+    const form = document.createElement('form');
+    form.className = 'pilot-alias-form';
+    const label = document.createElement('label');
+    label.textContent = 'Alias (solo lo ves tú)';
+    const input = document.createElement('input');
+    input.name = 'alias';
+    input.type = 'text';
+    input.maxLength = 40;
+    input.autocomplete = 'off';
+    input.value = client.alias || client.username || '';
+    label.append(input);
+    const hint = document.createElement('p');
+    hint.className = 'pilot-alias-hint';
+    hint.textContent = client.username
+      ? 'Déjalo vacío para volver a «' + client.username + '», el nombre que eligió.'
+      : 'Déjalo vacío para ver su correo.';
+    const status = document.createElement('p');
+    status.className = 'pilot-alias-status';
+    status.setAttribute('role', 'status');
+    const actions = document.createElement('div');
+    actions.className = 'pilot-routine-actions';
+    const cancel = document.createElement('button');
+    cancel.type = 'button';
+    cancel.className = 'pilot-secondary';
+    cancel.textContent = 'Cancelar';
+    const save = document.createElement('button');
+    save.type = 'submit';
+    save.textContent = 'Guardar alias';
+    actions.append(cancel, save);
+    form.append(label, hint, status, actions);
+    item.querySelector('.pilot-client-top').after(form);
+    input.focus();
+    input.select();
+    cancel.addEventListener('click', () => {
+      form.remove();
+      item.querySelector('.pilot-client-more summary')?.focus();
+    });
+    form.addEventListener('submit', async event => {
+      event.preventDefault();
+      if (save.disabled) return;
+      save.disabled = true;
+      cancel.disabled = true;
+      status.textContent = '';
+      try {
+        const {client: updated} = await request('coach/client-alias', 'PUT', {clientId: client.id, alias: input.value});
+        await refreshClients(updated.alias
+          ? 'Listo: ahora ves a ' + (updated.username || updated.email) + ' como «' + updated.alias + '».'
+          : 'Listo: vuelves a ver el nombre que eligió ' + clientName(updated) + '.');
+        loadNews();
+      } catch (error) {
+        if (isSessionChange(error)) {
+          lockAndReload();
+          return;
+        }
+        status.textContent = error.code === 'invalid_alias'
+          ? 'Usa de 2 a 40 caracteres: letras, números, espacios y signos simples como ( ) / , . -'
+          : 'No pudimos guardar el alias. Inténtalo de nuevo.';
+        input.focus();
+      } finally {
+        save.disabled = false;
+        cancel.disabled = false;
+      }
+    });
+  }
+
+  /* ── Vista registro: la app de un cliente tal como él la ve, en solo lectura ── */
+  const viewBanner = document.createElement('div');
+  viewBanner.className = 'pilot-view-banner';
+  viewBanner.hidden = true;
+  viewBanner.innerHTML = '<p><span class="pilot-view-tag">Vista registro</span><span><strong></strong> · solo lectura, nada se guarda</span></p>' +
+    '<button type="button">Volver al panel</button>';
+  document.querySelector('header.topbar').before(viewBanner);
+
+  async function openRegistroView(client, button) {
+    if (viewing || !client) return;
+    if (!routineEditor.hidden && (routineBusy || importBusy || !leaveRoutineEdits())) return;
+    if (button) button.disabled = true;
+    try {
+      const data = await request('coach/client-state?' + new URLSearchParams({clientId: client.id}));
+      if (user?.role !== 'coach' || viewing) return;
+      viewing = {id: client.id, name: clientName(client)};
+      if (coachMenu.open) coachMenu.close();
+      show('loading', 'Abriendo la vista registro de ' + viewing.name + '…');
+      pending.clear();
+      confirmed.clear();
+      for (const [key, entry] of Object.entries(data.state)) confirmed.set(key, entry);
+      // La bienvenida es para el cliente: en la vista se entra directo a su registro.
+      if (!confirmed.has('slab-welcome-seen')) confirmed.set('slab-welcome-seen', {value: '1', version: 0});
+      root.classList.add('pilot-viewing');
+      viewBanner.querySelector('strong').textContent = viewing.name;
+      viewBanner.hidden = false;
+      resolveAuth(data.client);
+    } catch (error) {
+      if (isSessionChange(error)) lockAndReload();
+      else coachStatus.textContent = 'No pudimos abrir la vista registro de ' + clientName(client) + '. Inténtalo de nuevo.';
+    } finally {
+      if (button) button.disabled = false;
+    }
+  }
+
+  // Volver al panel recarga la página: lo tocado en la vista se descarta y se abre la ficha del cliente.
+  viewBanner.querySelector('button').addEventListener('click', () => {
+    hasAppChanges = () => false;
+    history.replaceState(null, '', location.pathname + location.search + '#registros=' + encodeURIComponent(viewing.id));
+    show('loading', 'Volviendo al panel…');
+    root.classList.add('pilot-locked');
+    window.location.reload();
+  });
+  document.getElementById('pilot-log-view').addEventListener('click', event => openRegistroView(logClient, event.currentTarget));
+
+  /* ── Menú del panel (hamburguesa) ── */
+  const coachMenu = document.getElementById('pilot-coach-menu');
+  const menuOpen = document.getElementById('pilot-menu-open');
+  const menuOthers = document.getElementById('pilot-menu-others');
+  const menuAccountsStatus = document.getElementById('pilot-menu-accounts-status');
+  const menuViewList = document.getElementById('pilot-menu-view-list');
+  const accountOthers = document.getElementById('pilot-account-others');
+  const accountSwitchStatus = document.getElementById('pilot-account-switch-status');
+
+  function renderMenuViewList() {
+    const clients = listedClients.filter(client => client.status !== 'invited');
+    if (!clients.length) {
+      const empty = document.createElement('p');
+      empty.className = 'pilot-menu-hint';
+      empty.textContent = 'Aparecerán aquí cuando tus clientes activen su cuenta.';
+      menuViewList.replaceChildren(empty);
+      return;
+    }
+    menuViewList.replaceChildren(...clients.map(client => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'pilot-menu-item pilot-menu-client';
+      button.textContent = clientName(client);
+      button.addEventListener('click', () => openRegistroView(client, button));
+      return button;
+    }));
+  }
+
+  menuOpen.addEventListener('click', () => {
+    menuAccountsStatus.textContent = '';
+    renderMenuViewList();
+    loadCoachAccounts();
+    updatePushState();
+    coachMenu.showModal();
+    document.getElementById('pilot-menu-close').focus();
+  });
+  document.getElementById('pilot-menu-close').addEventListener('click', () => coachMenu.close());
+  coachMenu.addEventListener('click', event => {
+    if (event.target === coachMenu) coachMenu.close();
+  });
+  coachMenu.addEventListener('keydown', event => {
+    if (event.key === 'Escape') event.stopPropagation();
+  });
+  coachMenu.addEventListener('close', () => {
+    if (!document.querySelector('dialog[open]') && !viewing && !addingAccount && user?.role === 'coach') menuOpen.focus();
+  });
+
+  /* ── Otras cuentas abiertas en este navegador ── */
+  function renderOtherAccounts(container, others, status) {
+    container.replaceChildren(...others.map(account => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'pilot-menu-item pilot-account-switch';
+      const name = document.createElement('strong');
+      name.textContent = 'Cambiar a ' + (account.name || account.email);
+      const about = document.createElement('small');
+      about.textContent = (account.role === 'coach' ? 'Entrenador' : 'Cliente') + ' · ' + account.email;
+      button.append(name, about);
+      button.addEventListener('click', () => switchAccount(account.email, button, status));
+      return button;
+    }));
+    container.hidden = !others.length;
+  }
+
+  async function loadCoachAccounts() {
+    try {
+      const {others} = await request('accounts');
+      if (user?.role === 'coach') renderOtherAccounts(menuOthers, others, menuAccountsStatus);
+    } catch (error) {
+      if (isSessionChange(error)) lockAndReload();
+    }
+  }
+
+  async function loadClientAccounts() {
+    try {
+      const {others} = await request('accounts');
+      if (user?.role === 'client') renderOtherAccounts(accountOthers, others, accountSwitchStatus);
+    } catch {}
+  }
+
+  function coachEditing() {
+    return user?.role === 'coach' && (routineBusy || importBusy || routineDirty());
+  }
+
+  async function switchAccount(email, button, status) {
+    if (coachEditing()) {
+      status.textContent = 'Guarda los cambios de la rutina antes de cambiar de cuenta.';
+      return;
+    }
+    button.disabled = true;
+    status.textContent = '';
+    try {
+      saveBeforeExit();
+      await flush();
+      if (pending.size && !window.confirm('Hay cambios sin sincronizar. ¿Quieres cambiar de cuenta y descartarlos?')) return;
+      await request('accounts', 'POST', {email});
+      accountChanged(email);
+      lockAndReload('Cambiando de cuenta…');
+    } catch (error) {
+      if (isSessionChange(error)) lockAndReload();
+      else {
+        status.textContent = error.code === 'account_not_open'
+          ? 'Esa cuenta ya no tiene la sesión abierta. Usa «Añadir otra cuenta» para entrar de nuevo.'
+          : 'No pudimos cambiar de cuenta. Inténtalo de nuevo.';
+        if (user?.role === 'coach') loadCoachAccounts();
+        else loadClientAccounts();
+      }
+    } finally {
+      button.disabled = false;
+    }
+  }
+
+  document.getElementById('pilot-menu-add').addEventListener('click', () => {
+    if (coachEditing()) {
+      menuAccountsStatus.textContent = 'Guarda los cambios de la rutina antes de añadir otra cuenta.';
+      return;
+    }
+    addingAccount = true;
+    coachMenu.close();
+    login.reset();
+    show('login', 'Inicia sesión con la otra cuenta. La de ' + user.email +
+      ' queda abierta: vuelves a ella desde el menú, sin contraseña.');
+    heading.textContent = 'Añadir otra cuenta';
+    login.elements.email.focus();
+  });
+  addCancel.addEventListener('click', () => {
+    addingAccount = false;
+    login.reset();
+    showCurrentRoute();
+    menuOpen.focus();
+  });
+
+  /* En pantallas anchas, las novedades ocupan la columna principal mientras no hay un cliente abierto. */
+  const coachSide = coach.querySelector('.pilot-coach-side');
+  const coachMain = coach.querySelector('.pilot-coach-main');
+  const newsSection = document.getElementById('pilot-news');
+  const wideCoach = window.matchMedia('(min-width: 1000px)');
+  function placeNews() {
+    if (wideCoach.matches) coachMain.prepend(newsSection);
+    else coachSide.prepend(newsSection);
+  }
+  wideCoach.addEventListener('change', placeNews);
+  placeNews();
 
   function routineRows() {
     return Array.from(routineExercises.children, row => {
@@ -2208,7 +2553,7 @@
     logSection.hidden = true;
     routineClient = client;
     routineTrigger = button;
-    document.getElementById('pilot-routine-client').textContent = client.username || client.email;
+    document.getElementById('pilot-routine-client').textContent = clientName(client);
     routineSlot.reset();
     fillDaySelect();
     scheduleDraft = clientSchedule().filter(Boolean);
@@ -2479,7 +2824,7 @@
     }
     logClient = client;
     logTrigger = button;
-    logClientLabel.textContent = client.username ? client.username + ' · ' + client.email : client.email;
+    logClientLabel.textContent = clientName(client) === client.email ? client.email : clientName(client) + ' · ' + client.email;
     logSection.hidden = false;
     logHeading.focus();
     loadLog();
@@ -2802,6 +3147,7 @@
   function newsText(event) {
     const { detail } = event;
     if (event.kind === 'joined') return [event.name + ' activó su cuenta', 'Ya puede entrar a su plan'];
+    if (event.kind === 'app_opened') return [event.name + ' entró a la app', 'Primera vez hoy'];
     const place = ['Mes ' + detail.month, 'Semana ' + detail.week, 'Día ' + detail.day];
     if (detail.title) place.push(detail.title);
     if (detail.mode === 'casa') place.push('Casa');
@@ -2911,7 +3257,7 @@
   /* Avisos en el teléfono: el entrenador los activa en cada dispositivo. */
   const pushSupported = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
   const appleMobile = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-  const pushAbout = 'cuando un cliente active su cuenta, empiece un entrenamiento o lo termine.';
+  const pushAbout = 'cuando un cliente entre a la app (una vez al día), active su cuenta, empiece un entrenamiento o lo termine.';
   let pushOn = false;
   let pushKey = '';
   let pushBusy = false;
@@ -3208,8 +3554,13 @@
   }
 
   function set(key, value) {
-    if (!user?.onboarded) return Promise.resolve(false);
     const serialized = typeof value === 'string' ? value : JSON.stringify(value);
+    // Vista registro del entrenador: lo que se toque queda en esta pantalla y no se guarda.
+    if (viewing) {
+      confirmed.set(key, {value: serialized, version: confirmed.get(key)?.version ?? 0});
+      return Promise.resolve(true);
+    }
+    if (!user?.onboarded) return Promise.resolve(false);
     if (!pending.has(key) && confirmed.get(key)?.value === serialized) return Promise.resolve(true);
     pending.set(key, {value: serialized});
     return flush().then(() => !pending.has(key));
@@ -3224,9 +3575,9 @@
       if (pending.size && !window.confirm('Hay cambios sin sincronizar. ¿Quieres cerrar sesión y descartarlos?')) return;
       // Al cerrar sesión, este dispositivo deja de recibir los avisos del entrenador.
       if (user?.role === 'coach') await forgetPushDevice();
-      await request('logout', 'POST');
-      accountChanged(null);
-      lockAndReload();
+      const {switchedTo} = await request('logout', 'POST');
+      accountChanged(switchedTo?.email ?? null);
+      lockAndReload(switchedTo ? 'Cambiando a ' + (switchedTo.username || switchedTo.email) + '…' : undefined);
     } catch (error) {
       if (isSessionChange(error)) lockAndReload();
       else button.textContent = 'Reintentar cerrar sesión';
@@ -3245,11 +3596,11 @@
     await revalidateSession();
     if (user) flush();
   });
-  window.addEventListener('pageshow', revalidateSession);
-  document.addEventListener('visibilitychange', revalidateSession);
+  window.addEventListener('pageshow', () => revalidateSession(true));
+  document.addEventListener('visibilitychange', () => revalidateSession(true));
   window.setInterval(revalidateSession, 30_000);
   window.addEventListener('beforeunload', event => {
-    if (pending.size || hasAppChanges()) {
+    if (!viewing && (pending.size || hasAppChanges())) {
       event.preventDefault();
       event.returnValue = '';
     }

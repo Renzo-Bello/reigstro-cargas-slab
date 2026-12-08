@@ -16,6 +16,8 @@ const maxValueBytes = 1_000_000;
 const maxRequestBytes = 2_000_000;
 const stateKeyPattern = /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,95}$/;
 const usernamePattern = /^[\p{L}\p{N}][\p{L}\p{M}\p{N} ._'’-]{1,39}$/u;
+// El alias solo lo ve el entrenador: admite además signos simples como «Nacho (lunes)» o «Ana / Pedro».
+const aliasPattern = /^[\p{L}\p{N}][\p{L}\p{M}\p{N} ._'’(),/&+#·-]{1,39}$/u;
 const emailPattern = /^[^\s@<>]{1,64}@[a-z0-9-]+(?:\.[a-z0-9-]+)+$/;
 const tokenPattern = /^[0-9a-f]{64}$/;
 
@@ -185,13 +187,59 @@ function sessionCookie(url, token = '', expiresIn = 0) {
   return `${cookieName(url)}=${token}; Path=/; Max-Age=${expiresIn}; HttpOnly; SameSite=Strict${secure}`;
 }
 
-async function cookieHash(request, url) {
-  const prefix = `${cookieName(url)}=`;
+function readCookie(request, name) {
+  const prefix = `${name}=`;
   const candidates = (request.headers.get('Cookie') ?? '').split(';')
     .map(part => part.trim()).filter(part => part.startsWith(prefix));
-  if (candidates.length !== 1) return null;
-  const token = candidates[0].slice(prefix.length);
-  return tokenPattern.test(token) ? sha256(token) : null;
+  return candidates.length === 1 ? candidates[0].slice(prefix.length) : null;
+}
+
+function sessionToken(request, url) {
+  const token = readCookie(request, cookieName(url));
+  return token && tokenPattern.test(token) ? token : null;
+}
+
+async function cookieHash(request, url) {
+  const token = sessionToken(request, url);
+  return token ? sha256(token) : null;
+}
+
+/* ── Varias cuentas en el mismo navegador, como en Gmail ──
+   La sesión activa va en su cookie de siempre; las otras sesiones abiertas, en una cookie
+   aparte (también HttpOnly). Cada una se abrió con su contraseña: cambiar solo las intercambia. */
+const maxOtherAccounts = 4;
+
+function othersCookieName(url) {
+  return url.protocol === 'https:' ? '__Host-slab_pilot_others' : 'slab_pilot_others';
+}
+
+function othersCookie(url, tokens) {
+  const secure = url.protocol === 'https:' ? '; Secure' : '';
+  const maxAge = tokens.length ? sessionSeconds : 0;
+  return `${othersCookieName(url)}=${tokens.join('.')}; Path=/; Max-Age=${maxAge}; HttpOnly; SameSite=Strict${secure}`;
+}
+
+function otherTokens(request, url) {
+  const value = readCookie(request, othersCookieName(url)) ?? '';
+  return [...new Set(value.split('.').filter(token => tokenPattern.test(token)))].slice(0, maxOtherAccounts);
+}
+
+// Las otras cuentas con sesión vigente, sin repetir y distintas de la activa.
+async function otherSessions(request, db, url, currentId) {
+  const sessions = [];
+  for (const token of otherTokens(request, url)) {
+    const account = await db.prepare(`
+      SELECT account.id, account.email, account.username, account.role ${activeSession}
+    `).bind(await sha256(token)).first();
+    if (account && account.id !== currentId && !sessions.some(session => session.user.id === account.id)) {
+      sessions.push({ token, user: account });
+    }
+  }
+  return sessions;
+}
+
+function accountView({ email, username, role }) {
+  return { email, name: username, role };
 }
 
 function nowSeconds() {
@@ -240,13 +288,16 @@ async function sessionView(db, tokenHash) {
   const user = publicUser(results[0]);
   const state = Object.fromEntries(results.filter(row => row.key !== null)
     .map(({ key, value, version }) => [key, { value, version }]));
-  if (user.role === 'client') {
-    const months = readUnlocked(state[unlockKey]?.value);
-    for (const [key, entry] of Object.entries(state)) {
-      if (planQuarter(key)) entry.value = visiblePlanValue(key, entry.value, months);
-    }
+  return { user, state: user.role === 'client' ? clientVisibleState(state) : state };
+}
+
+// Del plan, el cliente solo ve los meses que el entrenador le desbloqueó.
+function clientVisibleState(state) {
+  const months = readUnlocked(state[unlockKey]?.value);
+  for (const [key, entry] of Object.entries(state)) {
+    if (planQuarter(key)) entry.value = visiblePlanValue(key, entry.value, months);
   }
-  return { user, state };
+  return state;
 }
 
 function normalizeEmail(value) {
@@ -308,10 +359,11 @@ async function throttleLogin(db, identity) {
   }
 }
 
-async function issueSession(request, db, url, user, rejected, before = []) {
+async function issueSession(request, db, url, user, rejected, before = [], keep = null) {
   const token = randomHex(32);
   const tokenHash = await sha256(token);
-  const previousToken = await cookieHash(request, url);
+  // `keep`: la sesión anterior (de otra cuenta) se guarda en vez de cerrarse.
+  const previousToken = keep ? null : await cookieHash(request, url);
   const insert = db.prepare(`
     INSERT INTO pilot_sessions (token_hash, user_id, expires_at)
     SELECT ?, id, unixepoch() + ? FROM pilot_users
@@ -330,7 +382,10 @@ async function issueSession(request, db, url, user, rejected, before = []) {
     `).bind(user.id, tokenHash),
   ]);
   if (results[before.length].meta.changes !== 1) throw rejected;
-  return json(await sessionView(db, tokenHash), 200, { 'Set-Cookie': sessionCookie(url, token, sessionSeconds) });
+  const cookies = [['Set-Cookie', sessionCookie(url, token, sessionSeconds)]];
+  if (keep) cookies.push(['Set-Cookie', othersCookie(url, [keep, ...otherTokens(request, url).filter(other => other !== keep)]
+    .slice(0, maxOtherAccounts))]);
+  return json(await sessionView(db, tokenHash), 200, cookies);
 }
 
 async function login(request, env, url) {
@@ -355,7 +410,13 @@ async function login(request, env, url) {
   if (!user || (!provisioned && !equalDigests(user.password_hash, await hashPassword(body.password, user.password_salt)))) {
     throw rejected;
   }
-  return issueSession(request, db, url, user, rejected);
+  // «Añadir otra cuenta»: si ya había una sesión de otra cuenta, queda abierta para volver a ella.
+  let keep = null;
+  if (body.add === true) {
+    const previous = await sessionUser(request, db, url);
+    if (previous && previous.id !== user.id) keep = sessionToken(request, url);
+  }
+  return issueSession(request, db, url, user, rejected, [], keep);
 }
 
 async function requestPassword(request, env) {
@@ -545,10 +606,55 @@ async function changePassword(request, env, url) {
   throw new ApiError(409, 'password_changed', 'La contraseña cambió. Vuelve a iniciar sesión.');
 }
 
-async function getSession(request, env, url) {
+async function getSession(request, env, url, ctx) {
   const user = await requireSession(request, env.DB, url);
-  if (url.searchParams.get('check') === '1') return json({ user: publicUser(user) });
+  const check = url.searchParams.get('check') === '1';
+  if (user.role === 'client' && (!check || url.searchParams.get('opened') === '1')) {
+    await noteAppOpened(request, env, url, ctx, user);
+  }
+  if (check) return json({ user: publicUser(user) });
   return json(await sessionView(env.DB, user.token_hash));
+}
+
+// Fecha de hoy en Chile: el aviso «entró a la app» sale una vez por cliente y por día.
+function chileDay() {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Santiago', year: 'numeric', month: '2-digit', day: '2-digit',
+  }).format(new Date());
+}
+
+async function noteAppOpened(request, env, url, ctx, user) {
+  const db = env.DB;
+  try {
+    // Si es el entrenador probando con su cuenta de prueba, no se avisa a sí mismo.
+    if ((await otherSessions(request, db, url, user.id)).some(session => session.user.role === 'coach')) return;
+    const result = await db.prepare(`
+      INSERT OR IGNORE INTO pilot_events (client_id, kind, detail, dedupe, created_at)
+      VALUES (?, 'app_opened', '{}', ?, unixepoch())
+    `).bind(user.id, 'open:' + chileDay()).run();
+    if (result.meta.changes) later(ctx, deliverNotices(db, url));
+  } catch (error) {
+    console.error('StrengthLab app-open notice not recorded', error?.name);
+  }
+}
+
+// Cuentas abiertas en este navegador (GET) y cambio a otra de ellas (POST).
+async function accounts(request, env, url) {
+  const db = env.DB;
+  const user = await requireSession(request, db, url);
+  const others = await otherSessions(request, db, url, user.id);
+  if (request.method === 'GET') {
+    return json({ current: accountView(user), others: others.map(session => accountView(session.user)) }, 200,
+      [['Set-Cookie', othersCookie(url, others.map(session => session.token))]]);
+  }
+  const email = normalizeEmail((await readJson(request)).email);
+  const chosen = others.find(session => session.user.email === email);
+  if (!chosen) throw new ApiError(404, 'account_not_open', 'Esa cuenta ya no tiene la sesión abierta. Inicia sesión otra vez.');
+  const rest = [sessionToken(request, url), ...others.filter(session => session !== chosen).map(session => session.token)];
+  return json({ user: publicUser(chosen.user) }, 200, [
+    ['Set-Cookie', sessionCookie(url, chosen.token, sessionSeconds)],
+    ['Set-Cookie', othersCookie(url, rest.slice(0, maxOtherAccounts))],
+  ]);
 }
 
 async function logout(request, env, url) {
@@ -557,6 +663,14 @@ async function logout(request, env, url) {
   if (user) {
     enforceExpectedAccount(request, user);
     await db.prepare('DELETE FROM pilot_sessions WHERE token_hash = ?').bind(user.token_hash).run();
+    // Con otra cuenta abierta en este navegador, se sigue en esa.
+    const [next, ...rest] = await otherSessions(request, db, url, user.id);
+    if (next) {
+      return json({ ok: true, switchedTo: publicUser(next.user) }, 200, [
+        ['Set-Cookie', sessionCookie(url, next.token, sessionSeconds)],
+        ['Set-Cookie', othersCookie(url, rest.map(session => session.token))],
+      ]);
+    }
   }
   return json({ ok: true }, 200, { 'Set-Cookie': sessionCookie(url) });
 }
@@ -646,7 +760,7 @@ async function putState(request, env, url, ctx) {
   return json({ version: result.version });
 }
 
-const clientFields = `id, email, username, status, EXISTS (
+const clientFields = `id, email, username, coach_alias AS alias, status, EXISTS (
   SELECT 1 FROM pilot_password_resets
   WHERE user_id = pilot_users.id AND auth_epoch = pilot_users.auth_epoch AND requested_at IS NOT NULL
 ) AS passwordRequested, (
@@ -1024,6 +1138,41 @@ async function coachUnlock(request, env, url) {
   return json({ months });
 }
 
+// Alias del cliente para el entrenador. Vacío vuelve a mostrar el nombre que eligió el cliente.
+async function coachClientAlias(request, env, url) {
+  const db = env.DB;
+  const coach = await requireSession(request, db, url, 'coach');
+  const input = await readJson(request);
+  const clientId = readClientId(input.clientId);
+  const alias = typeof input.alias === 'string' ? input.alias.trim().replace(/\s+/g, ' ').normalize('NFC') : null;
+  if (alias === null || (alias && !aliasPattern.test(alias))) {
+    throw invalid('invalid_alias', 'Usa de 2 a 40 caracteres: letras, números, espacios y signos simples como ( ) / , . -');
+  }
+  const result = await db.prepare(`
+    UPDATE pilot_users SET coach_alias = ? WHERE id = ? AND role = 'client' AND ${activeCoachSession}
+  `).bind(alias || null, clientId, coach.token_hash).run();
+  if (result.meta.changes !== 1) {
+    await getClient(db, coach, clientId);
+    throw sessionRequired();
+  }
+  return json({ client: await getClient(db, coach, clientId) });
+}
+
+// «Vista registro»: los datos del cliente tal como los ve en su app, para mostrarlos en solo lectura.
+async function coachClientState(request, env, url) {
+  const db = env.DB;
+  const coach = await requireSession(request, db, url, 'coach');
+  const client = await getClient(db, coach, readClientId(url.searchParams.get('clientId')));
+  const { results } = await db.prepare(`
+    SELECT key, value, version FROM pilot_state WHERE user_id = ? AND ${activeCoachSession}
+  `).bind(client.id, coach.token_hash).all();
+  const state = clientVisibleState(Object.fromEntries(results.map(({ key, value, version }) => [key, { value, version }])));
+  return json({
+    client: { ...publicUser({ email: client.email, username: client.username, role: 'client' }), id: client.id, alias: client.alias },
+    state,
+  });
+}
+
 // El entrenador elige los días de la semana que entrena el cliente (de 1 a 5).
 async function coachSchedule(request, env, url) {
   const db = env.DB;
@@ -1381,6 +1530,7 @@ function swapText(detail) {
 
 function noticeText(kind, name, detail) {
   if (kind === 'joined') return { title: name + ' activó su cuenta', body: 'Ya puede entrar a su plan de entrenamiento.' };
+  if (kind === 'app_opened') return { title: name + ' entró a la app', body: 'Primera vez hoy.' };
   const place = ['Mes ' + detail.month, 'Semana ' + detail.week, 'Día ' + detail.day];
   if (detail.title) place.push(detail.title);
   if (detail.mode === 'casa') place.push('Casa');
@@ -1413,7 +1563,7 @@ async function coachEvents(request, env, url) {
   }
   const [{ results }, seenRow] = await Promise.all([
     db.prepare(`
-      SELECT event.id, event.client_id, event.kind, event.detail, event.created_at, client.username, client.email
+      SELECT event.id, event.client_id, event.kind, event.detail, event.created_at, client.coach_alias, client.username, client.email
       FROM pilot_events event JOIN pilot_users client ON client.id = event.client_id
       WHERE ${activeCoachSession} ORDER BY event.id DESC LIMIT ${maxNotices}
     `).bind(coach.token_hash).all(),
@@ -1422,7 +1572,7 @@ async function coachEvents(request, env, url) {
   return json({
     events: results.map(row => ({
       id: row.id, clientId: row.client_id, kind: row.kind, at: row.created_at,
-      name: row.username || row.email, detail: parseDetail(row.detail),
+      name: row.coach_alias || row.username || row.email, detail: parseDetail(row.detail),
     })),
     seen: Number(seenRow?.value) || 0,
   });
@@ -1529,9 +1679,9 @@ async function deliverNotices(db, url) {
   if (!devices.length) return;
   const ids = [...new Set(notices.map(notice => notice.client_id))];
   const { results: clients } = await db.prepare(`
-    SELECT id, username, email FROM pilot_users WHERE id IN (${ids.map(() => '?').join(', ')})
+    SELECT id, coach_alias, username, email FROM pilot_users WHERE id IN (${ids.map(() => '?').join(', ')})
   `).bind(...ids).all();
-  const names = new Map(clients.map(client => [client.id, client.username || client.email]));
+  const names = new Map(clients.map(client => [client.id, client.coach_alias || client.username || client.email]));
   const keys = await vapidKeys(db);
   const subject = 'https://' + url.host;
   const gone = new Set();
@@ -1607,6 +1757,7 @@ const routes = new Map([
   ['/api/session', ['GET', getSession]],
   ['/api/login', ['POST', login]],
   ['/api/logout', ['POST', logout]],
+  ['/api/accounts', ['GET, POST', accounts]],
   ['/api/password/request', ['POST', requestPassword]],
   ['/api/password/reset', ['POST', resetPassword]],
   ['/api/password/change', ['POST', changePassword]],
@@ -1626,6 +1777,8 @@ const routes = new Map([
   ['/api/coach/reissue', ['POST', coachReissue]],
   ['/api/coach/password-link', ['POST', coachPasswordLink]],
   ['/api/coach/recovery-codes', ['GET, POST', coachRecoveryCodes]],
+  ['/api/coach/client-alias', ['PUT', coachClientAlias]],
+  ['/api/coach/client-state', ['GET', coachClientState]],
   ['/api/invite/accept', ['POST', acceptInvite]],
 ]);
 

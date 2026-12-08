@@ -1,0 +1,131 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { setup, invite, coach } = require('./support/pilot-api.cjs');
+
+const SESSION = 'slab_pilot_session';
+const OTHERS = 'slab_pilot_others';
+
+async function client(context, email, name = 'Ana') {
+  const invited = await invite(context, { email, name });
+  const accepted = await context.call('invite/accept', {
+    method: 'POST', body: { token: invited.body.token, password: 'una-clave-larga-' + name.toLowerCase() },
+  });
+  assert.equal(accepted.status, 200);
+  return { id: invited.body.client.id, email, password: 'una-clave-larga-' + name.toLowerCase(), cookie: accepted.cookie };
+}
+
+const both = response => [response.cookies[SESSION], response.cookies[OTHERS]].filter(Boolean).join('; ');
+const events = (context, kind) => context.sqlite.prepare('SELECT * FROM pilot_events WHERE kind = ?').all(kind);
+
+test('the coach gives a client an alias that only the coach sees', async () => {
+  const context = await setup();
+  const ana = await client(context, 'ana@panel.test', 'Ana');
+  const put = body => context.call('coach/client-alias', { method: 'PUT', body, cookie: context.coachCookie, account: coach.email });
+
+  const saved = await put({ clientId: ana.id, alias: '  Ana   Pérez ' });
+  assert.equal(saved.status, 200);
+  assert.equal(saved.body.client.alias, 'Ana Pérez');
+  assert.equal(saved.body.client.username, 'Ana', 'the name the client chose stays');
+
+  const list = await context.call('coach/clients', { cookie: context.coachCookie });
+  assert.equal(list.body.clients.find(item => item.id === ana.id).alias, 'Ana Pérez');
+  const news = await context.call('coach/events', { cookie: context.coachCookie });
+  assert.equal(news.body.events.find(event => event.kind === 'joined').name, 'Ana Pérez');
+  const own = await context.call('session', { cookie: ana.cookie });
+  assert.equal(own.body.user.username, 'Ana');
+
+  assert.equal((await put({ clientId: ana.id, alias: 'Ana (lunes) / 7am' })).body.client.alias, 'Ana (lunes) / 7am');
+  assert.equal((await put({ clientId: ana.id, alias: 'x' })).body.code, 'invalid_alias');
+  assert.equal((await put({ clientId: ana.id, alias: 'Ana <b>' })).body.code, 'invalid_alias');
+  assert.equal((await put({ clientId: 'no-existe', alias: 'Otra' })).status, 404);
+  const cleared = await put({ clientId: ana.id, alias: '' });
+  assert.equal(cleared.body.client.alias, null);
+  const asClient = await context.call('coach/client-alias', {
+    method: 'PUT', body: { clientId: ana.id, alias: 'Yo' }, cookie: ana.cookie, account: ana.email,
+  });
+  assert.equal(asClient.status, 403);
+});
+
+test('the registro view gives the coach the client data as the client sees it', async () => {
+  const context = await setup();
+  const ana = await client(context, 'ana@view.test', 'Ana');
+  const plan = { m1w1d1: { titulo: 'Empuje', ejercicios: [] }, m2w1d1: { titulo: 'Bloqueado', ejercicios: [] } };
+  context.sqlite.prepare(`INSERT INTO pilot_state (user_id, key, value, version) VALUES (?, 'slab-registro-plan', ?, 1)`)
+    .run(ana.id, JSON.stringify(plan));
+
+  const view = await context.call('coach/client-state?clientId=' + ana.id, { cookie: context.coachCookie });
+  assert.equal(view.status, 200);
+  assert.equal(view.body.client.email, 'ana@view.test');
+  assert.equal(view.body.client.role, 'client');
+  const visible = JSON.parse(view.body.state['slab-registro-plan'].value);
+  assert.deepEqual(Object.keys(visible), ['m1w1d1'], 'months the client cannot see stay hidden');
+  assert.equal(view.body.state['slab-client-name'].value, 'Ana');
+
+  assert.equal((await context.call('coach/client-state?clientId=nadie', { cookie: context.coachCookie })).status, 404);
+  assert.equal((await context.call('coach/client-state?clientId=' + ana.id, { cookie: ana.cookie })).status, 403);
+});
+
+test('a second account stays open and the coach switches between them without a password', async () => {
+  const context = await setup();
+  const ana = await client(context, 'prueba@switch.test', 'Prueba');
+
+  // El entrenador añade la cuenta de prueba: su sesión queda guardada.
+  const added = await context.call('login', {
+    method: 'POST', body: { email: ana.email, password: ana.password, add: true }, cookie: context.coachCookie,
+  });
+  assert.equal(added.status, 200);
+  assert.equal(added.body.user.email, ana.email);
+  assert.ok(added.cookies[OTHERS], 'the coach session is kept');
+  const asTest = both(added);
+
+  const listed = await context.call('accounts', { cookie: asTest });
+  assert.equal(listed.body.current.email, ana.email);
+  assert.deepEqual(listed.body.others.map(account => [account.email, account.role]), [[coach.email, 'coach']]);
+  assert.equal((await context.call('session', { cookie: context.coachCookie })).status, 200, 'still signed in as coach');
+
+  const back = await context.call('accounts', { method: 'POST', body: { email: coach.email }, cookie: asTest, account: ana.email });
+  assert.equal(back.status, 200);
+  const asCoach = both(back);
+  assert.equal((await context.call('session', { cookie: asCoach })).body.user.role, 'coach');
+  const fromCoach = await context.call('accounts', { cookie: asCoach });
+  assert.deepEqual(fromCoach.body.others.map(account => account.email), [ana.email]);
+
+  const unknown = await context.call('accounts', { method: 'POST', body: { email: 'otra@switch.test' }, cookie: asCoach, account: coach.email });
+  assert.equal(unknown.status, 404);
+
+  // Cerrar la sesión de entrenador deja abierta la de prueba.
+  const out = await context.call('logout', { method: 'POST', cookie: asCoach, account: coach.email });
+  assert.equal(out.body.switchedTo.email, ana.email);
+  assert.equal((await context.call('session', { cookie: out.cookies[SESSION] })).body.user.email, ana.email);
+});
+
+test('a normal sign-in still replaces the previous session', async () => {
+  const context = await setup();
+  const ana = await client(context, 'ana@replace.test', 'Ana');
+  const login = await context.call('login', { method: 'POST', body: { email: ana.email, password: ana.password }, cookie: context.coachCookie });
+  assert.equal(login.status, 200);
+  assert.equal(login.cookies[OTHERS], undefined);
+  assert.equal((await context.call('session', { cookie: context.coachCookie })).status, 401);
+});
+
+test('opening the app tells the coach once a day, but not when the coach is using a test account', async () => {
+  const context = await setup();
+  const ana = await client(context, 'ana@open.test', 'Ana');
+  assert.equal((await context.call('session', { cookie: ana.cookie })).status, 200);
+  await context.call('session', { cookie: ana.cookie });
+  await context.call('session?check=1&opened=1', { cookie: ana.cookie });
+  assert.equal(events(context, 'app_opened').length, 1);
+  const news = await context.call('coach/events', { cookie: context.coachCookie });
+  assert.equal(news.body.events[0].kind, 'app_opened');
+
+  context.sqlite.prepare('DELETE FROM pilot_events').run();
+  await context.call('session?check=1', { cookie: ana.cookie });
+  assert.equal(events(context, 'app_opened').length, 0, 'the periodic check is not an app open');
+
+  const test = await client(context, 'prueba@open.test', 'Prueba');
+  const added = await context.call('login', {
+    method: 'POST', body: { email: test.email, password: test.password, add: true }, cookie: context.coachCookie,
+  });
+  await context.call('session', { cookie: both(added) });
+  assert.equal(events(context, 'app_opened').length, 0);
+});

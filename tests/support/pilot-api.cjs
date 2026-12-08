@@ -54,7 +54,12 @@ async function setup(extraEnv = {}) {
       method, headers, body: body === undefined ? undefined : JSON.stringify(body),
     }), env, ctx);
     const setCookie = response.headers.get('Set-Cookie');
-    return { status: response.status, body: await response.json(), cookie: setCookie ? setCookie.split(';')[0] : null };
+    // Todas las cookies de la respuesta como «nombre=valor» (la sesión activa y las otras cuentas).
+    const cookies = Object.fromEntries(response.headers.getSetCookie().map(line => {
+      const pair = line.split(';')[0];
+      return [pair.slice(0, pair.indexOf('=')), pair];
+    }));
+    return { status: response.status, body: await response.json(), cookie: setCookie ? setCookie.split(';')[0] : null, cookies };
   };
   const login = await call('login', { method: 'POST', body: coach });
   assert.equal(login.status, 200);
