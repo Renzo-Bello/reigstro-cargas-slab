@@ -291,6 +291,35 @@
   body.light-mode .theme-toggle::after {
     transform: translateX(18px); background: var(--gold);
   }
+  /* Rutina en la barra de notificaciones: interruptor del menú e invitación al entrenar. */
+  #workoutNoticeRow { padding-bottom: 0; }
+  body.light-mode .workout-switch:not(.is-on) { background: var(--dark-2); border-color: var(--border); }
+  body.light-mode .workout-switch:not(.is-on)::after { transform: none; background: var(--text-dim); }
+  .workout-switch.is-on { background: var(--gold-glow); border-color: var(--gold); }
+  .workout-switch.is-on::after { transform: translateX(18px); background: var(--gold); }
+  .drawer-note {
+    margin: 0; padding: 4px 20px 12px; font-family: var(--font-body);
+    font-size: 12.5px; line-height: 1.45; color: var(--text-dim);
+  }
+  html.pilot-viewing #workoutNoticeRow, html.pilot-viewing #workoutNoticeHint, html.pilot-viewing #workoutNoticeOffer { display: none !important; }
+  #workoutNoticeOffer {
+    position: fixed; z-index: 9100; left: 12px; right: 12px;
+    top: calc(12px + env(safe-area-inset-top, 0px));
+    max-width: 460px; margin: 0 auto; padding: 16px;
+    background: var(--dark-1, #151515); color: var(--text);
+    border: 1px solid var(--gold); border-radius: 16px;
+    box-shadow: 0 18px 40px rgba(0,0,0,.45);
+    font-family: var(--font-body); font-size: 14px; line-height: 1.45;
+  }
+  #workoutNoticeOffer[hidden] { display: none; }
+  #workoutNoticeOffer p { margin: 0 0 12px; color: var(--text-mid); }
+  #workoutNoticeOffer strong { display: block; margin-bottom: 2px; color: var(--text); font-size: 15px; }
+  .workout-offer-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .workout-offer-actions button {
+    min-height: 44px; border-radius: 12px; font: 600 14px var(--font-body);
+    border: 1px solid var(--border); background: var(--dark-2); color: var(--text); cursor: pointer;
+  }
+  .workout-offer-actions #workoutOfferYes { background: var(--gold); border-color: var(--gold); color: #1a140b; }
   html, body {
     margin: 0; padding: 0;
     background: var(--dark);
@@ -3382,7 +3411,7 @@ body.light-mode #journeyPercent {color:#765823;}
 @media(prefers-reduced-motion:reduce) {#journeyFill,#journeyNext {transition:none;}}
 </style>
 <link rel="stylesheet" href="assets/app-enhancements.css?v=20261206-cambio">
-<link rel="stylesheet" href="pilot/browser.css?v=panel-1">
+<link rel="stylesheet" href="pilot/browser.css?v=entreno-1">
 <style>
 .home .home-nutrition {margin-top:18px;}
 .home .home-nutrition .home-card-heading {margin-bottom:10px;}
@@ -3584,6 +3613,15 @@ body.light-mode #journeyPercent {color:#765823;}
   </div>
 </div>
 
+<!-- RUTINA EN NOTIFICACIONES: invitación la primera vez que se termina una serie -->
+<div id="workoutNoticeOffer" role="dialog" aria-modal="false" aria-labelledby="workoutOfferTitle" hidden>
+  <p><strong id="workoutOfferTitle">¿Ver tu rutina en las notificaciones?</strong>Mientras entrenas verás el ejercicio en curso y lo que falta, sin abrir la app.</p>
+  <div class="workout-offer-actions">
+    <button type="button" id="workoutOfferNo">Ahora no</button>
+    <button type="button" id="workoutOfferYes">Activar</button>
+  </div>
+</div>
+
 <!-- CRONÓMETRO DE DESCANSO -->
 <div id="restTimerOverlay" role="dialog" aria-modal="false" aria-label="Cronómetro de descanso">
   <div id="restTimerBox">
@@ -3763,6 +3801,16 @@ body.light-mode #journeyPercent {color:#765823;}
       <span class="drawer-help-copy"><strong>¿Algo no calza?</strong><span>Escríbele a Renzo por WhatsApp</span></span>
       <span class="drawer-help-arrow" aria-hidden="true">↗</span>
     </a>
+    <div class="drawer-theme-row" id="workoutNoticeRow" hidden>
+      <div class="drawer-theme-label">
+        <span class="drawer-icon" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+        </span>
+        <span id="workoutNoticeLabel">Rutina en notificaciones</span>
+      </div>
+      <div class="theme-toggle workout-switch" id="workoutNoticeToggle" role="switch" aria-checked="false" aria-labelledby="workoutNoticeLabel" tabindex="0"></div>
+    </div>
+    <p class="drawer-note" id="workoutNoticeHint" hidden>Para ver tu rutina en las notificaciones mientras entrenas, añade la app a tu pantalla de inicio (Compartir → «Añadir a pantalla de inicio») y ábrela desde ahí.</p>
     <div class="drawer-theme-row">
       <div class="drawer-theme-label">
         <span class="drawer-icon" id="themeIcon">
@@ -4298,7 +4346,7 @@ body.light-mode #journeyPercent {color:#765823;}
 <script src="assets/muscle-atlas-data.js?v=20261125-atlas"></script>
 <script src="assets/exercise-muscles.js"></script>
 <script src="pilot/rutina-excel.js?v=tabla-3"></script>
-<script src="pilot/browser.js?v=panel-1"></script>
+<script src="pilot/browser.js?v=entreno-1"></script>
 <script>
   /* ── MODAL IMAGEN EJERCICIO ── */
   window.openExImg = function(imgUrl, nombre, musculo) {
@@ -4692,6 +4740,7 @@ body.light-mode #journeyPercent {color:#765823;}
   var hasPendingSave = false;
   function scheduleSave() {
     hasPendingSave = true;
+    queueWorkoutNotice();
     clearTimeout(saveTimeout);
     saveTimeout = setTimeout(flushPendingSave, 800);
   }
@@ -6782,6 +6831,7 @@ body.light-mode #journeyPercent {color:#765823;}
           syncAutoDone(wasAllDone);
           if (document.getElementById('sessionIndex').open) updateSessionJourney();
           if (serie.done) {
+            offerWorkoutNotice();
             // Con la última serie de la sesión no hay descanso: se muestra el resumen.
             if (dayComplete(STATE.month, STATE.week, STATE.day)) stopRestTimer();
             else startRestTimer(ex.nombre, sIdx + 1, ex.coachRest);
@@ -9188,6 +9238,242 @@ body.light-mode #journeyPercent {color:#765823;}
   };
 
   /* ══════════════════════════════════════
+     RUTINA EN LA BARRA DE NOTIFICACIONES
+     Mientras se entrena, una notificación muestra el ejercicio en curso y lo
+     que falta. Se activa en cada teléfono y se quita al terminar el día.
+  ══════════════════════════════════════ */
+  var WORKOUT_TAG = 'slab-entreno';
+  var WORKOUT_PREF = 'slab-workout-notice';
+  var WORKOUT_STALE_MS = 6 * 60 * 60 * 1000;
+  var workoutApple = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  var workoutStandalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+  // En iPhone solo existe dentro de la app añadida a la pantalla de inicio.
+  var workoutSupported = 'Notification' in window && 'serviceWorker' in navigator && window.isSecureContext === true;
+  var workoutAccount = '';
+  var workoutShown = '';
+  var workoutTimer = null;
+  var workoutAsked = false;
+
+  function workoutViewing() { return document.documentElement.classList.contains('pilot-viewing'); }
+  function workoutPref() { try { return localStorage.getItem(WORKOUT_PREF) || ''; } catch (e) { return ''; } }
+  function setWorkoutPref(value) {
+    try { localStorage.setItem(WORKOUT_PREF, value); } catch (e) {}
+    renderWorkoutToggle();
+  }
+  function workoutOn() {
+    return workoutSupported && !workoutViewing() && workoutPref() === 'on' && Notification.permission === 'granted';
+  }
+
+  async function workoutRegistration(create) {
+    var registration = await navigator.serviceWorker.getRegistration();
+    if (!registration && !create) return null;
+    if (!registration) await navigator.serviceWorker.register('./sw.js');
+    return navigator.serviceWorker.ready;
+  }
+
+  // Cierra la rutina de la barra (solo las que cumplan «which», si se indica).
+  async function closeWorkoutNotice(which) {
+    if (!workoutSupported) return;
+    try {
+      var registration = await workoutRegistration(false);
+      if (!registration) return;
+      var notices = await registration.getNotifications({tag: WORKOUT_TAG});
+      notices.forEach(function(notice) {
+        if (which && !which(notice.data || {})) return;
+        notice.close();
+        workoutShown = '';
+      });
+    } catch (e) {}
+  }
+
+  function workoutReps(value) {
+    var reps = String(value || '').trim();
+    if (!reps) return '';
+    if (/\/lado$/.test(reps)) return reps.replace('/lado', '') + ' reps por lado';
+    return /^[\d\s–-]+$/.test(reps) ? reps + ' reps' : reps;
+  }
+  function workoutAim(ex, serie) {
+    if (!serie) return '';
+    var parts = [];
+    var reps = workoutReps(serie.targetReps);
+    if (reps) parts.push(reps);
+    if (serie.targetPeso) parts.push(serie.targetPeso + ' kg');
+    var rir = ex.assigned ? ex.coachEffort === 'rir' : ex.rirMode;
+    if (serie.rpe) parts.push((rir ? 'RIR ' : 'RPE ') + serie.rpe);
+    return parts.join(' · ');
+  }
+  function workoutSetCount(ex) {
+    var work = (ex.series || []).filter(function(s) { return !s.warmup; });
+    var count = work.length || (ex.series || []).length;
+    return count ? count + (count === 1 ? ' serie' : ' series') : '';
+  }
+
+  // El día que se está registrando: qué se hizo y qué falta.
+  function workoutSnapshot() {
+    var m = STATE.month, w = STATE.week, d = STATE.day;
+    var list = (STATE.data[dayKey(m, w, d)] || []).filter(function(ex) { return ex && ex.nombre && ex.nombre.trim(); });
+    var day = {quarter: STATE.quarter, mode: trainingMode, month: m, week: w, day: d};
+    day.id = [day.quarter, day.mode, m, w, d].join('-');
+    return {
+      day: day,
+      list: list,
+      started: list.some(function(ex) { return ex.hecho || (ex.series || []).some(function(s) { return s.done; }); }),
+      done: list.filter(function(ex) { return ex.hecho; }),
+      pending: list.filter(function(ex) { return !ex.hecho; })
+    };
+  }
+
+  function workoutContent(snap) {
+    var current = snap.pending[0];
+    var sets = current.series || [];
+    var work = sets.filter(function(s) { return !s.warmup; });
+    var next = sets.find(function(s) { return !s.done; });
+    var line = '▶ ' + current.nombre.trim();
+    if (next && !workoutApple) {
+      // Android cambia la notificación en silencio: se sigue serie a serie.
+      line += ' · ' + (next.warmup ? 'calentamiento' : 'serie ' + (work.indexOf(next) + 1) + ' de ' + work.length);
+    } else if (workoutSetCount(current)) {
+      // En iPhone cada cambio vuelve a avisar: la notificación cambia solo al pasar de ejercicio.
+      line += ' · ' + workoutSetCount(current);
+    }
+    var aim = workoutAim(current, next || work[0] || sets[0]);
+    if (aim) line += ' · ' + aim;
+    var lines = [line];
+    snap.pending.slice(1).forEach(function(ex) {
+      lines.push('○ ' + ex.nombre.trim() + (workoutSetCount(ex) ? ' · ' + workoutSetCount(ex) : ''));
+    });
+    snap.done.forEach(function(ex) { lines.push('✓ ' + ex.nombre.trim()); });
+    var name = dayTitle(snap.day.month, snap.day.week, snap.day.day) || 'Día ' + snap.day.day;
+    return {title: name + ' · ' + snap.done.length + ' de ' + snap.list.length + ' hechos', body: lines.join('\n')};
+  }
+
+  function queueWorkoutNotice() {
+    if (!workoutSupported || workoutViewing()) return;
+    clearTimeout(workoutTimer);
+    workoutTimer = setTimeout(updateWorkoutNotice, 400);
+  }
+
+  async function updateWorkoutNotice() {
+    if (!workoutOn()) return false;
+    var snap = workoutSnapshot();
+    if (!snap.started || !snap.pending.length) {
+      // Día terminado (o desmarcado del todo): se quita su rutina; la de otro día se queda.
+      await closeWorkoutNotice(function(data) { return data.day && data.day.id === snap.day.id; });
+      return false;
+    }
+    var content = workoutContent(snap);
+    var signature = content.title + '\n' + content.body;
+    if (signature === workoutShown) return true;
+    workoutShown = signature;
+    try {
+      var registration = await workoutRegistration(true);
+      await registration.showNotification(content.title, {
+        body: content.body,
+        tag: WORKOUT_TAG,
+        icon: './favicon.png',
+        badge: './favicon-32.png',
+        silent: true,
+        data: {kind: 'workout', account: workoutAccount, day: snap.day, at: Date.now()}
+      });
+      return true;
+    } catch (e) {
+      workoutShown = '';
+      return false;
+    }
+  }
+
+  async function enableWorkoutNotice() {
+    // Se pide el permiso de inmediato, dentro del toque (Safari lo exige).
+    var permission = Notification.permission === 'default' ? await Notification.requestPermission() : Notification.permission;
+    if (permission !== 'granted') {
+      setWorkoutPref('off');
+      showToast(permission === 'denied'
+        ? 'Las notificaciones están bloqueadas para StrengthLab. Puedes permitirlas en los ajustes del teléfono.'
+        : 'No se activaron las notificaciones.', 'warn', 5000);
+      return;
+    }
+    setWorkoutPref('on');
+    workoutShown = '';
+    var shown = await updateWorkoutNotice();
+    showToast(shown ? 'Listo: tu rutina está en la barra de notificaciones.' : 'Listo: cuando entrenes verás tu rutina en la barra de notificaciones.', 'ok', 3500);
+  }
+
+  function offerWorkoutNotice() {
+    if (workoutAsked || !workoutSupported || workoutViewing() || workoutPref() || Notification.permission === 'denied') return;
+    workoutAsked = true;
+    document.getElementById('workoutNoticeOffer').hidden = false;
+  }
+  function closeWorkoutOffer(choice) {
+    document.getElementById('workoutNoticeOffer').hidden = true;
+    if (choice === 'no') {
+      setWorkoutPref('off');
+      showToast('Puedes activarlo cuando quieras en el menú ☰.', 'ok', 3500);
+    }
+  }
+  document.getElementById('workoutOfferYes').onclick = function() {
+    closeWorkoutOffer('yes');
+    enableWorkoutNotice();
+  };
+  document.getElementById('workoutOfferNo').onclick = function() { closeWorkoutOffer('no'); };
+
+  function renderWorkoutToggle() {
+    var row = document.getElementById('workoutNoticeRow');
+    var hint = document.getElementById('workoutNoticeHint');
+    var toggle = document.getElementById('workoutNoticeToggle');
+    row.hidden = !workoutSupported;
+    hint.hidden = workoutSupported || !workoutApple || workoutStandalone;
+    var on = workoutOn();
+    toggle.classList.toggle('is-on', on);
+    toggle.setAttribute('aria-checked', on ? 'true' : 'false');
+  }
+  document.getElementById('workoutNoticeToggle').addEventListener('click', function() {
+    if (workoutOn()) {
+      setWorkoutPref('off');
+      closeWorkoutNotice();
+      showToast('Quitamos la rutina de la barra de notificaciones.', 'ok', 3000);
+    } else {
+      enableWorkoutNotice();
+    }
+  });
+  document.getElementById('workoutNoticeToggle').addEventListener('keydown', function(e) {
+    if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); this.click(); }
+  });
+
+  // «#entreno=trimestre-modo-mes-semana-día»: el día de la notificación que se tocó.
+  function workoutDayFromHash() {
+    var match = /^#entreno(?:=(\d{1,3})-(gimnasio|casa)-([1-3])-([1-4])-([1-5]))?$/.exec(location.hash);
+    if (!match) return undefined;
+    history.replaceState(null, '', location.pathname + location.search);
+    return match[1] ? {quarter: Number(match[1]), mode: match[2], month: Number(match[3]), week: Number(match[4]), day: Number(match[5])} : null;
+  }
+  function applyWorkoutDay(day) {
+    if (!day || day.quarter !== STATE.quarter || day.mode !== trainingMode || !isMonthUnlocked(day.month)) return;
+    STATE.month = day.month; STATE.week = day.week; STATE.day = day.day;
+  }
+
+  function initWorkoutNotice() {
+    renderWorkoutToggle();
+    if (!workoutSupported) return;
+    if (workoutViewing()) return;
+    // Una rutina de otra cuenta o de hace horas ya no sirve.
+    closeWorkoutNotice(function(data) {
+      return data.account !== workoutAccount || !(Date.now() - Number(data.at) < WORKOUT_STALE_MS);
+    });
+    // La app instalada puede quedar abierta: al volver a ella también se limpia.
+    document.addEventListener('visibilitychange', function() {
+      if (document.visibilityState !== 'visible') return;
+      closeWorkoutNotice(function(data) { return data.account !== workoutAccount || !(Date.now() - Number(data.at) < WORKOUT_STALE_MS); });
+    });
+    navigator.serviceWorker.addEventListener('message', function(event) {
+      if (!event.data || event.data.type !== 'strengthlab-open-workout' || workoutViewing()) return;
+      applyWorkoutDay(event.data.day);
+      renderAll();
+      switchTab('registro');
+    });
+    queueWorkoutNotice();
+  }
+
+  /* ══════════════════════════════════════
      MODO FOCO
   ══════════════════════════════════════ */
   var _focusIdx = 0;
@@ -9312,6 +9598,7 @@ body.light-mode #journeyPercent {color:#765823;}
           checkSessionComplete(STATE.month, STATE.week, STATE.day);
         }
         if (!wasDone && serie.done) {
+          offerWorkoutNotice();
           if (dayComplete(STATE.month, STATE.week, STATE.day)) stopRestTimer();
           else startRestTimer(ex.nombre, sIdx + 1, ex.coachRest);
         }
@@ -9579,7 +9866,8 @@ body.light-mode #journeyPercent {color:#765823;}
 
   async function init() {
     if (!pilot) return;
-    await pilot.auth;
+    var authUser = await pilot.auth;
+    workoutAccount = authUser && authUser.email || '';
     pilot.onExitSave(flushPendingSave, function() { return hasPendingSave; });
     ;(function() {
       var el = document.getElementById('exerciseList');
@@ -9638,10 +9926,14 @@ body.light-mode #journeyPercent {color:#765823;}
     if (startPos) {
       STATE.month = startPos.month; STATE.week = startPos.week; STATE.day = startPos.day;
     }
+    // Se abrió tocando la rutina en la barra de notificaciones: directo a ese día del registro.
+    var fromNotice = workoutDayFromHash();
+    if (fromNotice !== undefined) applyWorkoutDay(fromNotice);
     renderAll();
     pilotReady = true;
-    switchTab('inicio');
+    switchTab(fromNotice !== undefined ? 'registro' : 'inicio');
     pilot.reveal();
+    initWorkoutNotice();
     watchDayChange();
   }
 

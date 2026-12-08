@@ -1,10 +1,10 @@
-const CACHE_NAME = 'strengthlab-pilot-shell-v21';
+const CACHE_NAME = 'strengthlab-pilot-shell-v22';
 const APP_SHELL = [
   './',
   './index.html',
-  './pilot/browser.css?v=panel-1',
+  './pilot/browser.css?v=entreno-1',
   './pilot/rutina-excel.js?v=tabla-3',
-  './pilot/browser.js?v=panel-1',
+  './pilot/browser.js?v=entreno-1',
   './pilot/progression.mjs?v=progresion-1',
   './assets/app-enhancements.css?v=20261206-cambio',
   './assets/app-enhancements.js?v=20261204-pantalla',
@@ -60,8 +60,21 @@ self.addEventListener('push', event => {
 });
 // Tocar el aviso abre la app (o la trae al frente) en la ficha de ese cliente.
 self.addEventListener('notificationclick', event => {
+  const data = event.notification.data || {};
+  // La rutina del entreno queda en la barra: tocarla abre el registro de ese día.
+  if (data.kind === 'workout') {
+    const day = data.day || {};
+    const hash = day.quarter ? '#entreno=' + [day.quarter, day.mode, day.month, day.week, day.day].join('-') : '#entreno';
+    event.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(windows => {
+      const open = windows.find(item => item.url.startsWith(self.registration.scope));
+      if (!open) return self.clients.openWindow(new URL('./' + hash, self.registration.scope).href);
+      open.postMessage({ type: 'strengthlab-open-workout', day });
+      return open.focus();
+    }));
+    return;
+  }
   event.notification.close();
-  const client = event.notification.data && event.notification.data.client;
+  const client = data.client;
   const target = new URL(client ? './#registros=' + encodeURIComponent(client) : './', self.registration.scope).href;
   event.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(windows => {
     const open = windows.find(item => item.url.startsWith(self.registration.scope));

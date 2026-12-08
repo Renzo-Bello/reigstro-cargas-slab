@@ -1576,6 +1576,7 @@
       await flush();
       if (pending.size && !window.confirm('Hay cambios sin sincronizar. ¿Quieres cambiar de cuenta y descartarlos?')) return;
       await request('accounts', 'POST', {email});
+      await clearWorkoutNotice();
       accountChanged(email);
       lockAndReload('Cambiando de cuenta…');
     } catch (error) {
@@ -3566,6 +3567,17 @@
     return flush().then(() => !pending.has(key));
   }
 
+  // La rutina en la barra de notificaciones es de la cuenta activa: se quita al salir o cambiar de cuenta.
+  async function clearWorkoutNotice() {
+    try {
+      const registration = 'serviceWorker' in navigator ? await navigator.serviceWorker.getRegistration() : null;
+      if (!registration) return;
+      for (const notice of await registration.getNotifications({tag: 'slab-entreno'})) notice.close();
+    } catch {
+      // Sin permiso o sin service worker no hay nada que quitar.
+    }
+  }
+
   async function exit(event) {
     const button = event.currentTarget;
     button.disabled = true;
@@ -3575,6 +3587,7 @@
       if (pending.size && !window.confirm('Hay cambios sin sincronizar. ¿Quieres cerrar sesión y descartarlos?')) return;
       // Al cerrar sesión, este dispositivo deja de recibir los avisos del entrenador.
       if (user?.role === 'coach') await forgetPushDevice();
+      await clearWorkoutNotice();
       const {switchedTo} = await request('logout', 'POST');
       accountChanged(switchedTo?.email ?? null);
       lockAndReload(switchedTo ? 'Cambiando a ' + (switchedTo.username || switchedTo.email) + '…' : undefined);
