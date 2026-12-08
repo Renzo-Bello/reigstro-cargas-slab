@@ -42,12 +42,6 @@
     var button = event.target.closest('nav.tabs button');
     if (!button) return;
     safeStore('slab_last_tab', button.id.replace(/^tab-/, ''));
-    document.querySelectorAll('nav.tabs button').forEach(function (item) {
-      item.classList.toggle('active', item === button);
-      if (item === button) item.setAttribute('aria-current', 'page');
-      else item.removeAttribute('aria-current');
-    });
-    button.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
   });
   window.setTimeout(function () {
     try {

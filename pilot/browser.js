@@ -87,7 +87,7 @@
         <header class="pilot-coach-bar">
           <div class="pilot-coach-bar-title">
             <span class="pilot-coach-bar-brand">StrengthLab</span>
-            <span class="pilot-coach-bar-heading" role="heading" aria-level="1">Clientes</span>
+            <span class="pilot-coach-bar-heading" role="heading" aria-level="1">Entrenador</span>
           </div>
           <button type="button" id="pilot-menu-open" class="pilot-menu-open" aria-haspopup="dialog" aria-controls="pilot-coach-menu">
             <span class="pilot-menu-icon" aria-hidden="true"><span></span></span>
@@ -135,6 +135,12 @@
           </div>
         </dialog>
         <div class="pilot-coach-side">
+        <div id="pilot-coach-sections" class="pilot-coach-sections" role="group" aria-label="Secciones del entrenador" hidden>
+          <button type="button" id="pilot-section-clients" aria-controls="pilot-clients" aria-pressed="true">Clientes</button>
+          <button type="button" id="pilot-section-news" aria-controls="pilot-news" aria-pressed="false">
+            Novedades <span id="pilot-section-news-count" class="pilot-filter-count" aria-hidden="true" hidden></span>
+          </button>
+        </div>
         <section id="pilot-news" class="pilot-news" aria-labelledby="pilot-news-title">
           <div class="pilot-news-head">
             <h2 id="pilot-news-title">Novedades</h2>
@@ -144,6 +150,7 @@
           <p id="pilot-news-empty" class="pilot-news-empty" hidden>Aquí verás cuando un cliente active su cuenta, empiece un entrenamiento o lo termine.</p>
           <button type="button" id="pilot-news-more" class="pilot-auth-link" hidden>Ver más novedades</button>
         </section>
+        <section id="pilot-clients" aria-labelledby="pilot-clients-title">
         <div class="pilot-clients-head">
           <h2 id="pilot-clients-title">Tus clientes</h2>
           <button type="button" id="pilot-invite-open" aria-expanded="false" aria-controls="pilot-coach-invite">Invitar cliente</button>
@@ -190,15 +197,27 @@
           <button type="button" id="pilot-recovery-done" class="pilot-auth-link">Listo, cerrar</button>
         </section>
         <p id="pilot-coach-status" role="status"></p>
+        <div id="pilot-client-search-tools" class="pilot-client-search" hidden>
+          <input id="pilot-client-search" type="search" aria-label="Buscar cliente" placeholder="Nombre o correo" autocomplete="off" aria-controls="pilot-client-list">
+          <button type="button" id="pilot-clear-client-search" aria-label="Borrar búsqueda" hidden>×</button>
+        </div>
+        <div id="pilot-client-filters" class="pilot-client-filters" role="group" aria-label="Filtrar clientes" hidden>
+          <button type="button" data-filter="all" aria-pressed="true" aria-controls="pilot-client-list">Todos <span class="pilot-filter-count"></span></button>
+          <button type="button" data-filter="attention" aria-pressed="false" aria-controls="pilot-client-list">Por revisar <span class="pilot-filter-count"></span></button>
+          <button type="button" data-filter="active" aria-pressed="false" aria-controls="pilot-client-list">Activos <span class="pilot-filter-count"></span></button>
+          <button type="button" data-filter="invited" aria-pressed="false" aria-controls="pilot-client-list">Invitados <span class="pilot-filter-count"></span></button>
+          <button type="button" data-filter="suspended" aria-pressed="false" aria-controls="pilot-client-list">Suspendidos <span class="pilot-filter-count"></span></button>
+        </div>
         <div class="pilot-clients-tools">
-          <p id="pilot-clients-summary" class="pilot-clients-summary"></p>
+          <p id="pilot-clients-summary" class="pilot-clients-summary" role="status" aria-atomic="true"></p>
           <button type="button" id="pilot-coach-retry">Actualizar</button>
         </div>
-        <label class="pilot-client-search" hidden>Buscar cliente
-          <input id="pilot-client-search" type="search" placeholder="Nombre o correo" autocomplete="off">
-        </label>
         <ul id="pilot-client-list" aria-labelledby="pilot-clients-title"></ul>
-        <p id="pilot-client-empty" class="pilot-client-empty" hidden>Ningún cliente coincide con «<span></span>».</p>
+        <div id="pilot-client-empty" class="pilot-client-empty" hidden>
+          <p></p>
+          <button type="button" id="pilot-reset-client-filters" class="pilot-auth-link">Ver todos los clientes</button>
+        </div>
+        </section>
         </div>
         <div class="pilot-coach-main">
         <section id="pilot-coach-log" aria-labelledby="pilot-log-title" hidden>
@@ -376,8 +395,14 @@
   const recoveryRecipient = document.getElementById('pilot-recovery-recipient');
   const recoveryCopyStatus = document.getElementById('pilot-recovery-copy-status');
   const clientsSummary = document.getElementById('pilot-clients-summary');
+  const clientSearchTools = document.getElementById('pilot-client-search-tools');
   const clientSearch = document.getElementById('pilot-client-search');
+  const clearClientSearch = document.getElementById('pilot-clear-client-search');
+  const clientFilters = document.getElementById('pilot-client-filters');
+  const clientFilterButtons = [...clientFilters.querySelectorAll('button')];
   const clientEmpty = document.getElementById('pilot-client-empty');
+  const clientEmptyText = clientEmpty.querySelector('p');
+  const resetClientFilters = document.getElementById('pilot-reset-client-filters');
   const routineEditor = document.getElementById('pilot-coach-routine');
   const routineHeading = document.getElementById('pilot-routine-title');
   const routineClose = document.getElementById('pilot-routine-close');
@@ -513,7 +538,7 @@
       'password-reset': 'Crea una nueva contraseña',
       'password-code': 'Recupera tu cuenta',
       'password-with-session': 'Recupera tu contraseña',
-      coach: 'Clientes',
+      coach: 'Entrenador',
     }[stage] || 'Tu entrenamiento';
     message.textContent = text;
   }
@@ -1172,10 +1197,12 @@
   let activityQueue = [];
   let activityRunning = 0;
   let listedClients = [];
+  let clientFilter = 'all';
 
   function moreActions(buttons) {
     const more = document.createElement('details');
     more.className = 'pilot-client-more';
+    more.name = 'pilot-client-options';
     const toggle = document.createElement('summary');
     toggle.textContent = 'Más opciones';
     const menu = document.createElement('div');
@@ -1201,7 +1228,7 @@
   function showActivity(clientId) {
     const item = clientList.querySelector('[data-client="' + CSS.escape(clientId) + '"]');
     const entry = clientActivity.get(clientId);
-    if (!item || !entry) return;
+    if (item?.dataset.status !== 'active' || !entry) return;
     const line = item.querySelector('.pilot-client-activity');
     if (entry.failed) {
       line.textContent = 'No pudimos revisar su actividad';
@@ -1211,12 +1238,12 @@
       line.textContent = text;
       item.dataset.attention = String(attention);
     }
-    updateClientsSummary();
   }
 
   function rememberActivity(clientId, log) {
     clientActivity.set(clientId, { summary: log.summary, today: log.today });
     showActivity(clientId);
+    filterClients();
   }
 
   function pumpActivity() {
@@ -1232,6 +1259,7 @@
         else if (day === activityDay) {
           clientActivity.set(clientId, { failed: true });
           showActivity(clientId);
+          filterClients();
         }
       }).finally(() => {
         activityRunning--;
@@ -1247,28 +1275,56 @@
     activityQueue = listedClients.filter(client => client.status === 'active' && !clientActivity.has(client.id))
       .map(client => client.id);
     for (const client of listedClients) if (clientActivity.has(client.id)) showActivity(client.id);
+    filterClients();
     pumpActivity();
   }
 
-  function updateClientsSummary() {
-    const count = status => listedClients.filter(client => client.status === status).length;
-    const attention = clientList.querySelectorAll('[data-attention="true"]').length;
-    const parts = [listedClients.length + (listedClients.length === 1 ? ' cliente' : ' clientes')];
-    if (attention) parts.push(attention + (attention === 1 ? ' necesita' : ' necesitan') + ' atención');
-    if (count('invited')) parts.push(count('invited') + (count('invited') === 1 ? ' invitación pendiente' : ' invitaciones pendientes'));
-    if (count('suspended')) parts.push(count('suspended') + (count('suspended') === 1 ? ' suspendido' : ' suspendidos'));
-    clientsSummary.textContent = listedClients.length ? parts.join(' · ') : '';
-  }
-
   function filterClients() {
-    const query = searchText(clientSearch.value.trim());
+    const value = clientSearch.value.trim();
+    const query = searchText(value);
+    const counts = { all: 0, attention: 0, active: 0, invited: 0, suspended: 0 };
     let shown = 0;
+    let reviewingActivity = false;
     for (const item of clientList.children) {
-      item.hidden = Boolean(query) && !item.dataset.search.includes(query);
-      if (!item.hidden) shown++;
+      const { status, search, attention, recovery } = item.dataset;
+      const matches = search.includes(query);
+      const needsReview = status === 'active' && (attention === 'true' || recovery === 'true');
+      if (matches) {
+        counts.all++;
+        if (Object.hasOwn(counts, status)) counts[status]++;
+        if (needsReview) counts.attention++;
+        if (status === 'active' && attention === undefined) reviewingActivity = true;
+      }
+      const matchesFilter = clientFilter === 'all' || clientFilter === status ||
+        (clientFilter === 'attention' && needsReview);
+      const hidden = !matches || !matchesFilter;
+      if (item.hidden !== hidden) item.hidden = hidden;
+      if (!hidden) shown++;
     }
-    clientEmpty.querySelector('span').textContent = clientSearch.value.trim();
-    clientEmpty.hidden = !query || shown > 0;
+
+    for (const button of clientFilterButtons) {
+      const filter = button.dataset.filter;
+      const pressed = String(filter === clientFilter);
+      if (button.getAttribute('aria-pressed') !== pressed) button.setAttribute('aria-pressed', pressed);
+      const count = button.querySelector('.pilot-filter-count');
+      const countText = String(counts[filter]);
+      if (count.textContent !== countText) count.textContent = countText;
+    }
+
+    const hasClients = listedClients.length > 0;
+    clientSearchTools.hidden = !hasClients;
+    clientFilters.hidden = !hasClients;
+    clearClientSearch.hidden = !clientSearch.value;
+    const result = shown + (shown === 1 ? ' cliente' : ' clientes');
+    const summary = !hasClients ? '' : shown === listedClients.length ? result : result + ' de ' + listedClients.length;
+    if (clientsSummary.textContent !== summary) clientsSummary.textContent = summary;
+    clientEmpty.hidden = !hasClients || shown > 0;
+    if (!clientEmpty.hidden) {
+      clientEmptyText.textContent = clientFilter === 'attention' && reviewingActivity ? 'Revisando la actividad…'
+        : counts.all === 0 ? 'Ningún cliente coincide con «' + value + '».'
+        : clientFilter === 'attention' ? 'No hay clientes que necesiten revisión.'
+        : 'No hay clientes en este filtro.';
+    }
   }
 
   function renderClients(clients) {
@@ -1279,7 +1335,7 @@
       item.className = 'pilot-client';
       item.dataset.client = client.id;
       item.dataset.status = client.status;
-      item.dataset.search = searchText(clientName(client) + ' ' + client.email);
+      item.dataset.search = searchText([clientName(client), client.username, client.email].filter(Boolean).join(' '));
       const top = document.createElement('div');
       top.className = 'pilot-client-top';
       const identity = document.createElement('div');
@@ -1319,6 +1375,7 @@
 
       const passwordRequested = client.status === 'active' && client.passwordRequested;
       if (passwordRequested) {
+        item.dataset.recovery = 'true';
         const note = document.createElement('p');
         note.className = 'pilot-password-requested';
         note.textContent = 'Pidió recuperar su contraseña';
@@ -1355,10 +1412,6 @@
       return item;
     });
     clientList.replaceChildren(...rows);
-    clientSearch.closest('label').hidden = listedClients.length < 6;
-    if (clientSearch.closest('label').hidden) clientSearch.value = '';
-    filterClients();
-    updateClientsSummary();
     loadActivity(false);
   }
 
@@ -1613,16 +1666,42 @@
     menuOpen.focus();
   });
 
-  /* En pantallas anchas, las novedades ocupan la columna principal mientras no hay un cliente abierto. */
-  const coachSide = coach.querySelector('.pilot-coach-side');
+  /* La lista de clientes y las novedades quedan a un toque en pantallas pequeñas. */
+  const coachSections = document.getElementById('pilot-coach-sections');
+  const clientsSection = document.getElementById('pilot-clients');
+  const clientsSectionButton = document.getElementById('pilot-section-clients');
+  const newsSectionButton = document.getElementById('pilot-section-news');
+  const newsSectionCount = document.getElementById('pilot-section-news-count');
   const coachMain = coach.querySelector('.pilot-coach-main');
   const newsSection = document.getElementById('pilot-news');
   const wideCoach = window.matchMedia('(min-width: 1000px)');
+  let coachSection = 'clients';
+  function renderCoachSections() {
+    const wide = wideCoach.matches;
+    coachSections.hidden = wide;
+    clientsSection.hidden = !wide && coachSection !== 'clients';
+    newsSection.hidden = !wide && coachSection !== 'news';
+    clientsSectionButton.setAttribute('aria-pressed', String(coachSection === 'clients'));
+    newsSectionButton.setAttribute('aria-pressed', String(coachSection === 'news'));
+  }
   function placeNews() {
     if (wideCoach.matches) coachMain.prepend(newsSection);
-    else coachSide.prepend(newsSection);
+    else coachSections.after(newsSection);
+    renderCoachSections();
   }
-  wideCoach.addEventListener('change', placeNews);
+  clientsSectionButton.addEventListener('click', () => {
+    coachSection = 'clients';
+    renderCoachSections();
+  });
+  newsSectionButton.addEventListener('click', () => {
+    coachSection = 'news';
+    renderCoachSections();
+    markNewsSeen(newsLatest);
+  });
+  wideCoach.addEventListener('change', () => {
+    placeNews();
+    markNewsSeen(newsLatest);
+  });
   placeNews();
 
   function routineRows() {
@@ -3164,31 +3243,49 @@
   function renderNews() {
     const shown = newsAll ? newsEvents : newsEvents.slice(0, newsPage);
     newsList.replaceChildren(...shown.map(event => {
-      const item = logNode('li', 'pilot-news-item' + (event.id > newsSeen ? ' is-new' : ''));
+      const item = logNode('li', 'pilot-news-item');
       item.dataset.kind = event.kind;
+      item.dataset.event = event.id;
       const open = logNode('button', 'pilot-news-open');
       open.type = 'button';
       open.dataset.client = event.clientId;
       const [title, detail] = newsText(event);
       open.append(logNode('strong', 'pilot-news-title', title), logNode('span', 'pilot-news-detail', detail),
         logNode('span', 'pilot-news-time', newsTime(event.at)));
-      if (event.id > newsSeen) open.setAttribute('aria-description', 'Nueva');
       item.append(open);
       return item;
     }));
+    updateNewsUnread();
+    newsEmpty.hidden = newsEvents.length > 0;
+    newsMore.hidden = newsAll || newsEvents.length <= newsPage;
+  }
+
+  function updateNewsUnread() {
+    for (const item of newsList.children) {
+      const unread = Number(item.dataset.event) > newsSeen;
+      item.classList.toggle('is-new', unread);
+      if (unread) item.firstElementChild.setAttribute('aria-description', 'Nueva');
+      else item.firstElementChild.removeAttribute('aria-description');
+    }
     const unseen = newsEvents.filter(event => event.id > newsSeen).length;
     newsCount.hidden = !unseen;
     newsCount.textContent = unseen + (unseen === 1 ? ' nueva' : ' nuevas');
-    newsEmpty.hidden = newsEvents.length > 0;
-    newsMore.hidden = newsAll || newsEvents.length <= newsPage;
+    newsSectionCount.hidden = !unseen;
+    newsSectionCount.textContent = String(unseen);
+    newsSectionButton.setAttribute('aria-label', unseen ? 'Novedades, ' + newsCount.textContent : 'Novedades');
   }
 
   // Lo que se ve unos segundos con el panel delante queda como visto para la próxima vez.
   function markNewsSeen(latest) {
     clearTimeout(seenTimer);
-    if (latest <= newsSeen || document.visibilityState !== 'visible') return;
+    if (latest <= newsSeen || document.visibilityState !== 'visible' || !newsSection.getClientRects().length) return;
     seenTimer = setTimeout(() => {
-      if (user?.role === 'coach') request('coach/events', 'PUT', { seen: latest }).catch(() => {});
+      if (user?.role === 'coach' && document.visibilityState === 'visible' && newsSection.getClientRects().length) {
+        request('coach/events', 'PUT', { seen: latest }).then(() => {
+          newsSeen = Math.max(newsSeen, latest);
+          updateNewsUnread();
+        }).catch(() => {});
+      }
     }, 4000);
   }
 
@@ -3456,6 +3553,23 @@
     refreshClients();
   });
   clientSearch.addEventListener('input', filterClients);
+  clearClientSearch.addEventListener('click', () => {
+    clientSearch.value = '';
+    filterClients();
+    clientSearch.focus();
+  });
+  for (const button of clientFilterButtons) {
+    button.addEventListener('click', () => {
+      clientFilter = button.dataset.filter;
+      filterClients();
+    });
+  }
+  resetClientFilters.addEventListener('click', () => {
+    clientSearch.value = '';
+    clientFilter = 'all';
+    filterClients();
+    clientFilterButtons[0].focus();
+  });
   async function copyCoachMessage(field, status) {
     try {
       await navigator.clipboard.writeText(field.value);

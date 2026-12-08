@@ -2970,7 +2970,7 @@ header.topbar p { margin-top:5px; font-size:10px; letter-spacing:.7px; }
 .hamburger-btn,.btn-hoy { border-radius:12px; }
 nav.tabs { position:relative; top:auto; background:var(--dark); padding:12px 16px; gap:5px; border:0; backdrop-filter:none; -webkit-backdrop-filter:none; }
 nav.tabs button { border:1px solid transparent; border-radius:12px; font-family:var(--font-body); font-size:12px; letter-spacing:0; text-transform:none; opacity:1; padding:12px 5px; }
-nav.tabs #tab-tecnica { display:block; }
+nav.tabs #tab-tecnica { display:flex; }
 nav.tabs button.active,nav.tabs #tab-recursos.active { background:var(--card-alt); color:var(--gold); border-color:var(--border); }
 .panel { padding:8px 16px 0; }
 .training-intro { padding:20px 0 25px; }
@@ -3410,8 +3410,8 @@ body.light-mode .home-primary { background:#856329; color:#fff; }
 body.light-mode #journeyPercent {color:#765823;}
 @media(prefers-reduced-motion:reduce) {#journeyFill,#journeyNext {transition:none;}}
 </style>
-<link rel="stylesheet" href="assets/app-enhancements.css?v=20261206-cambio">
-<link rel="stylesheet" href="pilot/browser.css?v=entreno-1">
+<link rel="stylesheet" href="assets/app-enhancements.css?v=interfaz-1">
+<link rel="stylesheet" href="pilot/browser.css?v=interfaz-1">
 <style>
 .home .home-nutrition {margin-top:18px;}
 .home .home-nutrition .home-card-heading {margin-bottom:10px;}
@@ -3650,13 +3650,17 @@ body.light-mode #journeyPercent {color:#765823;}
     <button id="focusCloseBtn" aria-label="Cerrar modo foco">✕</button>
   </div>
   <div id="focusBody">
-    <div id="focusExName">—</div>
+    <div id="focusExName" tabindex="-1">—</div>
     <div id="focusMuscles" class="exercise-muscles"></div>
     <div class="focus-ref-actions">
       <button id="focusTechnique" type="button" hidden>Ver foto y técnica</button>
       <button id="focusSwap" type="button" hidden></button>
     </div>
     <div id="focusPrevData"></div>
+    <div class="focus-series-progress">
+      <span id="focusSeriesStatus" role="status"></span>
+      <button id="focusNextSet" type="button" hidden></button>
+    </div>
     <div class="focus-series-list" id="focusSeriesList"></div>
     <button id="focusAddSerieBtn">+ Añadir serie</button>
   </div>
@@ -3869,7 +3873,6 @@ body.light-mode #journeyPercent {color:#765823;}
   <div id="view-registro" class="panel" style="display:none;">
     <header class="register-intro">
       <h1>Registro de entrenamiento</h1>
-      <p>Elige tu día y anota el peso y las repeticiones de cada serie.</p>
     </header>
     <section class="register-schedule" aria-label="Elegir sesión">
     <div class="quarter-bar"><label>Trimestre <select data-quarter-select aria-label="Trimestre de entrenamiento" disabled><option value="1">1</option><option value="2">2</option><option value="3">3</option></select></label></div>
@@ -3906,9 +3909,12 @@ body.light-mode #journeyPercent {color:#765823;}
         <div><h2 id="journeyTitle">Tu sesión</h2><span id="journeyLabel" role="status" aria-live="polite"></span></div>
         <span id="journeyPercent" aria-hidden="true">0%</span>
       </div>
-      <div id="journeyTrack" class="journey-track" role="progressbar" aria-label="Ejercicios completados" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="journeyFill"></div></div>
-      <button id="journeyNext" type="button">Continuar sesión</button>
-      <details id="sessionIndex"><summary>Ejercicios de esta sesión</summary><ol></ol></details>
+      <div id="journeyTrack" class="journey-track" role="progressbar" aria-label="Avance de la sesión" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="journeyFill"></div></div>
+      <button id="journeyNext" type="button">
+        <span><strong id="journeyNextLabel">Continuar sesión</strong><small id="journeyNextDetail" hidden></small></span>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h15m-6-6 6 6-6 6"/></svg>
+      </button>
+      <details id="sessionIndex"><summary>Ver lista de ejercicios</summary><ol></ol></details>
     </section>
     <section class="register-workout" aria-labelledby="registerExercisesTitle">
       <div class="register-exercises-heading">
@@ -4346,7 +4352,7 @@ body.light-mode #journeyPercent {color:#765823;}
 <script src="assets/muscle-atlas-data.js?v=20261125-atlas"></script>
 <script src="assets/exercise-muscles.js"></script>
 <script src="pilot/rutina-excel.js?v=tabla-3"></script>
-<script src="pilot/browser.js?v=entreno-1"></script>
+<script src="pilot/browser.js?v=interfaz-1"></script>
 <script>
   /* ── MODAL IMAGEN EJERCICIO ── */
   window.openExImg = function(imgUrl, nombre, musculo) {
@@ -6013,10 +6019,31 @@ body.light-mode #journeyPercent {color:#765823;}
   }
   function sessionProgressState(arr) {
     var named = arr.filter(function(ex) { return (ex.nombre || '').trim(); });
-    var done = named.filter(function(ex) { return ex.hecho; }).length;
+    var done = 0, doneSets = 0, totalSets = 0, progress = 0;
+    named.forEach(function(ex) {
+      var series = sessionWorkSeries(ex);
+      if (ex.hecho) done++;
+      doneSets += series.done;
+      totalSets += series.total;
+      progress += ex.hecho ? 1 : series.total ? series.done / series.total : 0;
+    });
     var next = arr.findIndex(function(ex) { return (ex.nombre || '').trim() && !ex.hecho; });
-    return {total: named.length, done: done, next: next,
-      percent: named.length ? Math.round(done / named.length * 100) : 0};
+    return {total: named.length, done: done, next: next, doneSets: doneSets, totalSets: totalSets,
+      percent: done === named.length && done ? 100 : named.length ? Math.min(99, Math.round(progress / named.length * 100)) : 0};
+  }
+  function sessionWorkSeries(ex) {
+    var sets = ex.series || [];
+    var work = sets.filter(function(set) { return !set.warmup; });
+    if (!work.length) work = sets;
+    var pending = work.find(function(set) { return !set.done; });
+    return {total: work.length, done: work.filter(function(set) { return set.done; }).length, next: sets.indexOf(pending)};
+  }
+  function showSessionBalance() {
+    var review = document.querySelector('#sessionReview .session-card');
+    if (!review) return;
+    review.scrollIntoView({behavior: slabMotionAllowed() ? 'smooth' : 'auto', block: 'center'});
+    var control = review.querySelector('select');
+    if (control) control.focus({preventScroll: true});
   }
   function updateSessionJourney() {
     var host = document.getElementById('sessionJourney');
@@ -6029,9 +6056,9 @@ body.light-mode #journeyPercent {color:#765823;}
     var journeyWeekday = WEEKDAY_NAMES_LONG[trainingDays[STATE.day - 1]];
     document.getElementById('journeyTitle').textContent = 'Semana ' + ((STATE.month - 1) * 4 + STATE.week) + ' · ' +
       (journeyWeekday || 'Día ' + STATE.day) + (journeyDayTitle ? ' · ' + journeyDayTitle : '');
-    var message = progress.done === progress.total && progress.total
-      ? 'Sesión completada · Buen trabajo'
-      : progress.done + ' de ' + progress.total + ' ejercicios completados';
+    var complete = !!progress.total && progress.done === progress.total;
+    var message = complete ? 'Sesión completada' : progress.done + '/' + progress.total + ' ejercicios';
+    if (progress.totalSets) message += ' · ' + progress.doneSets + '/' + progress.totalSets + ' series registradas';
     if (label.textContent !== message) label.textContent = message;
     document.getElementById('journeyPercent').textContent = progress.percent + '%';
     var bar = document.getElementById('journeyTrack');
@@ -6046,13 +6073,20 @@ body.light-mode #journeyPercent {color:#765823;}
         var item = document.createElement('li');
         var button = document.createElement('button');
         button.type = 'button';
+        button.id = 'sessionExercise-' + position;
+        var marker = document.createElement('span');
+        marker.className = 'session-index-marker';
+        marker.setAttribute('aria-hidden', 'true');
+        marker.textContent = ex.hecho ? '✓' : String(position + 1);
         var label = document.createElement('strong');
         label.textContent = ex.nombre;
         var status = document.createElement('span');
-        var sets = (ex.series || []).filter(function(set) { return !set.warmup; });
-        status.textContent = ex.hecho ? 'Completado' : sets.filter(function(set) { return set.done; }).length + '/' + sets.length + ' series';
-        button.append(label, status);
-        button.onclick = function() { openFocusMode(position); };
+        status.className = 'session-index-status';
+        var series = sessionWorkSeries(ex);
+        status.textContent = ex.hecho ? 'Completado' : series.done + '/' + series.total + ' series';
+        if (ex.hecho) button.classList.add('is-complete');
+        button.append(marker, label, status);
+        button.onclick = function() { openFocusMode(position, series.next, button); };
         item.appendChild(button);
         list.appendChild(item);
       });
@@ -6060,22 +6094,22 @@ body.light-mode #journeyPercent {color:#765823;}
     index.ontoggle = function() { if (index.open) refreshIndex(); };
     if (index.open) refreshIndex();
     var next = document.getElementById('journeyNext');
-    next.textContent = progress.next < 0 ? 'Ver balance de la sesión' : (progress.done ? 'Continuar con ' : 'Registrar ') + arr[progress.next].nombre;
-    host.classList.toggle('journey-complete', !!progress.total && progress.done === progress.total);
+    var nextLabel = document.getElementById('journeyNextLabel');
+    var nextDetail = document.getElementById('journeyNextDetail');
+    var nextExercise = arr[progress.next];
+    nextLabel.textContent = nextExercise ? (progress.done || progress.doneSets ? 'Continuar sesión' : 'Empezar sesión') : 'Ver balance de la sesión';
+    nextDetail.hidden = !nextExercise;
+    if (nextExercise) {
+      var series = sessionWorkSeries(nextExercise);
+      nextDetail.textContent = nextExercise.nombre + (series.next >= 0 ? ' · Serie ' + (series.next + 1) : '');
+    }
+    host.classList.toggle('journey-complete', complete);
     next.onclick = function() {
       // Recalcular al pulsar: el nombre o el estado pueden haber cambiado.
       var current = ensureDay(STATE.month, STATE.week, STATE.day);
       var pending = sessionProgressState(current).next;
-      if (pending >= 0) openFocusMode(pending);
-      else {
-        var review = document.querySelector('#sessionReview .session-card');
-        if (review) {
-          review.scrollIntoView({behavior: slabMotionAllowed() ? 'smooth' : 'auto', block: 'center'});
-          var control = review.querySelector('select');
-          if (control) control.focus({preventScroll: true});
-          slabReveal(review);
-        }
-      }
+      if (pending >= 0) openFocusMode(pending, sessionWorkSeries(current[pending]).next, next);
+      else showSessionBalance();
     };
   }
 
@@ -6396,11 +6430,13 @@ body.light-mode #journeyPercent {color:#765823;}
   }
 
   function renderExercises() {
-    updateSessionJourney();
     var el = document.getElementById('exerciseList'); el.innerHTML = '';
     var addExBtn = document.getElementById('registerAddExercise');
     addExBtn.classList.remove('is-next');
     var arr = ensureDay(STATE.month, STATE.week, STATE.day);
+    var seriesAdvance = document.createElement('button');
+    seriesAdvance.type = 'button';
+    seriesAdvance.className = 'register-series-advance';
     updateRegisterCalories(arr);
 
     var repeatSource = hasNamedExercises(arr) ? null : findRepeatSource(STATE.month, STATE.week, STATE.day);
@@ -6630,6 +6666,32 @@ body.light-mode #journeyPercent {color:#765823;}
         if (idx === arr.length - 1) addExBtn.classList.toggle('is-next', finished);
       }
 
+      function updateSeriesAdvance(row) {
+        var series = sessionWorkSeries(ex);
+        if (!ex.nombre.trim() || !series.done) {
+          seriesAdvance.remove();
+          return;
+        }
+        if (series.next >= 0) {
+          seriesAdvance.textContent = 'Ir a la serie ' + (series.next + 1);
+          seriesAdvance.onclick = function() {
+            focusSeriesRow(seriesContainer.querySelectorAll('.set-sheet')[series.next], '.set-sheet-check');
+          };
+        } else {
+          var remaining = sessionProgressState(arr).next;
+          var following = arr.findIndex(function(exercise, position) {
+            return position > idx && (exercise.nombre || '').trim() && !exercise.hecho;
+          });
+          var nextExercise = following >= 0 ? following : remaining;
+          seriesAdvance.textContent = nextExercise < 0 ? 'Ver balance de la sesión' : 'Siguiente ejercicio';
+          seriesAdvance.onclick = function() {
+            if (nextExercise < 0) showSessionBalance();
+            else openFocusMode(nextExercise, sessionWorkSeries(arr[nextExercise]).next, seriesAdvance);
+          };
+        }
+        row.after(seriesAdvance);
+      }
+
       // Fila de una serie: «Serie 1 · Top set» con el botón de terminar, y debajo una tabla
       // con lo pautado por el entrenador (Objetivo) sobre lo que anota el cliente (Tu serie).
       function buildSerieRow(serie, sIdx) {
@@ -6792,7 +6854,7 @@ body.light-mode #journeyPercent {color:#765823;}
           serie.warmup = !serie.warmup;
           openSetOptions = serie;
           scheduleSave();
-          rebuildSeriesRows();
+          rebuildSeriesRows(true);
           syncAutoDone(wasAllDone);
           seriesContainer.children[sIdx].querySelector('.register-set-type').focus({preventScroll: true});
         };
@@ -6807,7 +6869,7 @@ body.light-mode #journeyPercent {color:#765823;}
           if (!confirm('¿Eliminar la serie ' + (currentIndex + 1) + '?')) return;
           var wasAllDone = workSetsDone(ex);
           ex.series.splice(currentIndex, 1);
-          scheduleSave(); rebuildSeriesRows();
+          scheduleSave(); rebuildSeriesRows(true);
           syncAutoDone(wasAllDone);
         };
         extra.appendChild(typeButton);
@@ -6829,7 +6891,8 @@ body.light-mode #journeyPercent {color:#765823;}
           paintSetCompletion();
           updateSeriesProgress();
           syncAutoDone(wasAllDone);
-          if (document.getElementById('sessionIndex').open) updateSessionJourney();
+          updateSessionJourney();
+          updateSeriesAdvance(row);
           if (serie.done) {
             offerWorkoutNotice();
             // Con la última serie de la sesión no hay descanso: se muestra el resumen.
@@ -6849,8 +6912,8 @@ body.light-mode #journeyPercent {color:#765823;}
         return row;
       }
 
-      function rebuildSeriesRows() {
-        if (document.getElementById('sessionIndex').open) updateSessionJourney();
+      function rebuildSeriesRows(refreshJourney) {
+        if (refreshJourney) updateSessionJourney();
         updateSeriesProgress();
         seriesContainer.innerHTML = '';
         ex.series.forEach(function(serie, sIdx) {
@@ -6869,7 +6932,7 @@ body.light-mode #journeyPercent {color:#765823;}
             newSerie.rpe = prev.rpe || '';
           }
           var wasAllDone = workSetsDone(ex);
-          ex.series.push(newSerie); scheduleSave(); rebuildSeriesRows();
+          ex.series.push(newSerie); scheduleSave(); rebuildSeriesRows(true);
           syncAutoDone(wasAllDone);
           var weight = seriesContainer.children[ex.series.length - 1].querySelector('.inp-peso');
           weight.focus({preventScroll: true});
@@ -6965,6 +7028,7 @@ body.light-mode #journeyPercent {color:#765823;}
     if (arr.length || session.rpeSesion || session.sueno) review.appendChild(sessionCard);
     Array.from(el.querySelectorAll('.exercise-card')).slice(0, 5).forEach(function(item, index) { slabReveal(item, index * 35); });
 
+    updateSessionJourney();
     updateBtnHoy();
   }
 
@@ -8641,30 +8705,43 @@ body.light-mode #journeyPercent {color:#765823;}
   }
 
 
-  window.switchTab = function switchTab(tab) {
-    if (!pilotReady) return;
+  var activeAthleteTab = 'inicio';
+  var athleteTabScroll = new Map();
+  window.switchTab = function switchTab(tab, fromNavigation) {
+    var activeView = document.getElementById('view-' + tab);
+    if (!pilotReady || !activeView) return false;
+    var changedTab = activeAthleteTab !== tab;
+    if (changedTab) athleteTabScroll.set(activeAthleteTab, window.scrollY);
+    activeAthleteTab = tab;
     ['inicio','registro','progreso','rpe','orm','records','recursos','tecnica','rir'].forEach(function(t) {
       var tabEl  = document.getElementById('tab-'  + t);
       var viewEl = document.getElementById('view-' + t);
       if (tabEl) { tabEl.classList.remove('active'); tabEl.removeAttribute('aria-current'); }
       if (viewEl) viewEl.style.display = 'none';
     });
-    var activeTab  = document.getElementById('tab-'  + tab);
-    var activeView = document.getElementById('view-' + tab);
+    var activeTab = document.getElementById('tab-' + tab);
     if (activeTab) { activeTab.classList.add('active'); activeTab.setAttribute('aria-current', 'page'); }
     if (tab === 'inicio') renderHome();
-    if (activeView) { activeView.style.display = ''; window.scrollTo({top: 0, left: 0, behavior: 'instant'}); slabReveal(activeView); }
+    activeView.style.display = '';
     var titleEl = document.getElementById('pageTitle');
     if (titleEl) titleEl.textContent = TAB_TITLES[tab] || tab.toUpperCase();
     if (tab === 'progreso') { STATE.progressMonth = STATE.month; renderProgress(); }
     if (tab === 'records') renderRecords();
     if (tab === 'rpe') rpeUpdate();
-    if (tab === 'tecnica') { if (typeof window.bindTecnicaSearch === 'function') window.bindTecnicaSearch(); var si = document.getElementById('tecnicaSearch'); if (si) si.value = ''; if (typeof window.renderTecnica === 'function') window.renderTecnica(''); }
-  }
-  document.getElementById('tab-registro').onclick = function() { switchTab('registro'); };
-  ['tab-inicio','tab-progreso','tab-records','tab-rpe','tab-orm','tab-recursos','tab-tecnica'].forEach(function(id) {
+    if (tab === 'tecnica') {
+      if (typeof window.bindTecnicaSearch === 'function') window.bindTecnicaSearch();
+      var search = document.getElementById('tecnicaSearch');
+      if (search && !fromNavigation) search.value = '';
+      if (typeof window.renderTecnica === 'function') window.renderTecnica(search ? search.value : '');
+    }
+    var scrollTop = fromNavigation && changedTab ? athleteTabScroll.get(tab) || 0 : 0;
+    window.scrollTo({top: scrollTop, left: 0, behavior: 'instant'});
+    if (changedTab && !scrollTop) slabReveal(activeView);
+    return true;
+  };
+  ['tab-inicio','tab-registro','tab-progreso','tab-records','tab-rpe','tab-orm','tab-recursos','tab-tecnica'].forEach(function(id) {
     var el = document.getElementById(id);
-    if (el) el.onclick = function() { switchTab(id.replace('tab-','')); };
+    if (el) el.onclick = function() { switchTab(id.replace('tab-',''), true); };
   });
 
   /* ══════════════════════════════════════
@@ -9477,8 +9554,16 @@ body.light-mode #journeyPercent {color:#765823;}
      MODO FOCO
   ══════════════════════════════════════ */
   var _focusIdx = 0;
+  var _focusOpener;
 
-  function openFocusMode(idx) {
+  function focusSeriesRow(row, selector) {
+    if (!row) return;
+    var button = row.querySelector(selector);
+    if (button) button.focus({preventScroll: true});
+    row.scrollIntoView({behavior: slabMotionAllowed() ? 'smooth' : 'auto', block: 'center'});
+  }
+
+  function openFocusMode(idx, targetSeries, opener) {
     var arr = ensureDay(STATE.month, STATE.week, STATE.day);
     var named = arr.filter(function(e) { return e.nombre && e.nombre.trim(); });
     if (named.length === 0) { showToast('Añade al menos un ejercicio', 'warn'); return; }
@@ -9487,16 +9572,30 @@ body.light-mode #journeyPercent {color:#765823;}
     var namedIdx = named.indexOf(ex);
     if (namedIdx < 0) namedIdx = 0;
     _focusIdx = namedIdx;
+    _focusOpener = opener;
     renderFocusMode();
     document.getElementById('focusModeOverlay').classList.add('open');
     document.body.style.overflow = 'hidden';
+    document.getElementById('focusBody').scrollTop = 0;
+    if (targetSeries > 0) {
+      focusSeriesRow(document.getElementById('focusSeriesList').children[targetSeries], '.focus-check-btn');
+    } else {
+      document.getElementById('focusExName').focus({preventScroll: true});
+    }
   }
 
   function closeFocusMode() {
+    var wasOpen = document.getElementById('focusModeOverlay').classList.contains('open');
     document.getElementById('focusModeOverlay').classList.remove('open');
     document.body.style.overflow = '';
     renderExercises();
     renderDayPills();
+    if (wasOpen) {
+      var opener = _focusOpener;
+      if (opener && !opener.isConnected && opener.id) opener = document.getElementById(opener.id);
+      (opener && opener.isConnected ? opener : document.getElementById('journeyNext')).focus({preventScroll: true});
+      _focusOpener = null;
+    }
   }
 
   function renderFocusMode() {
@@ -9533,6 +9632,14 @@ body.light-mode #journeyPercent {color:#765823;}
 
     // Series list
     var listEl = document.getElementById('focusSeriesList');
+    var progress = sessionWorkSeries(ex);
+    var status = document.getElementById('focusSeriesStatus');
+    var label = progress.done + '/' + progress.total + ' series registradas';
+    if (status.textContent !== label) status.textContent = label;
+    var nextSet = document.getElementById('focusNextSet');
+    nextSet.hidden = !(progress.done && progress.next >= 0);
+    nextSet.textContent = progress.next >= 0 ? 'Ir a la serie ' + (progress.next + 1) : '';
+    nextSet.onclick = function() { focusSeriesRow(listEl.children[progress.next], '.focus-check-btn'); };
     listEl.innerHTML = '';
     (ex.series || []).forEach(function(serie, sIdx) {
       var row = document.createElement('div');
@@ -9593,8 +9700,9 @@ body.light-mode #journeyPercent {color:#765823;}
         if (autoDone !== null) ex.hecho = autoDone;
         scheduleSave();
         renderFocusMode();
+        listEl.children[sIdx].querySelector('.focus-check-btn').focus({preventScroll: true});
+        updateSessionJourney();
         if (autoDone !== null) {
-          updateSessionJourney();
           checkSessionComplete(STATE.month, STATE.week, STATE.day);
         }
         if (!wasDone && serie.done) {
@@ -9620,6 +9728,7 @@ body.light-mode #journeyPercent {color:#765823;}
       var autoDone = autoExerciseDone(ex, wasAllDone);
       if (autoDone !== null) { ex.hecho = autoDone; checkSessionComplete(STATE.month, STATE.week, STATE.day); }
       scheduleSave(); renderFocusMode();
+      updateSessionJourney();
     };
 
     // Done toggle
@@ -10026,7 +10135,7 @@ body.light-mode #journeyPercent {color:#765823;}
       if (tabBtn) {
         tabBtn.click();
       } else if (typeof switchTab === 'function') {
-        switchTab(tabName);
+        switchTab(tabName, true);
       }
 
     });
@@ -10041,20 +10150,10 @@ body.light-mode #journeyPercent {color:#765823;}
       btn.classList.toggle('active-nav', btn.getAttribute('data-drawer-tab') === activeId);
     });
   }
-  // Parchear switchTab para notificar al drawer
   var _origSwitchTab = window.switchTab;
-  window.switchTab = function(tab) {
-    _origSwitchTab(tab);
-    syncDrawerActive(tab);
+  window.switchTab = function(tab, fromNavigation) {
+    if (_origSwitchTab(tab, fromNavigation)) syncDrawerActive(tab);
   };
-  // Observar cambios en el nav.tabs para tabs visibles (Registro, Recursos)
-  var tabsNav = document.querySelector('nav.tabs');
-  if (tabsNav && window.MutationObserver) {
-    new MutationObserver(function() {
-      var activeTab = document.querySelector('nav.tabs button.active');
-      if (activeTab) syncDrawerActive(activeTab.id.replace('tab-',''));
-    }).observe(tabsNav, { attributes: true, subtree: true, attributeFilter: ['class'] });
-  }
 
   // ── Tema claro / oscuro ──
   function applyTheme(isLight) {
@@ -10078,7 +10177,7 @@ body.light-mode #journeyPercent {color:#765823;}
   } catch(e) {}
 })();
 </script>
-<script src="assets/app-enhancements.js?v=20261204-pantalla"></script>
+<script src="assets/app-enhancements.js?v=interfaz-1"></script>
 </body>
 </html>
   <!-- ═══════════════════════════════════════

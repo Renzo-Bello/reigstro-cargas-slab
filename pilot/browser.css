@@ -406,11 +406,6 @@ html.pilot-locked body > :not(#pilot-auth, #pilot-password-dialog, #pilot-codes-
   gap: 6px;
 }
 
-#pilot-coach .pilot-client-actions button:first-child {
-  background: var(--gold);
-  color: #21190e;
-}
-
 #pilot-coach-routine {
   margin-top: 20px;
   padding-top: 16px;
@@ -1581,7 +1576,36 @@ body.light-mode :is(.pilot-log-flag, [data-status="partial"] .pilot-log-badge) {
   color: #8a5a0b;
 }
 
-/* ── Clientes: lista primero, invitación a pedido y mensaje listo para enviar ── */
+.pilot-coach-sections {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  margin: 0 0 16px;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  background: var(--dark-2);
+}
+
+.pilot-auth-card .pilot-coach-sections button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 7px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--text-mid);
+  font-size: 14px;
+}
+
+.pilot-auth-card .pilot-coach-sections button[aria-pressed="true"] {
+  border-color: var(--border-hover);
+  background: var(--card-alt);
+  color: var(--text);
+}
+
+/* Clientes, filtros y acciones de acceso */
 .pilot-clients-head {
   display: flex;
   align-items: center;
@@ -1683,7 +1707,7 @@ body.light-mode :is(.pilot-log-flag, [data-status="partial"] .pilot-log-badge) {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  margin: 4px 0 8px;
+  margin: 8px 0;
 }
 
 .pilot-clients-summary {
@@ -1701,25 +1725,110 @@ body.light-mode :is(.pilot-log-flag, [data-status="partial"] .pilot-log-badge) {
 }
 
 .pilot-client-search {
-  margin-bottom: 8px;
+  position: relative;
+  margin-bottom: 10px;
+}
+
+.pilot-auth-card #pilot-client-search {
+  padding-inline-end: 50px;
+}
+
+#pilot-client-search::-webkit-search-cancel-button {
+  display: none;
+}
+
+.pilot-auth-card #pilot-clear-client-search {
+  position: absolute;
+  inset: 2px 2px 2px auto;
+  min-height: 44px;
+  width: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-mid);
+  font-size: 22px;
+}
+
+.pilot-client-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.pilot-auth-card .pilot-client-filters button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 40px;
+  padding: 5px 9px;
+  border-radius: 999px;
+  background: var(--dark-2);
+  color: var(--text);
+  font-size: 12px;
+}
+
+.pilot-auth-card .pilot-client-filters button[aria-pressed="true"] {
+  border-color: var(--gold);
+  background: var(--gold);
+  color: #21190e;
+}
+
+.pilot-filter-count {
+  display: inline-grid;
+  min-width: 1.65em;
+  min-height: 1.65em;
+  place-items: center;
+  padding-inline: 4px;
+  border: 1px solid var(--border-hover);
+  border-radius: 999px;
+  background: var(--card-alt);
+  color: var(--text-mid);
+  font: 600 11px/1 var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.pilot-client-filters button[aria-pressed="true"] .pilot-filter-count {
+  border-color: transparent;
+  background: rgb(33 25 14 / 14%);
+  color: inherit;
+}
+
+#pilot-section-news-count {
+  border-color: var(--gold);
+  background: var(--gold);
+  color: #21190e;
+}
+
+.pilot-auth-card :is(.pilot-coach-sections button, .pilot-client-filters button, #pilot-clear-client-search):focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 3px;
 }
 
 .pilot-client-empty {
-  margin: 8px 0 0;
+  margin: 0;
+  padding: 14px;
+  border: 1px dashed var(--border-hover);
+  border-radius: 14px;
+  background: var(--dark-2);
   color: var(--text-mid);
   font-size: 13px;
+}
+
+.pilot-client-empty p {
+  margin: 0;
+  overflow-wrap: anywhere;
 }
 
 #pilot-client-list li.pilot-client {
   display: grid;
   justify-content: stretch;
-  gap: 8px;
+  gap: 10px;
   padding: 14px;
-  border-radius: 14px;
-  background: var(--card);
+  border-radius: 15px;
+  background: var(--dark-2);
 }
 
-#pilot-client-list li.pilot-client[data-attention="true"] {
+#pilot-client-list li.pilot-client:is([data-attention="true"], [data-recovery="true"]) {
   border-color: rgba(232, 160, 32, .45);
 }
 
@@ -1836,6 +1945,21 @@ body.light-mode :is(.pilot-log-flag, [data-status="partial"] .pilot-log-badge) {
   flex-wrap: wrap;
   gap: 6px;
   padding-top: 4px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .pilot-auth-card :is(.pilot-coach-sections button, .pilot-client-filters button, .pilot-client-actions button) {
+    transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+  }
+
+  .pilot-coach-sections:not([hidden]) ~ :is(#pilot-clients, #pilot-news):not([hidden]) {
+    animation: pilot-coach-section-in 160ms ease-out;
+  }
+
+  @keyframes pilot-coach-section-in {
+    from { opacity: .72; transform: translateY(3px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
 }
 
 /* ── Activar cuenta: una contraseña que se puede mostrar ── */

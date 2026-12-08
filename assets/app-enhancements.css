@@ -163,8 +163,6 @@ html,body {background-color:var(--dark);background-image:radial-gradient(ellipse
 #app .topbar {background:rgba(11,12,11,.84)!important;border-bottom:1px solid rgba(210,180,119,.13)!important;box-shadow:0 8px 30px rgba(0,0,0,.14);backdrop-filter:blur(20px)!important;-webkit-backdrop-filter:blur(20px)!important}
 .topbar .slab-brand-mark {background:linear-gradient(145deg,rgba(210,180,119,.22),rgba(210,180,119,.04));box-shadow:0 0 22px rgba(210,180,119,.12)}
 .topbar #pageTitle {letter-spacing:1.3px!important}
-#app > .panel {animation:slabPanelIn .32s cubic-bezier(.22,1,.36,1) both}
-@keyframes slabPanelIn {from{opacity:.45;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
 .home-greeting {padding-top:28px!important}
 .home .home-kicker {letter-spacing:1.8px!important;color:var(--gold)!important}
 .home-greeting h1 {font-size:clamp(28px,4vw,42px)!important;letter-spacing:-1.6px!important}
@@ -508,8 +506,8 @@ body.light-mode .exercise-action-sheet {background:var(--card);color:var(--text)
 
 /* Registro de entrenamiento */
 .register-intro { margin: 4px 0 22px; }
-.register-intro h1 { margin: 0 0 8px; font: 600 clamp(25px, 4vw, 42px)/1.15 var(--font-display); }
-.register-intro p, .register-exercises-heading p, .session-review-head p {
+.register-intro h1 { margin: 0; font: 600 clamp(25px, 4vw, 42px)/1.15 var(--font-display); }
+.register-exercises-heading p, .session-review-head p {
   margin: 0;
   color: var(--text-mid);
   font: 400 13px/1.5 var(--font-body);
@@ -553,8 +551,13 @@ body.light-mode .exercise-action-sheet {background:var(--card);color:var(--text)
 #view-registro .day-active .day-sub { color: #302619; }
 #view-registro .seg-dropdown { overflow-y: auto; overscroll-behavior: contain; }
 #view-registro .journey-heading h2, .register-exercises-heading h2 { margin: 0; font: 600 19px/1.25 var(--font-display); color: var(--text); }
+#journeyTitle { overflow-wrap: anywhere; }
 #journeyLabel { display: block; margin-top: 4px; }
 #view-registro #journeyNext {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
   min-height: 44px;
   background: var(--gold);
   color: #21190e;
@@ -563,6 +566,67 @@ body.light-mode .exercise-action-sheet {background:var(--card);color:var(--text)
   font: 650 13px/1.35 var(--font-body);
   padding: 9px 13px;
   cursor: pointer;
+}
+#journeyNextLabel { display: block; font-weight: 700; }
+#journeyNextDetail:not([hidden]) { display: block; margin-top: 2px; font-size: 12px; font-weight: 500; overflow-wrap: anywhere; }
+#journeyNext svg { transition: transform .18s ease; }
+@media (hover: hover) {
+  #journeyNext:hover svg { transform: translateX(3px); }
+}
+#view-registro #sessionIndex button {
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr) auto;
+  gap: 9px;
+  border-radius: 8px;
+}
+#sessionIndex button strong { font-size: 13px; overflow-wrap: anywhere; }
+#sessionIndex button .session-index-marker {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--border-hover);
+  border-radius: 6px;
+  font: 600 11px var(--font-body);
+}
+#sessionIndex button .session-index-status { font-size: 11px; font-variant-numeric: tabular-nums; }
+#sessionIndex button.is-complete .session-index-marker { border-color: var(--gold); background: var(--gold); color: #21190e; }
+#view-registro .register-series-advance, #focusNextSet {
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--border-hover);
+  border-radius: 9px;
+  background: var(--dark-2);
+  color: var(--text);
+  font: 600 12px/1.3 var(--font-body);
+  cursor: pointer;
+  transition: background-color .18s ease, border-color .18s ease;
+}
+#view-registro .register-series-advance {
+  width: 100%;
+  margin: 0 0 7px;
+  border-color: var(--gold-dim);
+  background: var(--gold-glow);
+  text-align: left;
+}
+.register-series-advance::after { content: '→' / ''; float: right; font-size: 16px; }
+#view-registro .register-series-advance:hover, #focusNextSet:hover { border-color: var(--gold); }
+.focus-series-progress {
+  width: min(100%, 360px);
+  min-height: 44px;
+  margin-bottom: 6px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  color: var(--text-mid);
+  font: 600 12px var(--font-body);
+}
+#focusNextSet[hidden] { display: none; }
+:is(#focusNextSet, .focus-check-btn):focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+  #journeyNext svg, #view-registro .register-series-advance, #focusNextSet { transition: none; }
 }
 #view-registro #journeyNext:hover, #registerAddExercise:hover { filter: brightness(1.08); }
 #view-registro .journey-complete #journeyNext { background: var(--card); border-color: var(--border-hover); color: var(--text); }
