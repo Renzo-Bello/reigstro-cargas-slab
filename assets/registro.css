@@ -27,3 +27,21 @@ body.light-mode #view-registro .set-sheet.is-done {background:rgba(168,137,90,.0
 #homeWeekCount {color:var(--text-mid);font:600 13px var(--font-body);letter-spacing:0}
 .home .home-day strong {font:700 19px var(--font-body);font-variant-numeric:tabular-nums}
 .home .home-day > span {font:500 12px var(--font-body)}
+
+/* Días sin día de la semana: «Día 1, 2, 3»; el hecho lleva un check en la esquina. */
+.home .home-day {position:relative}
+.home-day-check {position:absolute;top:7px;right:9px;color:var(--gold);font:700 12px var(--font-body);font-style:normal}
+#dayStrip .day-sub {max-width:100%;overflow:hidden;font:500 11px/1.2 var(--font-body);letter-spacing:0;text-transform:none;text-overflow:ellipsis;white-space:nowrap}
+
+/* Cabecera del ejercicio: foto redonda a la izquierda y el nombre a su lado. */
+#view-registro .ex-head-top {grid-template-columns:auto minmax(0,1fr);gap:14px;padding:16px 16px 12px}
+#view-registro .ex-head-top:has(.no-img) {grid-template-columns:minmax(0,1fr)}
+#view-registro .ex-head-img {grid-template-rows:none;width:clamp(64px,18vw,84px);aspect-ratio:1;border-radius:50%!important;border:2px solid var(--border-hover)}
+#view-registro .ex-head-img::after {content:none}
+#view-registro .ex-head-img img {border-radius:50%}
+#view-registro .ex-head-img:hover {transform:scale(1.04)}
+#view-registro .ex-head-img:focus-visible {outline:2px solid var(--gold);outline-offset:3px}
+#view-registro .ex-head-top .ex-name-input {font:700 clamp(18px,4.6vw,21px)/1.2 var(--font-body)}
+@media (max-width:420px) {
+  #view-registro .ex-head-top {gap:12px;padding-inline:12px}
+}

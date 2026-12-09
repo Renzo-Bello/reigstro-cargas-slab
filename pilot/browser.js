@@ -253,7 +253,8 @@
           </div>
           <div class="pilot-routine-setup">
           <section class="pilot-schedule pilot-step" aria-labelledby="pilot-schedule-title">
-            <h3 id="pilot-schedule-title" class="pilot-routine-step"><span class="pilot-step-num" aria-hidden="true">1</span>Días que entrena</h3>
+            <h3 id="pilot-schedule-title" class="pilot-routine-step"><span class="pilot-step-num" aria-hidden="true">1</span>Días de su semana</h3>
+            <p class="pilot-schedule-hint">Sin días de la semana fijos: el cliente hace el Día 1, 2, 3… cuando pueda dentro de la semana.</p>
             <div id="pilot-schedule-days" class="pilot-schedule-days" role="group" aria-labelledby="pilot-schedule-title"></div>
             <p id="pilot-schedule-status" class="pilot-schedule-status" role="status"></p>
             <button type="button" id="pilot-schedule-save" hidden>Guardar días</button>
@@ -271,7 +272,7 @@
               <label>Trimestre <select name="quarter"><option>1</option><option>2</option><option>3</option></select></label>
               <label>Mes del trimestre <select name="month"><option>1</option><option>2</option><option>3</option></select></label>
               <label>Semana del mes <select name="week"><option>1</option><option>2</option><option>3</option><option>4</option></select></label>
-              <label class="pilot-routine-weekday">Día <select name="day"><option value="1">Lunes</option></select></label>
+              <label class="pilot-routine-weekday">Día <select name="day"><option value="1">Día 1</option></select></label>
             </fieldset>
             <p id="pilot-routine-lock" class="pilot-routine-lock" hidden></p>
           </form>
@@ -432,7 +433,6 @@
   const unlockSelect = document.getElementById('pilot-unlock-months');
   const unlockStatus = document.getElementById('pilot-unlock-status');
   const routineLock = document.getElementById('pilot-routine-lock');
-  const weekdayLabels = ['', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
   let scheduleDraft = [];
   let scheduleBusy = false;
   let routineBusy = false;
@@ -2513,68 +2513,60 @@
     }
   }
 
-  /* ── Días que entrena: el Día 1 del plan es el primero de la semana, y así. ── */
+  /* ── Días de su semana: Día 1 a Día 5, sin día de la semana fijo (el cliente entrena
+     cada día cuando pueda). Se guarda qué días existen; el valor de cada uno ya no importa. ── */
   const clientSchedule = () => routineClient?.schedule || [1, 2, 3, 4, 5];
+  const scheduledDays = () => clientSchedule().map((value, index) => value ? index + 1 : null).filter(Boolean);
 
   function fillDaySelect() {
     const select = routineSlot.elements.day;
     const previous = select.value;
-    select.replaceChildren(...clientSchedule().map((weekday, index) =>
-      weekday ? new Option(weekdayLabels[weekday], String(index + 1)) : null).filter(Boolean));
+    select.replaceChildren(...scheduledDays().map(day => new Option('Día ' + day, String(day))));
     if (Array.from(select.options).some(option => option.value === previous)) select.value = previous;
   }
 
   function renderSchedule() {
-    scheduleDays.replaceChildren(...weekdayLabels.slice(1).map((label, index) => {
+    scheduleDays.replaceChildren(...[1, 2, 3, 4, 5].map(day => {
       const chip = document.createElement('button');
       chip.type = 'button';
       chip.className = 'pilot-suggest-chip';
-      chip.dataset.weekday = String(index + 1);
-      chip.textContent = label.slice(0, 3);
-      chip.setAttribute('aria-label', label);
-      chip.setAttribute('aria-pressed', String(scheduleDraft.includes(index + 1)));
+      chip.dataset.planDay = String(day);
+      chip.textContent = 'Día ' + day;
+      chip.setAttribute('aria-pressed', String(scheduleDraft.includes(day)));
       chip.disabled = scheduleBusy;
       return chip;
     }));
-    const saved = clientSchedule().filter(Boolean);
-    const changed = scheduleDraft.join() !== saved.join();
+    const changed = scheduleDraft.join() !== scheduledDays().join();
     scheduleSave.hidden = !changed;
     scheduleSave.disabled = scheduleBusy || !scheduleDraft.length;
   }
 
-  function scheduleFrom(weekdays) {
-    const ordered = [...weekdays].sort((a, b) => a - b);
-    return Array.from({length: 5}, (_, index) => ordered[index] ?? null);
+  // Cada día elegido guarda su propio número (Día 4 → 4): el servidor pide valores crecientes.
+  function scheduleFrom(days) {
+    return Array.from({length: 5}, (_, index) => days.includes(index + 1) ? index + 1 : null);
   }
 
   scheduleDays.addEventListener('click', event => {
-    const chip = event.target.closest('[data-weekday]');
+    const chip = event.target.closest('[data-plan-day]');
     if (!chip || scheduleBusy) return;
-    const weekday = Number(chip.dataset.weekday);
-    if (scheduleDraft.includes(weekday)) scheduleDraft = scheduleDraft.filter(day => day !== weekday);
-    else if (scheduleDraft.length >= 5) {
-      scheduleStatus.textContent = 'La app admite hasta 5 días de entrenamiento por semana.';
-      return;
-    } else scheduleDraft = [...scheduleDraft, weekday].sort((a, b) => a - b);
+    const day = Number(chip.dataset.planDay);
+    scheduleDraft = scheduleDraft.includes(day)
+      ? scheduleDraft.filter(item => item !== day)
+      : [...scheduleDraft, day].sort((a, b) => a - b);
     scheduleStatus.textContent = scheduleDraft.length ? '' : 'Elige al menos un día.';
     renderSchedule();
   });
 
   scheduleSave.addEventListener('click', async () => {
     if (scheduleBusy || !scheduleDraft.length) return;
-    const before = clientSchedule();
     const next = scheduleFrom(scheduleDraft);
-    const moved = before.map((weekday, index) => weekday && next[index] && weekday !== next[index]
-      ? weekdayLabels[weekday].toLowerCase() + ' → ' + weekdayLabels[next[index]].toLowerCase() : null).filter(Boolean);
-    if (moved.length && !window.confirm('Los días ya creados se mueven en orden (' + moved.join(', ') +
-      '). La rutina de cada uno pasa al nuevo día. ¿Guardar los días?')) return;
     scheduleBusy = true;
     renderSchedule();
     scheduleStatus.textContent = 'Guardando días…';
     try {
       const result = await request('coach/schedule', 'PUT', {clientId: routineClient.id, schedule: next});
       routineClient.schedule = result.schedule;
-      scheduleStatus.textContent = 'Días guardados. El cliente verá «Hoy» en esos días.';
+      scheduleStatus.textContent = 'Días guardados.';
       const shownDay = routineSlot.elements.day.value;
       fillDaySelect();
       if (routineSlot.elements.day.value !== shownDay && leaveRoutineEdits()) loadRoutine();
@@ -2640,7 +2632,7 @@
     document.getElementById('pilot-routine-client').textContent = clientName(client);
     routineSlot.reset();
     fillDaySelect();
-    scheduleDraft = clientSchedule().filter(Boolean);
+    scheduleDraft = scheduledDays();
     scheduleStatus.textContent = '';
     renderSchedule();
     unlockSelect.value = String(clientUnlocked());
@@ -3040,7 +3032,6 @@
   const importRange = document.getElementById('pilot-import-range');
   const importCancel = document.getElementById('pilot-import-cancel');
   const importSave = document.getElementById('pilot-import-save');
-  const weekdayNames = ['', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'];
   let importResult = null;
   let importBusy = false;
 
@@ -3100,7 +3091,7 @@
     importDays.replaceChildren(...days.map(day => {
       const item = document.createElement('li');
       const title = document.createElement('strong');
-      title.textContent = 'Día ' + day.number + (day.weekday ? ' · ' + weekdayNames[day.weekday] : '') + (day.title ? ' — ' + day.title : '');
+      title.textContent = 'Día ' + day.number + (day.title ? ' — ' + day.title : '');
       const detail = document.createElement('span');
       detail.textContent = day.exercises.length + (day.exercises.length === 1 ? ' ejercicio: ' : ' ejercicios: ') +
         day.exercises.map(exercise => exercise.name + ' (' + importTargets(exercise) + ')').join(' · ');
@@ -3117,9 +3108,10 @@
       item.textContent = text;
       return item;
     }));
-    importSchedule.textContent = schedule
-      ? 'Entrena los ' + listText(schedule.filter(Boolean).map(day => weekdayNames[day])) + '. La app marcará «Hoy» en esos días.'
-      : 'El Excel no indica los días de la semana: se mantienen los días de entrenamiento que ya tiene el cliente.';
+    const planDays = schedule ? schedule.map((value, index) => value ? 'Día ' + (index + 1) : null).filter(Boolean) : [];
+    importSchedule.textContent = planDays.length
+      ? 'Su semana queda con ' + listText(planDays) + '. Los entrena cuando pueda, sin día de la semana fijo.'
+      : 'El Excel no indica los días: se mantienen los días que ya tiene el cliente.';
     importPreview.hidden = false;
     updateImportRange();
     const total = days.reduce((sum, day) => sum + day.exercises.length, 0);
@@ -3189,12 +3181,11 @@
       const result = await request('coach/routine-import', 'PUT', body);
       if (result.schedule) {
         routineClient.schedule = result.schedule;
-        scheduleDraft = result.schedule.filter(Boolean);
+        scheduleDraft = scheduledDays();
         renderSchedule();
         fillDaySelect();
       }
-      const weekLabel = slot => 'Semana ' + ((slot.month - 1) * 4 + slot.week) + ' · ' +
-        (weekdayLabels[clientSchedule()[slot.day - 1]] || 'Día ' + slot.day);
+      const weekLabel = slot => 'Semana ' + ((slot.month - 1) * 4 + slot.week) + ' · Día ' + slot.day;
       let text = result.saved.length
         ? 'Listo: rutina asignada en ' + result.saved.length + (result.saved.length === 1 ? ' día.' : ' días.')
         : 'No se asignó ningún día.';

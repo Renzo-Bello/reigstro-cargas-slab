@@ -221,18 +221,26 @@ test('repeat copies the latest earlier week into empty days only, with sets left
 test('the app opens on today before the last registered day', () => {
   assert.match(section('  async function init(', '  init();'), /todayPlanPosition\(\) \|\| (?:lastRegistered|initialTraining)Position\(\)/);
 });
-test('a coach schedule maps weekdays to plan days, and days outside it have no date', () => {
+test('days follow the plan order, not the weekday, and days outside the schedule stay hidden', () => {
   const c = vm.createContext({ window: {} });
   vm.runInContext(section('  function ordinal(date) {', '  var editorialKind') +
     'window.metrics = metrics;', c);
   const plan = { m1w1d3: [{ nombre: 'Press militar', hecho: false }], m1w1d4: [] };
-  // Empieza el lunes 30/11; el viernes 4/12 es el Día 3 con horario lunes, miércoles y viernes.
+  // Empieza el lunes 30/11. Con 3 días por semana, «toca» el primer día planificado que falta (el Día 3),
+  // sin importar qué día de la semana sea; los Días 4 y 5 quedan fuera del horario.
   const week = c.window.metrics(plan, '2026-11-30', new Date(2026, 11, 4, 9), [1, 3, 5, null, null]).weeks[0];
   assert.deepEqual(JSON.parse(JSON.stringify(week.map(d => [d.today, d.future, d.unscheduled]))),
     [[false, false, false], [false, false, false], [true, false, false], [false, false, true], [false, false, true]]);
-  // Sin horario del coach se mantiene lunes a viernes: el viernes es el Día 5.
+  // Sin horario del coach tampoco se usa el día de la semana: el viernes sigue tocando el Día 3.
   const plain = c.window.metrics(plan, '2026-11-30', new Date(2026, 11, 4, 9)).weeks[0];
-  assert.deepEqual(JSON.parse(JSON.stringify(plain.map(d => d.today))), [false, false, false, false, true]);
+  assert.deepEqual(JSON.parse(JSON.stringify(plain.map(d => d.today))), [false, false, true, false, false]);
+  // Una sesión hecha antes de «su» día de la semana cuenta igual (el Día 3 entrenado el lunes).
+  const early = c.window.metrics({m1w1d3: [{nombre: 'Press militar', hecho: true}]}, '2026-11-30',
+    new Date(2026, 10, 30, 9), [1, 3, 5, null, null]);
+  assert.equal(early.weeks[0][2].done, true);
+  assert.equal(early.total, 1);
+  // La semana siguiente aparece como próxima.
+  assert.equal(early.weeks[1][0].future, true);
   assert.ok(section('    days.forEach(function(day, index) {', '    var today = activeWeek').includes('day.unscheduled && !day.planned) return;'));
 });
 test('months the coach has not unlocked show a lock and cannot be opened', () => {

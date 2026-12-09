@@ -2732,3 +2732,11 @@ html.pilot-viewing .pilot-account {
     order: -1;
   }
 }
+
+/* Días de la semana del plan: solo Día 1 a Día 5, sin día de la semana fijo. */
+.pilot-schedule-hint {
+  margin: 0;
+  color: var(--text-mid);
+  font-size: 13px;
+  line-height: 1.45;
+}

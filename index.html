@@ -3214,14 +3214,17 @@ body.light-mode .home-primary { background:#856329; color:#fff; }
       for (var d = 1; d <= 5; d++) {
         var pos = {month: Math.floor(w / 4) + 1, week: w % 4 + 1, day: d};
         var rows = (data['m' + pos.month + 'w' + pos.week + 'd' + d] || []).filter(function (ex) { return (ex.nombre || '').trim(); });
-        // La semana empieza el lunes. Un día sin día de la semana asignado
-        // (horario del coach con menos de 5 días) no tiene fecha.
-        var weekday = trainingDays[d - 1];
-        var due = weekday ? first + w * 7 + weekday - 1 : null;
-        var done = (due === null || due <= today) && rows.length > 0 && rows.every(function (ex) { return !!ex.hecho; });
-        days.push({position: pos, done: done, today: due === today, future: due !== null && due > today,
-          unscheduled: !weekday, planned: rows.length});
+        // Los días no tienen día de la semana fijo: una sesión hecha cuenta el día que se haya entrenado.
+        // Solo el número de días del horario decide cuántos hay (Día 4 y 5 vacíos no se muestran).
+        var done = rows.length > 0 && rows.every(function (ex) { return !!ex.hecho; });
+        days.push({position: pos, done: done, today: false, future: w > current,
+          unscheduled: !trainingDays[d - 1], planned: rows.length});
         if (done) total++;
+      }
+      // En la semana en curso, «toca» el primer día planificado que falta.
+      if (w === current) {
+        var next = days.find(function (day) { return day.planned && !day.done; });
+        if (next) next.today = true;
       }
       weeks.push(days);
     }
@@ -3310,18 +3313,23 @@ body.light-mode .home-primary { background:#856329; color:#fff; }
       if (day.unscheduled && !day.planned) return; // fuera del horario y sin rutina
       var button = document.createElement('button');
       button.className = 'home-day' + (day.done ? ' is-done' : '') + (day.today ? ' is-today' : '');
-      var status = day.done ? 'Completada' : !day.planned ? 'Sin plan' : day.today ? 'Hoy' : day.future ? 'Próxima' : 'Pendiente';
-      var name = document.createElement('span'); name.textContent = day.unscheduled ? 'Día' : ['', 'Lun','Mar','Mié','Jue','Vie','Sáb','Dom'][trainingDays[index]];
-      var mark = document.createElement('strong'); mark.textContent = day.done ? '✓' : String(index + 1);
+      var status = day.done ? 'Completada' : !day.planned ? 'Sin plan' : day.today ? 'Te toca' : day.future ? 'Próxima' : 'Pendiente';
+      // Solo «Día 1, 2, 3»: no se asume en qué día de la semana entrena.
+      var name = document.createElement('span'); name.textContent = 'Día';
+      var mark = document.createElement('strong'); mark.textContent = String(index + 1);
       button.append(name, mark);
-      button.setAttribute('aria-label', name.textContent + ': ' + status + '. Abrir registro');
-      if(day.today) button.setAttribute('aria-current', 'date');
+      if (day.done) {
+        var check = document.createElement('i'); check.className = 'home-day-check'; check.textContent = '✓'; check.setAttribute('aria-hidden', 'true');
+        button.appendChild(check);
+      }
+      button.setAttribute('aria-label', 'Día ' + (index + 1) + ': ' + status + '. Abrir registro');
+      if(day.today) button.setAttribute('aria-current', 'step');
       button.onclick = function() { navigate(day.position); }; host.appendChild(button);
     });
     var today = activeWeek && days.find(function(d) { return d.today; });
     var target = today ? today.position : state.position;
     set('homeSession', state.mode + ' · T' + (state.quarter || 1) + ' · Mes ' + (((state.quarter || 1) - 1) * 3 + target.month) + ' / Semana ' + target.week);
-    document.getElementById('homeTrain').firstChild.textContent = today && today.done ? 'Revisar entrenamiento ' : 'Ir a entrenar ';
+    document.getElementById('homeTrain').firstChild.textContent = activeWeek && planned && completed === planned ? 'Revisar entrenamiento ' : 'Ir a entrenar ';
     document.getElementById('homeTrain').onclick = function() { navigate(target); };
     document.getElementById('homeProgress').onclick = function() { window.switchTab('progreso'); };
   }
@@ -3335,7 +3343,7 @@ body.light-mode .home-primary { background:#856329; color:#fff; }
     Array.prototype.forEach.call(document.querySelectorAll('#homeWeekDays .home-day'), function(day, i) {
       day.animate([{opacity: 0, transform: 'translateY(10px) scale(.92)'}, {opacity: 1, transform: 'none'}],
         {duration: 420, delay: 160 + i * 60, easing: 'cubic-bezier(.34,1.45,.64,1)', fill: 'backwards'});
-      var mark = day.classList.contains('is-done') && day.querySelector('strong');
+      var mark = day.querySelector('.home-day-check');
       if (mark) mark.animate([{transform: 'scale(0) rotate(-30deg)'}, {transform: 'scale(1.25)'}, {transform: 'none'}],
         {duration: 460, delay: 360 + i * 60, easing: 'cubic-bezier(.34,1.56,.64,1)', fill: 'backwards'});
     });
@@ -3443,7 +3451,7 @@ body.light-mode #journeyPercent {color:#765823;}
 @media(prefers-reduced-motion:reduce) {#journeyFill,#journeyNext {transition:none;}}
 </style>
 <link rel="stylesheet" href="assets/app-enhancements.css?v=dinamica-1">
-<link rel="stylesheet" href="pilot/browser.css?v=excel-ingles-1">
+<link rel="stylesheet" href="pilot/browser.css?v=dias-1">
 <style>
 .home .home-nutrition {margin-top:18px;}
 .home .home-nutrition .home-card-heading {margin-bottom:10px;}
@@ -3490,7 +3498,7 @@ body.light-mode #journeyPercent {color:#765823;}
 <link rel="stylesheet" href="assets/progress-overview.css?v=dinamica-1">
 <link rel="stylesheet" href="assets/menu.css?v=dinamica-1">
 <link rel="stylesheet" href="assets/effort.css?v=escala-1">
-<link rel="stylesheet" href="assets/registro.css?v=escala-1">
+<link rel="stylesheet" href="assets/registro.css?v=dias-1">
 </head>
 <body>
 <main id="pilot-auth" aria-labelledby="pilot-auth-title">
@@ -3763,7 +3771,7 @@ body.light-mode #journeyPercent {color:#765823;}
       <svg class="fs-enter" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg>
       <svg class="fs-exit" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></svg>
     </button>
-    <button class="btn-hoy" id="btnHoy" title="Ir al día de hoy">
+    <button class="btn-hoy" id="btnHoy" title="Ir a tu próxima sesión">
       <span class="hoy-label">Hoy</span>
       <span class="hoy-date" id="btnHoyDate">—</span>
     </button>
@@ -3887,7 +3895,7 @@ body.light-mode #journeyPercent {color:#765823;}
       <p id="homeSession" class="home-session-context"></p>
     </section>
     <section class="home-card home-week" aria-labelledby="homeWeekTitle"><div class="home-card-heading"><h2 id="homeWeekTitle">Esta semana</h2><span id="homeWeekCount"></span></div><div id="homeWeekDays" class="home-days"></div>
-      <details class="home-streak"><summary><span class="streak-mark" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M13 3c1 5-5 5-3 10 1-1 2-2 2-4 4 3 6 6 4 9a6 6 0 01-10-1C3 12 8 8 13 3z"/></svg></span><span>Racha semanal</span><strong id="homeStreakValue">0 semanas</strong><span class="streak-info" aria-hidden="true">i</span></summary><p>Semanas seguidas del plan, en el modo seleccionado, con al menos una sesión completada. La semana actual puede estar pendiente sin romper la racha. Se usan las fechas programadas; los entrenamientos futuros no suman.</p></details>
+      <details class="home-streak"><summary><span class="streak-mark" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M13 3c1 5-5 5-3 10 1-1 2-2 2-4 4 3 6 6 4 9a6 6 0 01-10-1C3 12 8 8 13 3z"/></svg></span><span>Racha semanal</span><strong id="homeStreakValue">0 semanas</strong><span class="streak-info" aria-hidden="true">i</span></summary><p>Semanas seguidas del plan, en el modo seleccionado, con al menos una sesión completada. La semana actual puede estar pendiente sin romper la racha. Cada sesión cuenta en su semana, sin importar qué día la entrenaste.</p></details>
     </section>
     <section class="home-card home-nutrition" aria-labelledby="homeNutritionTitle">
       <div class="home-card-heading"><h2 id="homeNutritionTitle">ALIMENTACIÓN</h2></div>
@@ -4400,7 +4408,7 @@ body.light-mode #journeyPercent {color:#765823;}
 <script src="assets/muscle-atlas-data.js?v=20261125-atlas"></script>
 <script src="assets/exercise-muscles.js"></script>
 <script src="pilot/rutina-excel.js?v=tabla-4"></script>
-<script src="pilot/browser.js?v=dinamica-1"></script>
+<script src="pilot/browser.js?v=dias-1"></script>
 <script>
   /* ── MODAL IMAGEN EJERCICIO ── */
   window.openExImg = function(imgUrl, nombre, musculo) {
@@ -5104,6 +5112,9 @@ body.light-mode #journeyPercent {color:#765823;}
     };
   }
 
+  // La semana en curso se calcula con la fecha de inicio, pero el día no: no se asume
+  // que entrene un día de la semana fijo (el Día 2 puede hacerse un martes o un jueves).
+  // Toca el primer día de la semana que aún no termina.
   function todayPlanPosition() {
     var start = getStartDate();
     var now = new Date(); now.setHours(0,0,0,0);
@@ -5111,12 +5122,22 @@ body.light-mode #journeyPercent {color:#765823;}
     if (diffDays < 0) return null;
     var weekIdx = Math.floor(diffDays / 7);
     if (weekIdx >= 12) return null;
-    var day = planDayForWeekday(now.getDay() || 7);
-    if (!day) return null;
     var month = Math.floor(weekIdx / 4) + 1;
     var week = (weekIdx % 4) + 1;
-    if (month > 3 || week > 4 || day > 5) return null;
-    return { month: month, week: week, day: day };
+    return { month: month, week: week, day: nextPlanDay(month, week) };
+  }
+  function nextPlanDay(month, week) {
+    var planned = [];
+    for (var d = 1; d <= 5; d++) {
+      var named = (STATE.data[dayKey(month, week, d)] || []).some(function(ex) { return ex && (ex.nombre || '').trim(); });
+      if (named) planned.push(d);
+    }
+    if (!planned.length) {
+      for (var t = 1; t <= 5; t++) if (trainingDays[t - 1]) planned.push(t);
+    }
+    if (!planned.length) return 1;
+    for (var i = 0; i < planned.length; i++) if (!dayComplete(month, week, planned[i])) return planned[i];
+    return planned[planned.length - 1];
   }
 
   function nextTrainingDay() {
@@ -5155,7 +5176,7 @@ body.light-mode #journeyPercent {color:#765823;}
       showToast('Puedes registrar en cualquiera de tus 12 semanas', 'ok', 4000);
       return;
     }
-    if (!isMonthUnlocked(pos.month)) showToast('Tu entrenador aún no desbloquea la semana de hoy. Te mostramos la última disponible.', 'ok', 4000);
+    if (!isMonthUnlocked(pos.month)) showToast('Tu entrenador aún no desbloquea la semana actual. Te mostramos la última disponible.', 'ok', 4000);
     STATE.month = pos.month; STATE.week = pos.week; STATE.day = pos.day;
     renderAll(); switchTab('registro');
   };
@@ -5674,15 +5695,16 @@ body.light-mode #journeyPercent {color:#765823;}
       if (!trainingDays[d - 1] && !hasExercises && d !== STATE.day) continue;
       var btn = document.createElement('button'); btn.type = 'button'; btn.className = 'day-btn';
       var complete = dayComplete(STATE.month, STATE.week, d);
-      var isToday = todayPos && todayPos.month === STATE.month && todayPos.week === STATE.week && todayPos.day === d;
+      // «Siguiente»: el primer día de la semana en curso que falta entrenar.
+      var isToday = todayPos && todayPos.month === STATE.month && todayPos.week === STATE.week && todayPos.day === d && !complete;
       var numEl = document.createElement('span'); numEl.className = 'day-n'; numEl.textContent = 'Día ' + d;
       var subEl = document.createElement('span'); subEl.className = 'day-sub';
-      // Cada Día muestra su día de la semana (lunes a viernes, o los que fijó el entrenador).
-      subEl.textContent = isToday ? 'Hoy' : WEEKDAY_SHORT[trainingDays[d - 1]] || '\u00a0';
-      btn.setAttribute('aria-pressed', String(d === STATE.day));
       var titleText = dayTitle(STATE.month, STATE.week, d);
+      // Debajo va el nombre de la rutina del día (sin día de la semana: se entrena cuando se pueda).
+      subEl.textContent = titleText || (complete ? 'Hecho' : isToday ? 'Siguiente' : '\u00a0');
+      btn.setAttribute('aria-pressed', String(d === STATE.day));
       if (titleText) btn.title = titleText;
-      btn.setAttribute('aria-label', 'Día ' + d + (titleText ? ', ' + titleText : '') + (isToday ? ', hoy' : '') + (complete ? ', completado' : ''));
+      btn.setAttribute('aria-label', 'Día ' + d + (titleText ? ', ' + titleText : '') + (isToday ? ', siguiente' : '') + (complete ? ', completado' : ''));
       btn.appendChild(numEl); btn.appendChild(subEl);
       if (d === STATE.day) btn.classList.add('day-active');
       if (isToday && d !== STATE.day) btn.classList.add('day-today');
@@ -6101,9 +6123,8 @@ body.light-mode #journeyPercent {color:#765823;}
     host.hidden = !progress.total;
     var label = document.getElementById('journeyLabel');
     var journeyDayTitle = dayTitle(STATE.month, STATE.week, STATE.day);
-    var journeyWeekday = WEEKDAY_NAMES_LONG[trainingDays[STATE.day - 1]];
-    document.getElementById('journeyTitle').textContent = 'Semana ' + ((STATE.month - 1) * 4 + STATE.week) + ' · ' +
-      (journeyWeekday || 'Día ' + STATE.day) + (journeyDayTitle ? ' · ' + journeyDayTitle : '');
+    document.getElementById('journeyTitle').textContent = 'Semana ' + ((STATE.month - 1) * 4 + STATE.week) + ' · Día ' +
+      STATE.day + (journeyDayTitle ? ' · ' + journeyDayTitle : '');
     var complete = !!progress.total && progress.done === progress.total;
     var message = complete ? 'Sesión completada' : progress.done + '/' + progress.total + ' ejercicios';
     if (progress.totalSets) message += ' · ' + progress.doneSets + '/' + progress.totalSets + ' series registradas';
@@ -6619,11 +6640,10 @@ body.light-mode #journeyPercent {color:#765823;}
 
 
 
-      // Fila superior: número + nombre + imagen
+      // Fila superior: imagen a la izquierda, luego número + nombre
       var topRow = document.createElement('div');
       topRow.className = 'ex-head-top';
       nameWrap.prepend(num);
-      topRow.appendChild(nameWrap);
 
       // Referencia amplia y accesible; la imagen sigue al ejercicio seleccionado.
       var imgWrap = document.createElement('button');
@@ -6640,6 +6660,7 @@ body.light-mode #journeyPercent {color:#765823;}
         if (entry) openTecnicaDetail(entry);
       };
       topRow.appendChild(imgWrap);
+      topRow.appendChild(nameWrap);
       head.appendChild(topRow);
 
       // Fila inferior: acciones
@@ -7490,9 +7511,8 @@ body.light-mode #journeyPercent {color:#765823;}
     var subtitle = document.getElementById('sessionCompleteSubtitle');
     var statsEl = document.getElementById('sessionCompleteStats');
     var exListEl = document.getElementById('sessionCompleteExList');
-    var DAY_NAMES = ['Lunes','Martes','Miércoles','Jueves','Viernes'];
 
-    subtitle.textContent = 'T' + STATE.quarter + ' · M' + displayMonth(m) + ' · S' + w + ' · ' + (DAY_NAMES[d-1] || 'Día ' + d);
+    subtitle.textContent = 'T' + STATE.quarter + ' · M' + displayMonth(m) + ' · S' + w + ' · Día ' + d;
     statsEl.innerHTML = '';
 
     function statCard(val, lbl) {
@@ -7842,14 +7862,6 @@ body.light-mode #journeyPercent {color:#765823;}
   }
 
   /* ── Progreso: frase de resumen, cifras y camino de las 12 semanas ── */
-  // Fecha en que toca un día del plan (según los días de entrenamiento del cliente).
-  function planDateFor(month, week, day) {
-    var weekday = trainingDays[day - 1];
-    if (!weekday) return null;
-    var date = getStartDate();
-    date.setDate(date.getDate() + ((month - 1) * 4 + week - 1) * 7 + weekday - 1);
-    return date;
-  }
   function mondayOf(dateText) {
     var date = new Date(dateText + 'T12:00:00');
     date.setDate(date.getDate() - ((date.getDay() + 6) % 7));
@@ -7866,8 +7878,8 @@ body.light-mode #journeyPercent {color:#765823;}
     return out;
   }
   var MONTH_NAMES_LONG = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
-  var WEEKDAY_NAMES_LONG = ['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
-  function longDate(date) { return WEEKDAY_NAMES_LONG[date.getDay()] + ' ' + date.getDate() + ' de ' + MONTH_NAMES_LONG[date.getMonth()]; }
+  var DATE_WEEKDAYS = ['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
+  function longDate(date) { return DATE_WEEKDAYS[date.getDay()] + ' ' + date.getDate() + ' de ' + MONTH_NAMES_LONG[date.getMonth()]; }
 
   function progressOverviewData() {
     var today = new Date(); today.setHours(0, 0, 0, 0);
@@ -7882,9 +7894,10 @@ body.light-mode #journeyPercent {color:#765823;}
         var named = (STATE.data[dayKey(m, w, d)] || []).filter(function(ex) { return ex && (ex.nombre || '').trim(); });
         if (!named.length) continue;
         planned++;
-        var complete = dayComplete(m, w, d), date = planDateFor(m, w, d);
+        var complete = dayComplete(m, w, d);
         if (complete) { done++; sessionsDone++; }
-        if (complete || (date && date < today)) sessionsDue++; // hoy cuenta solo si ya la hizo
+        // Cuentan las sesiones de semanas ya pasadas y las que ya hizo; la semana en curso no se exige.
+        if (complete || i < current) sessionsDue++;
         named.forEach(function(ex) {
           var best = 0;
           (ex.series || []).forEach(function(set) {
@@ -7934,7 +7947,7 @@ body.light-mode #journeyPercent {color:#765823;}
     }
     if (sessionsDue) {
       story.push(sessionsDone >= sessionsDue
-        ? [{t: 'completaste '}, {t: sessionsDone === 1 ? 'tu sesión' : 'las ' + sessionsDone + ' sesiones', b: true}, {t: ' planificadas hasta hoy'}]
+        ? [{t: 'completaste '}, {t: sessionsDone === 1 ? 'tu sesión' : 'las ' + sessionsDone + ' sesiones', b: true}, {t: ' planificadas hasta ahora'}]
         : [{t: 'completaste '}, {t: sessionsDone + ' de ' + sessionsDue, b: true}, {t: ' sesiones planificadas'}]);
     }
     if (lift) story.push([{t: 'en ' + lowerFirst(lift.name) + ' pasaste de ' + kgText(lift.from) + ' a '}, {t: kgText(lift.to) + ' kg', b: true}]);
@@ -8036,7 +8049,6 @@ body.light-mode #journeyPercent {color:#765823;}
     }
 
     var contentEl = document.getElementById('progressContent'); contentEl.innerHTML = '';
-    var DAY_NAMES = ['Lunes','Martes','Miércoles','Jueves','Viernes'];
     var hasAnyContent = false;
 
     for (var wb = 1; wb <= 4; wb++) {
@@ -8102,7 +8114,8 @@ body.light-mode #journeyPercent {color:#765823;}
         var dayHead = document.createElement('div'); dayHead.className = 'prog-day-row-head';
         var dayLbl = document.createElement('div'); dayLbl.className = 'prog-day-label';
         var complete = dayComplete(month, wb, d2);
-        dayLbl.textContent = 'Día ' + d2 + ' · ' + DAY_NAMES[d2-1] + (complete ? ' ✓' : '');
+        var detailTitle = dayTitle(month, wb, d2);
+        dayLbl.textContent = 'Día ' + d2 + (detailTitle ? ' · ' + detailTitle : '') + (complete ? ' ✓' : '');
         dayHead.appendChild(dayLbl);
         if (hasSess) {
           var rpeChip = document.createElement('div'); rpeChip.className = 'prog-day-rpe';
@@ -8324,7 +8337,6 @@ body.light-mode #journeyPercent {color:#765823;}
     // ════════════════════════════════
     // CUERPO
     // ════════════════════════════════
-    var DAY_NAMES = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes'];
     var hasAnyContent = false;
     var monthsToRender = filterMonth ? [filterMonth] : [1, 2, 3];
 
@@ -8531,7 +8543,7 @@ body.light-mode #journeyPercent {color:#765823;}
           doc.setFont('helvetica', 'bold');
           doc.setFontSize(8.5);
           doc.setTextColor(C.dark[0], C.dark[1], C.dark[2]);
-          doc.text('Día ' + d + '  —  ' + (DAY_NAMES[d - 1] || ''), margin + 4, y + 8);
+          doc.text('Día ' + d + (dayTitle(m, w, d) ? '  —  ' + dayTitle(m, w, d) : ''), margin + 4, y + 8);
 
           // Session info
           var sess = STATE.data[sessionKey(m, w, d)];
@@ -10345,8 +10357,8 @@ body.light-mode #journeyPercent {color:#765823;}
     renderClientName();
     renderTopbarSub();
     renderStartDateConfig();
-    // Registro abre el día de hoy; si hoy no es día de plan (descanso o
-    // fuera de las 12 semanas), abre el último día con registros o asignado.
+    // Registro abre el próximo día que falta en la semana en curso; fuera de las
+    // 12 semanas, abre el último día con registros o asignado.
     var startPos = todayPlanPosition() || initialTrainingPosition();
     if (startPos) {
       STATE.month = startPos.month; STATE.week = startPos.week; STATE.day = startPos.day;
