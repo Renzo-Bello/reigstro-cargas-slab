@@ -129,3 +129,38 @@ test('opening the app tells the coach once a day, but not when the coach is usin
   await context.call('session', { cookie: both(added) });
   assert.equal(events(context, 'app_opened').length, 0);
 });
+
+test('links opened with the coach signed in keep the coach account open, and one open account can be closed alone', async () => {
+  const context = await setup();
+  const ana = await client(context, 'ana@separar.test', 'Ana');
+
+  // Enlace de recuperación abierto en el teléfono del entrenador: guarda la contraseña y entra a la cuenta del cliente.
+  const link = await context.call('coach/password-link', { method: 'POST', body: { clientId: ana.id }, cookie: context.coachCookie, account: coach.email });
+  assert.equal(link.status, 200);
+  const reset = await context.call('password/reset', {
+    method: 'POST', body: { token: link.body.token, password: 'otra-clave-larga-ana' }, cookie: context.coachCookie,
+  });
+  assert.equal(reset.status, 200);
+  assert.equal(reset.body.user.email, ana.email, 'signed in with the new password');
+  assert.ok(reset.cookies[OTHERS], 'the coach account stays open');
+  assert.equal((await context.call('session', { cookie: context.coachCookie })).body.user.role, 'coach');
+  const asAna = both(reset);
+  assert.deepEqual((await context.call('accounts', { cookie: asAna })).body.others.map(account => account.email), [coach.email]);
+  assert.equal((await context.call('session', { cookie: ana.cookie })).status, 401, 'old client sessions close');
+
+  // Invitación aceptada con el entrenador dentro: también lo conserva.
+  const invited = await invite(context, { email: 'beto@separar.test', name: 'Beto' });
+  const accepted = await context.call('invite/accept', {
+    method: 'POST', body: { token: invited.body.token, password: 'una-clave-larga-beto' }, cookie: context.coachCookie,
+  });
+  assert.equal(accepted.status, 200);
+  assert.ok(accepted.cookies[OTHERS]);
+  assert.equal((await context.call('session', { cookie: context.coachCookie })).status, 200);
+
+  // Desde la cuenta de Ana se cierra solo la del entrenador.
+  const closed = await context.call('accounts', { method: 'DELETE', body: { email: coach.email }, cookie: asAna, account: ana.email });
+  assert.equal(closed.status, 200);
+  assert.deepEqual(closed.body.others, []);
+  assert.equal((await context.call('session', { cookie: context.coachCookie })).status, 401, 'coach session closed');
+  assert.equal((await context.call('session', { cookie: reset.cookies[SESSION] })).body.user.email, ana.email, 'Ana stays signed in');
+});

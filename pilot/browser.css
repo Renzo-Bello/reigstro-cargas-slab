@@ -211,8 +211,7 @@ html.pilot-locked body > :not(#pilot-auth, #pilot-password-dialog, #pilot-codes-
   cursor: wait;
 }
 
-#pilot-invite-back,
-.pilot-invite-session {
+#pilot-invite-back {
   margin-top: 16px;
 }
 
@@ -2739,4 +2738,59 @@ html.pilot-viewing .pilot-account {
   color: var(--text-mid);
   font-size: 13px;
   line-height: 1.45;
+}
+
+/* Separar cuentas: cada cuenta abierta se cambia o se cierra por separado. */
+.pilot-account-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px;
+  align-items: stretch;
+}
+
+.pilot-account-row .pilot-account-switch {
+  min-width: 0;
+}
+
+.pilot-account-row .pilot-account-switch small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pilot-account-close,
+.pilot-auth-card .pilot-account-close,
+.pilot-account .pilot-account-close {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text-mid);
+  font: 600 12px/1.2 var(--font-body);
+  cursor: pointer;
+}
+
+.pilot-auth-card .pilot-account-close:hover,
+.pilot-account .pilot-account-close:hover {
+  border-color: var(--red, #e77368);
+  color: var(--red, #e77368);
+}
+
+.pilot-account-close:disabled {
+  opacity: .6;
+  cursor: progress;
+}
+
+/* Enlace de invitación o recuperación usado en el mismo teléfono del entrenador. */
+.pilot-share-here {
+  margin: 0;
+  color: var(--text-mid);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.pilot-share-here a {
+  color: var(--gold);
+  font-weight: 600;
 }

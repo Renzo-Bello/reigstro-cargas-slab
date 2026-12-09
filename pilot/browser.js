@@ -75,13 +75,7 @@
         </div>
         <button type="submit">Activar mi cuenta</button>
       </form>
-      <div class="pilot-invite-session" hidden>
-        <button id="pilot-invite-logout" type="button">Cerrar sesión y continuar</button>
-      </div>
       <button type="button" id="pilot-invite-back" hidden>Volver a mi cuenta</button>
-      <div id="pilot-recovery-session" class="pilot-invite-session" hidden>
-        <button id="pilot-recovery-logout" type="button">Cerrar sesión y continuar</button>
-      </div>
       <button type="button" id="pilot-password-back" class="pilot-auth-link" hidden>Volver al inicio de sesión</button>
       <section id="pilot-coach" aria-label="Gestionar clientes" hidden>
         <header class="pilot-coach-bar">
@@ -181,6 +175,7 @@
             <button type="button" id="pilot-share-invite" hidden>Compartir</button>
             <button type="button" id="pilot-copy-invite">Copiar mensaje</button>
           </div>
+          <p class="pilot-share-here">¿Es una cuenta tuya o tu cliente está contigo? <a id="pilot-invite-here" href="#">Activarla en este teléfono</a>. Tu cuenta de entrenador sigue abierta.</p>
           <p id="pilot-invite-copy-status" class="pilot-share-status" role="status"></p>
           <button type="button" id="pilot-invite-done" class="pilot-auth-link">Listo, cerrar</button>
         </section>
@@ -193,6 +188,7 @@
             <button type="button" id="pilot-share-recovery" hidden>Compartir</button>
             <button type="button" id="pilot-copy-recovery">Copiar mensaje</button>
           </div>
+          <p class="pilot-share-here">¿Es una cuenta tuya o tu cliente está contigo? <a id="pilot-recovery-here" href="#">Crear la contraseña en este teléfono</a>. Tu cuenta de entrenador sigue abierta.</p>
           <p id="pilot-recovery-copy-status" class="pilot-share-status" role="status"></p>
           <button type="button" id="pilot-recovery-done" class="pilot-auth-link">Listo, cerrar</button>
         </section>
@@ -371,14 +367,10 @@
   const passwordUseCode = document.getElementById('pilot-password-use-code');
   const passwordCode = document.getElementById('pilot-password-code');
   const passwordBack = document.getElementById('pilot-password-back');
-  const recoverySession = document.getElementById('pilot-recovery-session');
-  const recoveryLogout = document.getElementById('pilot-recovery-logout');
   const onboarding = document.getElementById('pilot-onboarding');
   const onboardingLogout = document.getElementById('pilot-onboarding-logout');
   const retry = document.getElementById('pilot-auth-retry');
   const acceptInvite = document.getElementById('pilot-invite-accept');
-  const inviteSession = gate.querySelector('.pilot-invite-session');
-  const inviteLogout = document.getElementById('pilot-invite-logout');
   const inviteBack = document.getElementById('pilot-invite-back');
   const coach = document.getElementById('pilot-coach');
   const coachInvite = document.getElementById('pilot-coach-invite');
@@ -523,25 +515,21 @@
     passwordRequest.hidden = stage !== 'password-request';
     passwordReset.hidden = stage !== 'password-reset';
     passwordCode.hidden = stage !== 'password-code';
-    recoverySession.hidden = stage !== 'password-with-session';
     passwordBack.hidden = !stage.startsWith('password-');
     passwordBack.textContent = user ? 'Volver a mi cuenta' : 'Volver al inicio de sesión';
     onboarding.hidden = stage !== 'onboarding';
     acceptInvite.hidden = stage !== 'invite';
-    inviteSession.hidden = stage !== 'invite-with-session';
-    inviteBack.hidden = stage !== 'invite' && stage !== 'invite-with-session';
+    inviteBack.hidden = stage !== 'invite';
     inviteBack.textContent = user ? 'Volver a mi cuenta' : 'Ir al inicio de sesión';
     coach.hidden = stage !== 'coach';
     retry.hidden = stage !== 'error';
     heading.textContent = {
       onboarding: 'Un último paso',
       invite: 'Activa tu cuenta',
-      'invite-with-session': 'Invitación a StrengthLab',
       'password-request': 'Recupera tu contraseña',
       'password-requested': 'Solicitud recibida',
       'password-reset': 'Crea una nueva contraseña',
       'password-code': 'Recupera tu cuenta',
-      'password-with-session': 'Recupera tu contraseña',
       coach: 'Entrenador',
     }[stage] || 'Tu entrenamiento';
     message.textContent = text;
@@ -612,22 +600,47 @@
     root.classList.remove('pilot-locked');
   }
 
+  function keptAccountNote() {
+    return user ? ' Tu cuenta ' + user.email + ' sigue abierta: vuelves a ella desde el menú, sin contraseña.' : '';
+  }
+
+  // Antes de usar un enlace con otra cuenta abierta: guarda lo pendiente de esa cuenta.
+  async function readyToLeaveAccount() {
+    if (!user) return true;
+    if (coachEditing()) {
+      message.textContent = 'Primero guarda los cambios de la rutina en tu cuenta de entrenador.';
+      return false;
+    }
+    saveBeforeExit();
+    await flush();
+    return !pending.size || window.confirm('Hay cambios sin sincronizar en tu cuenta abierta. ¿Continuar y descartarlos?');
+  }
+
+  // El enlace ya dejó la nueva cuenta abierta: si había otra, la página se recarga en la nueva.
+  function openLinkedAccount(payload) {
+    clearAuthLink();
+    if (user) {
+      accountChanged(payload.user.email);
+      lockAndReload('Abriendo ' + payload.user.email + '…');
+      return;
+    }
+    adopt(payload);
+    accountChanged(user.email);
+  }
+
   function showCurrentRoute() {
     if (recoveryToken !== null) {
       root.classList.add('pilot-locked');
-      if (user) show('password-with-session', 'Cierra tu sesión para usar el enlace de recuperación.');
-      else show('password-reset', 'Elige una contraseña de al menos 12 caracteres.');
+      // Con otra cuenta abierta no hace falta cerrarla: sigue abierta y se vuelve a ella desde el menú.
+      show('password-reset', 'Elige una contraseña de al menos 12 caracteres.' + keptAccountNote());
       return;
     }
     if (inviteToken !== null) {
       root.classList.add('pilot-locked');
-      if (user) show('invite-with-session', 'Ya tienes una sesión abierta. Ciérrala para usar esta invitación.');
-      else {
-        show('invite', 'Tu entrenador te invitó a StrengthLab. Crea una contraseña y entra a tu plan.');
-        const name = inviteName();
-        if (name) heading.textContent = 'Hola, ' + name.split(' ')[0];
-        updatePasswordHint();
-      }
+      show('invite', 'Tu entrenador te invitó a StrengthLab. Crea una contraseña y entra a tu plan.' + keptAccountNote());
+      const name = inviteName();
+      if (name) heading.textContent = 'Hola, ' + name.split(' ')[0];
+      updatePasswordHint();
       return;
     }
     if (!user) {
@@ -813,11 +826,11 @@
     submit.disabled = true;
     passwordBack.disabled = true;
     try {
-      await request('password/reset', 'POST', {token, password: password.value});
+      if (!await readyToLeaveAccount()) return;
+      const payload = await request('password/reset', 'POST', {token, password: password.value});
       if (recoveryToken !== token) return;
-      clearAuthLink();
-      show('login', 'Contraseña actualizada. Inicia sesión con tu nueva contraseña.');
-      login.elements.email.focus();
+      // Con la nueva contraseña ya queda dentro de su cuenta.
+      openLinkedAccount(payload);
     } catch (error) {
       if (recoveryToken !== token) return;
       if (error.code === 'invalid_password_link') {
@@ -1090,10 +1103,9 @@
     const submit = acceptInvite.querySelector('button[type="submit"]');
     submit.disabled = true;
     try {
+      if (!await readyToLeaveAccount()) return;
       const payload = await request('invite/accept', 'POST', {token: inviteToken, password: password.value});
-      clearAuthLink();
-      adopt(payload);
-      accountChanged(user.email);
+      openLinkedAccount(payload);
     } catch (error) {
       if (error.status === 400 || error.status === 404 || error.status === 409 || error.status === 410) {
         message.textContent = error.code === 'invalid_password'
@@ -1149,6 +1161,7 @@
     fillShare('pilot-invite', (name ? 'Hola ' + name + ', ' : 'Hola, ') +
       'te invito a StrengthLab para que sigas tu plan y registres tus entrenamientos.\n\n' +
       'Activa tu cuenta con este enlace (vence en 48 horas):\n' + link.href);
+    document.getElementById('pilot-invite-here').href = link.href;
     inviteCopyStatus.textContent = '';
     inviteResult.hidden = false;
     document.getElementById('pilot-invite-ready').focus();
@@ -1168,6 +1181,7 @@
     link.hash = new URLSearchParams({recuperar: token}).toString();
     recoveryClientId = client.id;
     recoveryRecipient.textContent = 'Enlace de recuperación para ' + clientName(client);
+    document.getElementById('pilot-recovery-here').href = link.href;
     fillShare('pilot-recovery', (name ? 'Hola ' + name + ', ' : 'Hola, ') +
       'este es tu enlace para crear una nueva contraseña en StrengthLab (vence en 60 minutos):\n' + link.href);
     recoveryCopyStatus.textContent = '';
@@ -1587,6 +1601,8 @@
   /* ── Otras cuentas abiertas en este navegador ── */
   function renderOtherAccounts(container, others, status) {
     container.replaceChildren(...others.map(account => {
+      const row = document.createElement('div');
+      row.className = 'pilot-account-row';
       const button = document.createElement('button');
       button.type = 'button';
       button.className = 'pilot-menu-item pilot-account-switch';
@@ -1596,9 +1612,37 @@
       about.textContent = (account.role === 'coach' ? 'Entrenador' : 'Cliente') + ' · ' + account.email;
       button.append(name, about);
       button.addEventListener('click', () => switchAccount(account.email, button, status));
-      return button;
+      // Separar cuentas: cierra solo esa sesión en este dispositivo; la cuenta activa no cambia.
+      const close = document.createElement('button');
+      close.type = 'button';
+      close.className = 'pilot-account-close';
+      close.textContent = 'Cerrar';
+      close.title = 'Cerrar la sesión de esta cuenta en este dispositivo';
+      close.setAttribute('aria-label', 'Cerrar la sesión de ' + account.email + ' en este dispositivo');
+      close.addEventListener('click', () => closeOtherAccount(account, close, container, status));
+      row.append(button, close);
+      return row;
     }));
     container.hidden = !others.length;
+    // Con varias cuentas abiertas, el botón principal dice cuál cierra.
+    const current = container === menuOthers ? coachLogout : logout;
+    current.textContent = others.length ? 'Cerrar sesión de esta cuenta' : 'Cerrar sesión';
+  }
+
+  async function closeOtherAccount(account, button, container, status) {
+    if (!window.confirm('¿Cerrar la sesión de ' + account.email + ' en este dispositivo? Para volver a entrar a esa cuenta necesitarás su contraseña.')) return;
+    button.disabled = true;
+    status.textContent = '';
+    try {
+      const {others} = await request('accounts', 'DELETE', {email: account.email});
+      renderOtherAccounts(container, others, status);
+      status.textContent = 'Listo: ' + account.email + ' ya no está abierta en este dispositivo.';
+    } catch (error) {
+      if (isSessionChange(error)) lockAndReload();
+      else status.textContent = 'No pudimos cerrar esa sesión. Inténtalo de nuevo.';
+    } finally {
+      button.disabled = false;
+    }
   }
 
   async function loadCoachAccounts() {
@@ -3735,8 +3779,6 @@
   }
   logout.addEventListener('click', exit);
   onboardingLogout.addEventListener('click', exit);
-  inviteLogout.addEventListener('click', exit);
-  recoveryLogout.addEventListener('click', exit);
   coachLogout.addEventListener('click', exit);
   retry.addEventListener('click', checkSession);
   syncRetry.addEventListener('click', flush);

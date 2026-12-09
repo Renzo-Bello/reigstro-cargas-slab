@@ -388,6 +388,13 @@ async function issueSession(request, db, url, user, rejected, before = [], keep 
   return json(await sessionView(db, tokenHash), 200, cookies);
 }
 
+// Si en este navegador hay otra cuenta abierta, su sesión se guarda en vez de cerrarse:
+// se vuelve a ella desde el menú, sin contraseña.
+async function otherAccountSession(request, db, url, userId) {
+  const previous = await sessionUser(request, db, url);
+  return previous && previous.id !== userId ? sessionToken(request, url) : null;
+}
+
 async function login(request, env, url) {
   const body = await readJson(request);
   const email = normalizeEmail(body.email);
@@ -411,11 +418,7 @@ async function login(request, env, url) {
     throw rejected;
   }
   // «Añadir otra cuenta»: si ya había una sesión de otra cuenta, queda abierta para volver a ella.
-  let keep = null;
-  if (body.add === true) {
-    const previous = await sessionUser(request, db, url);
-    if (previous && previous.id !== user.id) keep = sessionToken(request, url);
-  }
+  const keep = body.add === true ? await otherAccountSession(request, db, url, user.id) : null;
   return issueSession(request, db, url, user, rejected, [], keep);
 }
 
@@ -583,9 +586,15 @@ async function resetPassword(request, env, url) {
   `).bind(tokenHash).first();
   if (!user) throw rejected;
   validateNewPassword(password);
+  const keep = await otherAccountSession(request, db, url, user.id);
   const response = await rotatePassword(db, url, user, password, `role = 'client' AND ${validLink}`, [tokenHash]);
   if (!response) throw rejected;
-  return response;
+  // Con la nueva contraseña ya entra a su cuenta; si había otra abierta (la del entrenador), sigue abierta.
+  const fresh = await db.prepare(`
+    SELECT id, password_salt, auth_epoch FROM pilot_users WHERE id = ? AND status = 'active' AND credentials_ready = 1
+  `).bind(user.id).first();
+  if (!fresh) throw rejected;
+  return issueSession(request, db, url, fresh, rejected, [], keep);
 }
 
 async function changePassword(request, env, url) {
@@ -647,6 +656,15 @@ async function accounts(request, env, url) {
   if (request.method === 'GET') {
     return json({ current: accountView(user), others: others.map(session => accountView(session.user)) }, 200,
       [['Set-Cookie', othersCookie(url, others.map(session => session.token))]]);
+  }
+  if (request.method === 'DELETE') {
+    // Cierra la sesión de otra cuenta abierta en este navegador; la activa no cambia.
+    const email = normalizeEmail((await readJson(request)).email);
+    const closed = others.find(session => session.user.email === email);
+    if (closed) await db.prepare('DELETE FROM pilot_sessions WHERE token_hash = ?').bind(await sha256(closed.token)).run();
+    const rest = others.filter(session => session !== closed);
+    return json({ others: rest.map(session => accountView(session.user)) }, 200,
+      [['Set-Cookie', othersCookie(url, rest.map(session => session.token))]]);
   }
   const email = normalizeEmail((await readJson(request)).email);
   const chosen = others.find(session => session.user.email === email);
@@ -1431,6 +1449,7 @@ async function acceptInvite(request, env, url, ctx) {
   if (!user) throw rejected;
   const salt = randomHex(16);
   const passwordHash = await hashPassword(password, salt);
+  const keep = await otherAccountSession(request, db, url, user.id);
   const response = await issueSession(request, db, url, {
     id: user.id, password_salt: salt, auth_epoch: user.auth_epoch + 1,
   }, rejected, [
@@ -1453,7 +1472,7 @@ async function acceptInvite(request, env, url, ctx) {
       SELECT id, 'joined', '{}', 'joined', unixepoch() FROM pilot_users
       WHERE id = ? AND password_salt = ? AND status = 'active'
     `).bind(user.id, salt),
-  ]);
+  ], keep);
   later(ctx, deliverNotices(db, url));
   return response;
 }
@@ -1758,7 +1777,7 @@ const routes = new Map([
   ['/api/session', ['GET', getSession]],
   ['/api/login', ['POST', login]],
   ['/api/logout', ['POST', logout]],
-  ['/api/accounts', ['GET, POST', accounts]],
+  ['/api/accounts', ['GET, POST, DELETE', accounts]],
   ['/api/password/request', ['POST', requestPassword]],
   ['/api/password/reset', ['POST', resetPassword]],
   ['/api/password/change', ['POST', changePassword]],
