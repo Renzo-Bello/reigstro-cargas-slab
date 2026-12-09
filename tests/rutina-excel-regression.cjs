@@ -216,7 +216,7 @@ test('reads the English template: top set and back off become one exercise with 
   assert.deepEqual([rueda.reps, rueda.series], ['Al fallo', undefined]);
 
   assert.deepEqual(result.notices, [
-    'Con el nombre de la biblioteca (el del Excel queda en la nota): «Jalon al pecho cerrado» → Jalón al pecho.',
+    'Con el nombre de la biblioteca (el del archivo queda en la nota): «Jalon al pecho cerrado» → Jalón al pecho.',
     'No están en la biblioteca (sin foto ni video): Rueda abdominal.',
     'Indicación del día que no se importa: «Sobrecarga progresiva en accesorios» (días 1 y 2).',
   ]);

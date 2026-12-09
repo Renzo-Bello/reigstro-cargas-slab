@@ -1075,7 +1075,8 @@ async function coachRoutineImport(request, env, url) {
   const db = env.DB;
   const tokenHash = await cookieHash(request, url);
   if (!tokenHash) throw sessionRequired();
-  const input = await readJson(request, 262144);
+  // Hasta 5 días × 12 semanas con su progresión.
+  const input = await readJson(request, 1048576);
   const clientId = readClientId(input.clientId);
   const quarter = boundedInteger(input.quarter, 3);
   const month = boundedInteger(input.month, 3);
@@ -1088,17 +1089,26 @@ async function coachRoutineImport(request, env, url) {
   if (first + weeks > 12) {
     throw invalid('invalid_routine_slot', 'Las semanas elegidas pasan del final del trimestre.');
   }
-  if (!Array.isArray(input.days) || !input.days.length || input.days.length > 5) {
-    throw invalid('invalid_routine', 'El Excel debe traer entre 1 y 5 días.');
+  // Cada día puede traer su semana (1 = la primera importada): la progresión semana a semana.
+  // Una semana sin su propia entrada usa la última anterior de ese día; sin `week`, es la 1.
+  if (!Array.isArray(input.days) || !input.days.length || input.days.length > 60) {
+    throw invalid('invalid_routine', 'La rutina debe traer entre 1 y 5 días.');
   }
   const days = new Map();
   for (const entry of input.days) {
     const day = boundedInteger(entry?.day, 5);
     const title = dayTitle(entry?.title);
-    if (!day || days.has(day) || !Array.isArray(entry.exercises) || !entry.exercises.length || title === null) {
-      throw invalid('invalid_routine', 'Revisa los días del Excel.');
+    const entryWeek = entry?.week === undefined ? 1 : boundedInteger(entry.week, weeks);
+    const byWeek = days.get(day) || new Map();
+    if (!day || !entryWeek || byWeek.has(entryWeek) || !Array.isArray(entry.exercises) || !entry.exercises.length ||
+        title === null) {
+      throw invalid('invalid_routine', 'Revisa los días de la rutina.');
     }
-    days.set(day, { exercises: entry.exercises, title });
+    byWeek.set(entryWeek, { exercises: entry.exercises, title });
+    days.set(day, byWeek);
+  }
+  for (const byWeek of days.values()) {
+    if (!byWeek.has(1)) throw invalid('invalid_routine', 'Revisa los días de la rutina.');
   }
   const schedule = trainingSchedule(input.schedule);
   const key = 'slab-registro-plan' + (quarter > 1 ? '-t' + quarter : '') + (input.mode === 'casa' ? '-casa' : '');
@@ -1109,7 +1119,11 @@ async function coachRoutineImport(request, env, url) {
   for (let index = first; index < first + weeks; index++) {
     const m = Math.floor(index / 4) + 1;
     const w = index % 4 + 1;
-    for (const [day, { exercises, title }] of days) {
+    const relative = index - first + 1;
+    for (const [day, byWeek] of days) {
+      let entryWeek = relative;
+      while (!byWeek.has(entryWeek)) entryWeek--;
+      const { exercises, title } = byWeek.get(entryWeek);
       const dayKey = `m${m}w${w}d${day}`;
       const slot = { month: m, week: w, day };
       if (!canEditRoutine(plan, dayKey)) { skipped.push(slot); continue; }

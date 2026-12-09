@@ -804,7 +804,7 @@ html.pilot-locked body > :not(#pilot-auth, #pilot-password-dialog, #pilot-codes-
   place-items: center;
 }
 
-/* ── Importar rutina desde Excel ── */
+/* ── Importar rutina desde Word, PDF, Excel o texto ── */
 .pilot-import {
   display: grid;
   gap: 8px;
@@ -872,6 +872,92 @@ html.pilot-locked body > :not(#pilot-auth, #pilot-password-dialog, #pilot-codes-
 .pilot-import-warnings .pilot-import-notice {
   color: var(--text-mid);
   overflow-wrap: anywhere;
+}
+
+/* Plantilla, ejemplo y texto pegado. */
+.pilot-import-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+#pilot-coach-routine .pilot-import-tools button {
+  background: var(--card-alt);
+  color: var(--text);
+}
+
+.pilot-import-paste,
+.pilot-import-format {
+  font-size: 13px;
+}
+
+.pilot-import-paste summary,
+.pilot-import-format summary {
+  cursor: pointer;
+  color: var(--text);
+  font-weight: 600;
+}
+
+.pilot-import-paste[open] {
+  display: grid;
+  gap: 8px;
+}
+
+.pilot-import-paste textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 150px;
+  margin-top: 8px;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--card-alt);
+  color: var(--text);
+  font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+  resize: vertical;
+}
+
+.pilot-import-paste button {
+  justify-self: start;
+}
+
+.pilot-import-format ul {
+  display: grid;
+  gap: 6px;
+  margin: 8px 0 0;
+  padding-left: 18px;
+  color: var(--text-mid);
+  line-height: 1.45;
+}
+
+.pilot-import-format b {
+  color: var(--text);
+}
+
+/* Acceso rápido arriba del editor de rutina. */
+.pilot-import-shortcut {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0 0 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--card-alt);
+}
+
+.pilot-import-shortcut p {
+  flex: 1 1 240px;
+  margin: 0;
+  color: var(--text-mid);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.pilot-import-shortcut b {
+  color: var(--text);
 }
 
 #pilot-coach-routine #pilot-import-cancel {

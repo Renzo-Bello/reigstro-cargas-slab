@@ -23,6 +23,7 @@ const appFiles = new Set([
   'pilot/browser.js',
   'pilot/browser.css',
   'pilot/rutina-excel.js',
+  'pilot/rutina-doc.js',
   'pilot/progression.mjs',
 ]);
 

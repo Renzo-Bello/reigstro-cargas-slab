@@ -9,7 +9,7 @@ const root = new URL('..', import.meta.url);
 const staticMedia = process.argv.includes('--static-media');
 const localFiles = [
   'index.html', 'sw.js', 'manifest.webmanifest', 'app-icon.svg',
-  'pilot/browser.js', 'pilot/browser.css', 'pilot/rutina-excel.js', 'pilot/progression.mjs',
+  'pilot/browser.js', 'pilot/browser.css', 'pilot/rutina-excel.js', 'pilot/rutina-doc.js', 'pilot/progression.mjs',
 ];
 for (const entry of await readdir(new URL('assets/', root), { withFileTypes: true })) {
   if (entry.isFile() && /\.(css|js)$/.test(entry.name)) localFiles.push('assets/' + entry.name);

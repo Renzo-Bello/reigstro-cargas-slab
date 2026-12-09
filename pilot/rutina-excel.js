@@ -157,36 +157,55 @@
     return String(text || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().trim();
   }
 
-  // Columnas de la plantilla en español y de la plantilla en inglés ("Exercise", "Sets"…).
+  // Columnas de la plantilla en español, de la plantilla en inglés ("Exercise", "Sets"…)
+  // y de la plantilla de Word ("DÍA", "RPE OBJETIVO"…). Se comparan sin tildes ni signos.
   const HEADERS = {
-    tipo: ['TIPO', 'TYPE'],
-    name: ['EJERCICIO', 'EJERCICIOS', 'EXERCISE', 'EXERCISES'],
-    sets: ['SERIES', 'SETS'],
-    reps: ['REPS', 'REPS.', 'REPETICIONES', 'REP.', 'REP'],
-    rpe: ['RPE'],
-    rir: ['RIR'],
-    weight: ['PESO', 'PESO (KG)', 'KG', 'CARGA', 'WEIGHT', 'WEIGHT USED', 'WEIGHT (KG)'],
+    day: ['DIA', 'DIAS', 'DIA RUTINA', 'DIA Y RUTINA', 'DAY', 'SESION'],
+    tipo: ['TIPO', 'TYPE', 'TIPO DE SERIE', 'CATEGORIA'],
+    name: ['EJERCICIO', 'EJERCICIOS', 'EXERCISE', 'EXERCISES', 'NOMBRE', 'MOVIMIENTO'],
+    sets: ['SERIES', 'SETS', 'SERIES X REPS', 'SERIES Y REPS', 'SETS X REPS'],
+    reps: ['REPS', 'REPETICIONES', 'REP', 'REPES', 'REPS OBJETIVO'],
+    rpe: ['RPE', 'RPE OBJETIVO', 'RPE META', 'TARGET RPE', 'RPE TARGET'],
+    rir: ['RIR', 'RIR OBJETIVO'],
+    weight: ['PESO', 'PESO KG', 'KG', 'CARGA', 'CARGA KG', 'PESO OBJETIVO', 'WEIGHT', 'WEIGHT USED', 'WEIGHT KG'],
     previous: ['ANTIGUO', 'ANTERIOR', 'SEMANA ANTERIOR', 'PREVIOUS', 'LAST WEEK'],
-    rest: ['DESCANSO', 'REST'],
-    note: ['NOTAS', 'NOTA', 'OBSERVACIONES', 'INDICACIONES', 'NOTES', 'NOTE'],
+    rest: ['DESCANSO', 'DESC', 'REST'],
+    note: ['NOTAS', 'NOTA', 'OBSERVACIONES', 'INDICACIONES', 'COMENTARIOS', 'NOTES', 'NOTE'],
   };
+  const headerLabel = text => plain(text).replace(/[^A-Z0-9]+/g, ' ').trim();
 
-  function headerColumns(row) {
-    const columns = {};
-    for (const [col, value] of row.cells) {
-      const label = plain(value);
-      for (const [field, names] of Object.entries(HEADERS)) {
-        if (!columns[field] && names.includes(label)) columns[field] = col;
+  // Título de columna → campo. También con palabras de más al final, en Word o PDF:
+  // "DESCANSO (MIN)", "NOTAS DEL ENTRENADOR".
+  function headerField(text, loose = true) {
+    const label = headerLabel(text);
+    const exact = Object.keys(HEADERS).find(field => HEADERS[field].includes(label));
+    if (exact || !loose || label.length > 40) return exact || null;
+    let best = null;
+    for (const [field, names] of Object.entries(HEADERS)) {
+      for (const name of names) {
+        if (label.startsWith(name + ' ') && (!best || name.length > best.length)) best = { field, length: name.length };
       }
     }
-    return columns.name && columns.sets ? columns : null;
+    return best ? best.field : null;
   }
 
-  // "DÍA 1" (con el título y el día de la semana en las celdas siguientes) o "Day 1: PUSH".
-  const DAY_PATTERN = /^(?:D[IÍ]A|DAY)\s*(\d{1,2})\s*(?::\s*(.*))?$/i;
-  function dayHeader(row) {
+  function headerColumns(row, loose = false) {
+    const columns = {};
     for (const [col, value] of row.cells) {
-      const match = DAY_PATTERN.exec(value.normalize('NFC'));
+      const field = headerField(value, loose);
+      if (field && !columns[field]) columns[field] = col;
+    }
+    return columns.name && (columns.sets || columns.reps) ? columns : null;
+  }
+
+  // "DÍA 1" (con el título y el día de la semana en las celdas siguientes), "Day 1: PUSH"
+  // o "Día 1 – Torso A".
+  const DAY_PATTERN = /^(?:D[IÍ]A|DAY)\s*(\d{1,2})(?!\d)(?:\s*[:\-–—·|.)]\s*|\s+)?(.*)$/i;
+  // Solo en la primera celda de la fila: "Día 2 más pesado" en las notas no abre un día.
+  function dayHeader(row) {
+    const first = Math.min(...row.cells.keys());
+    for (const [col, value] of row.cells) {
+      const match = col === first ? DAY_PATTERN.exec(value.normalize('NFC')) : null;
       if (!match) continue;
       let title = (match[2] || '').trim();
       let weekday = WEEKDAYS[plain(title)] || null;
@@ -336,15 +355,45 @@
     return best.length === 1 ? { name: best[0].name, exact: false } : null;
   }
 
+  // Progresión semana a semana en una celda: "7 / 7,5 / 8 / 8,5" son las semanas 1 a 4.
+  // Cada valor debe valer por sí solo; "12/lado" o "8–12" no son progresiones.
+  const WEEK_FIELDS = {
+    sets: text => (/^\d{1,2}$/.test(text) && Number(text) >= 1 && Number(text) <= 12) || Boolean(perSet(text)),
+    reps: text => Boolean(normalizeReps(text) || perSet(text) || /^RIR\s*\d(?:[.,]5)?$/i.test(text)),
+    rpe: text => Boolean(normalizeEffort(text, 5, 10) || perSet(text)),
+    rir: text => Boolean(normalizeEffort(text, 0, 5)),
+    weight: text => /^\d{1,4}(?:[.,]\d{1,2})?\s*(?:KG|KGS|KILOS?)?$/i.test(text),
+  };
+  function weekValues(field, text) {
+    if (!WEEK_FIELDS[field] || !text.includes('/')) return null;
+    const pieces = text.split(field === 'reps' ? /\s+\/\s+|\s*\/\s*(?=\d|AMRAP|FALLO|AL FALLO|RIR)/i : /\s*\/\s*/)
+      .map(piece => piece.trim());
+    return pieces.length >= 2 && pieces.length <= 12 && pieces.every(piece => piece && WEEK_FIELDS[field](piece))
+      ? pieces : null;
+  }
+
   // Una fila de ejercicio. Varias filas seguidas del mismo ejercicio
   // (top set + back off) se unen después en un solo ejercicio.
-  function readPart(row, columns, warnings, dayNumber) {
-    const cell = field => (columns[field] ? row.cells.get(columns[field]) || '' : '');
+  // context.week: semana que se lee (0 = la primera) de las progresiones "7 / 7,5 / 8";
+  // context.stats.weeks guarda la progresión más larga que se encontró.
+  function readPart(row, columns, warnings, dayNumber, context = { week: 0, stats: { weeks: 1 } }) {
+    const cell = field => {
+      const text = columns[field] ? row.cells.get(columns[field]) || '' : '';
+      const values = weekValues(field, text);
+      if (!values) return text;
+      context.stats.weeks = Math.max(context.stats.weeks, values.length);
+      return values[Math.min(context.week, values.length - 1)];
+    };
     const name = cell('name').slice(0, 100);
     if (!name) return null;
     const where = 'Día ' + dayNumber + ' · ' + name;
-    const setsText = cell('sets');
-    const repsText = cell('reps');
+    let setsText = cell('sets');
+    let repsText = cell('reps');
+    // "4x8" o "1x8 2x10" en la columna de series (o "SERIES X REPS"), sin repeticiones aparte.
+    if (!repsText && perSet(setsText)) {
+      repsText = setsText;
+      setsText = '';
+    }
     let sets = Number(setsText.replace(',', '.'));
     let reps = normalizeReps(repsText);
     let repsList = reps ? null : perSet(repsText);
@@ -509,7 +558,7 @@
   }
 
   // Fila de indicaciones del día: "Condicionantes: …", "Descanso:" | "3 minutos mínimo", "RPE global:".
-  const INFO_LABEL = /^(?:CONDICIONANTES?|CONDICIONES|DESCANSO|REST|RPE GLOBAL)\s*:/;
+  const INFO_LABEL = /^(?:CONDICIONANTES?|CONDICIONES|DESCANSO|REST|RPE GLOBAL|NOTAS?|INDICACIONES|OBSERVACIONES)\s*:/;
   function dayInfo(row) {
     const cells = [...row.cells.entries()].sort((a, b) => a[0] - b[0]).map(entry => entry[1]);
     if (!cells.some(text => INFO_LABEL.test(plain(text)))) return null;
@@ -527,7 +576,7 @@
         continue;
       }
       if (/:$/.test(label)) continue; // etiqueta vacía ("RPE global:")
-      const text = cells[i].replace(/^\s*(?:condicionantes?|condiciones|notas?|indicaciones)\s*:\s*/i, '').trim();
+      const text = cells[i].replace(/^\s*(?:condicionantes?|condiciones|notas?|indicaciones|observaciones)\s*:\s*/i, '').trim();
       if (text) notes.push(text);
     }
     return { rest, notes };
@@ -559,32 +608,233 @@
     return { built, loose };
   }
 
+  /* ── Líneas de texto (Word, PDF o texto pegado) ── */
+  // "Press banca 4x6-8 RPE 7/7,5/8/8,5 desc 3 min · Básico · Nota: pausa en el pecho"
+  // se convierte en una fila con las columnas de una tabla.
+  const LINE_COLUMNS = { tipo: 1, name: 2, sets: 3, reps: 4, rpe: 5, rir: 6, weight: 7, rest: 8, note: 9 };
+  const REP_ATOM = String.raw`(?:\d{1,3}(?:\s*(?:-|–|a)\s*\d{1,3})?(?:\s*(?:segundos|segs?|s|''|"|minutos?|mins?|')(?![a-záéíóúñ]))?` +
+    String.raw`(?:\s*(?:\/\s*lado|por\s+lado|c\/\s*lado))?|AMRAP|al\s+fallo|fallo)`;
+  const TIMES = String.raw`\s*(?:x|×|\*)\s*`;
+  const SETS_REPS = String.raw`\d{1,2}` + TIMES + REP_ATOM;
+  // "4x8 / 4x6 / 5x5": series y repeticiones de cada semana.
+  const LINE_LIST = new RegExp(String.raw`(?:^|[^\w/.,])(` + SETS_REPS + String.raw`(?:\s*\/\s*` + SETS_REPS + String.raw`)+)(?!\w)`, 'i');
+  // "4x8", "4 x 6-8", "3/3/4/4 x 10", "4 x 10/8/6/6", "3 series de 12/lado".
+  const LINE_SETS = new RegExp(String.raw`(?:^|[^\w/.,])(\d{1,2}(?:\s*\/\s*\d{1,2})*)(?:` + TIMES +
+    String.raw`|\s*series?\s+(?:de\s+|x\s*|×\s*)?)(` + REP_ATOM + String.raw`(?:\s*\/\s*(?=\d|AMRAP|fallo|al fallo)` +
+    REP_ATOM + String.raw`)*)(?:\s*(?:reps?|repeticiones)\b\.?)?`, 'i');
+  const LINE_MINUTES = /(?:^|[^\w/.,])(\d{1,3})\s*(?:'|´)?\s*min(?:utos?|s)?\b\.?/i;
+  const EFFORT = String.raw`\d{1,2}(?:[.,]\d)?(?!\d)(?:\s*[-–]\s*\d{1,2}(?:[.,]\d)?(?!\d))?`;
+  const EFFORTS = EFFORT + String.raw`(?:\s*\/\s*` + EFFORT + ')*';
+  const LINE_RPE = new RegExp(String.raw`(?:\bRPE\b\s*(?:objetivo\s*)?:?\s*|@\s*)(` + EFFORTS + ')', 'i');
+  const LINE_RIR = new RegExp(String.raw`\bRIR\b\s*(?:objetivo\s*)?:?\s*(` + EFFORTS + ')', 'i');
+  const LINE_KG = /(\d{1,4}(?:[.,]\d{1,2})?(?:\s*\/\s*\d{1,4}(?:[.,]\d{1,2})?)*)\s*(?:kg|kgs|kilos?)\b/i;
+  const TIME = String.raw`\d{1,2}:\d{2}|\d+(?:[.,]\d+)?(?:\s*(?:-|–|a)\s*\d+(?:[.,]\d+)?)?\s*(?:minutos?|mins?|'|segundos|segs?|s|''|")?`;
+  const LINE_REST = new RegExp(String.raw`\b(?:desc(?:anso)?|rest)\b\.?\s*:?\s*(` + TIME + ')', 'i');
+  const LINE_TIME = /(?:^|[\s,;·|(])(\d{1,2}:\d{2}|\d+(?:[.,]\d+)?\s*(?:minutos?|mins?|'|segundos|segs?|s|''|"))(?=$|[\s,;·|.)])/i;
+  const TIPO_WORDS = String.raw`b[aá]sic[oa]s?|principal(?:es)?|accesori[oa]s?|calentamiento|aproximaci[oó]n(?:es)?|top\s?sets?|back\s?offs?|drop\s?sets?`;
+  const LINE_TIPO_PREFIX = new RegExp(String.raw`^[\[(]?(` + TIPO_WORDS + String.raw`)[\])]?(?:\s*[:\-–—|·]\s*|\s+)`, 'i');
+  const LINE_TIPO_BRACKET = new RegExp(String.raw`[\[(](` + TIPO_WORDS + String.raw`)[\])]`, 'i');
+  const LINE_TIPO_WORD = new RegExp(String.raw`(?:^|[\s,;·|(\[])(` + TIPO_WORDS + String.raw`)(?=$|[\s,;·|)\].])`, 'i');
+  const NOTE_LABEL = /\b(?:notas?|obs(?:ervaci[oó]n(?:es)?)?|indicaci[oó]n(?:es)?|t[eé]cnica)\s*:\s*/i;
+  // Títulos y datos sueltos del documento que no son ejercicios.
+  const NOT_EXERCISE = /^(?:semanas?|week|mes|month|fase|bloque|d[ií]as?|day|objetivos?|cliente|nombre|fecha|duraci[oó]n|frecuencia|desc(?:anso)?|rest|notas?|obs|progresi[oó]n|rutina|p[aá]gina|page)\b/i;
+  const LETTERS = /[a-záéíóúñü]{2}/i;
+  const EDGES = /^[\s:\-–—|·,;=>.]+|[\s:\-–—|·,;=>]+$/g;
+
+  function lineRow(text, number) {
+    let line = String(text || '').replace(/\s+/g, ' ').trim()
+      .replace(/^(?:[-–—•·*▪◦●○■□✓✔➤>]+\s*|\(?\d{1,2}[.)]\s*|[A-Za-z]\d{1,2}[.):]?\s+)/, '');
+    if (!line) return null;
+    let note = '';
+    const label = NOTE_LABEL.exec(line);
+    if (label) {
+      note = capitalize(line.slice(label.index + label[0].length).trim());
+      line = line.slice(0, label.index);
+    }
+    let setsText = '';
+    let repsText = '';
+    let match = LINE_LIST.exec(line);
+    if (match) setsText = match[1];
+    else if ((match = LINE_SETS.exec(line))) {
+      setsText = match[1];
+      repsText = match[2];
+    } else if ((match = LINE_MINUTES.exec(line)) && line.length <= 50) {
+      // Cardio por tiempo: "Bicicleta 15 min" → 1 serie de 15 min.
+      setsText = '1';
+      repsText = match[1] + ' min';
+    } else return null;
+    const start = match.index + match[0].indexOf(match[1]);
+    let name = line.slice(0, start);
+    let after = line.slice(match.index + match[0].length);
+    // "4x8 Press banca": el nombre después de las series.
+    if (!LETTERS.test(name)) {
+      const lead = /^[\s:\-–—|·,;]*([^,;·|@(\d]+?)(?=$|\s*[,;·|@(]|\s+(?:RPE|RIR|desc|descanso|rest)\b|\s+\d)/i.exec(after);
+      if (lead) {
+        name = lead[1];
+        after = after.slice(lead[0].length);
+      }
+    }
+    name = name.replace(EDGES, '').trim();
+    let tipo = '';
+    const prefix = LINE_TIPO_PREFIX.exec(name);
+    if (prefix && LETTERS.test(name.slice(prefix[0].length))) {
+      tipo = prefix[1];
+      name = name.slice(prefix[0].length);
+    } else {
+      const bracket = LINE_TIPO_BRACKET.exec(name);
+      if (bracket) {
+        tipo = bracket[1];
+        name = name.slice(0, bracket.index) + ' ' + name.slice(bracket.index + bracket[0].length);
+      }
+    }
+    name = name.replace(/\s+/g, ' ').replace(EDGES, '').trim();
+    if (!LETTERS.test(name) || name.length > 100 || NOT_EXERCISE.test(name)) return null;
+    const take = pattern => {
+      const found = pattern.exec(after);
+      if (!found) return '';
+      after = after.slice(0, found.index) + ' ' + after.slice(found.index + found[0].length);
+      return found[1].trim();
+    };
+    const rpe = take(LINE_RPE);
+    const rir = take(LINE_RIR);
+    const weight = take(LINE_KG);
+    const notes = [];
+    let rest = take(LINE_REST);
+    if (rest && !restSeconds(rest)) {
+      notes.push('Descanso: ' + rest);
+      rest = '';
+    }
+    if (!rest) {
+      const time = LINE_TIME.exec(after);
+      if (time && restSeconds(time[1])) rest = take(LINE_TIME);
+    }
+    if (!tipo) tipo = take(LINE_TIPO_WORD);
+    for (const piece of after.split(/[()[\],;·|]|\s[-–—]\s|^\s*[-–—]|[-–—]\s*$/)) {
+      const text = (piece || '').replace(/^[\s:.\-–—]+|[\s:\-–—]+$/g, '').trim();
+      if (/[a-záéíóúñü]/i.test(text)) notes.push(capitalize(text));
+    }
+    if (note) notes.push(note);
+    const cells = [[1, tipo], [2, name], [3, setsText], [4, repsText], [5, rpe], [6, rir], [7, weight], [8, rest], [9, sentences(notes)]];
+    return { row: number, cells: new Map(cells.filter(([, value]) => value)) };
+  }
+
+  // Día escrito con el día de la semana: "Lunes", "Miércoles – Pierna".
+  const WEEKDAY_LINE = /^(lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bado|domingo)(?:\s*[:\-–—·|.]\s*|\s+|$)(.*)$/i;
+  function weekdayDay(text) {
+    const match = WEEKDAY_LINE.exec(String(text || '').normalize('NFC').trim());
+    if (!match || match[2].length > 40 || lineRow(match[2], 0)) return null;
+    return { number: null, title: match[2].trim(), weekday: WEEKDAYS[plain(match[1])] };
+  }
+
+  // Texto de la columna DÍA: "Día 1 · Torso A", "1 - Torso A", "Lunes" o solo "Torso A".
+  function dayFromCell(text) {
+    const header = dayHeader({ cells: new Map([[1, text]]) });
+    if (header) return header;
+    const numbered = /^(\d{1,2})(?!\d)(?:\s*[:\-–—·|.)]\s*|\s+|$)(.*)$/.exec(text.trim());
+    if (numbered) return { number: Number(numbered[1]), title: numbered[2].trim().slice(0, 40), weekday: null };
+    return weekdayDay(text) || { number: null, title: text.trim().slice(0, 40), weekday: null };
+  }
+
+  // Una línea dentro de un día que parece un ejercicio pero no se entiende: se avisa.
+  function looksLikeExercise(text) {
+    return text.length <= 160 && /\d/.test(text) && /[a-záéíóúñü]{3}/i.test(text) && !NOT_EXERCISE.test(text.trim()) &&
+      !INFO_LABEL.test(plain(text));
+  }
+
+  // options.lines: Word, PDF o texto. Además de las tablas valen los ejercicios en una línea,
+  // la columna DÍA y las filas sueltas (row.free: párrafos fuera de una tabla).
+  // options.week y options.stats: ver readPart.
   function parseRoutineRows(rows, options = {}) {
     const library = libraryEntries(options.library);
+    const context = { week: options.week || 0, stats: options.stats || { weeks: 1 } };
+    const lines = Boolean(options.lines);
     const days = [];
     const warnings = [];
+    const unread = [];
     let pendingDay = null;
     let current = null;
-    for (const row of rows) {
-      const day = dayHeader(row);
-      if (day) { pendingDay = day; current = null; continue; }
-      const columns = headerColumns(row);
-      if (columns) {
-        const info = pendingDay || { number: days.length + 1, title: '', weekday: null };
-        current = { ...info, columns, parts: [], rest: null, conditions: [] };
-        days.push(current);
-        pendingDay = null;
-        continue;
+    let lastColumns = null;
+    const openDay = (info, columns) => {
+      current = { ...info, columns, parts: [], rest: null, conditions: [] };
+      days.push(current);
+      pendingDay = null;
+      return current;
+    };
+    const nextNumber = () => days.reduce((max, day) => Math.max(max, day.number), 0) + 1;
+    // Con días o tablas en el documento, el texto de antes (título, indicaciones) no son ejercicios.
+    let started = !lines || !rows.some(row => dayHeader(row) || headerColumns(row, true));
+    // Columna DÍA: abre otro día cuando cambia el texto; la misma celda en dos líneas
+    // (un PDF con la celda combinada) sigue siendo el mismo día.
+    const dayCell = (text, index) => {
+      if (text === current.dayText) return;
+      const info = dayFromCell(text);
+      if (info.number === null && !info.weekday && current.dayRow === index - 1) {
+        current.title = (current.title ? current.title + ' ' + info.title : info.title).slice(0, 40);
+      } else {
+        const fresh = !current.parts.length && !current.dayText;
+        const number = info.number ?? (fresh ? current.number : nextNumber());
+        if (fresh) Object.assign(current, { number, title: info.title, weekday: info.weekday });
+        else if (number !== current.number) {
+          const columns = current.columns;
+          current = days.find(day => day.number === number && day.columns === columns) ||
+            openDay({ number, title: info.title, weekday: info.weekday }, columns);
+        } else if (!current.title) current.title = info.title;
       }
-      if (!current) continue;
+      current.dayText = text;
+      current.dayRow = index;
+    };
+    rows.forEach((row, index) => {
+      if (!row.cells.size) return;
+      const dayText = current?.columns?.day && !row.free ? row.cells.get(current.columns.day) : '';
+      const day = dayText ? null : dayHeader(row) || (lines && row.free && row.cells.size === 1 ? weekdayDay(row.cells.values().next().value) : null);
+      if (day) {
+        if (day.number === null) day.number = nextNumber();
+        started = true;
+        pendingDay = day;
+        current = null;
+        return;
+      }
+      const columns = headerColumns(row, lines);
+      if (columns) {
+        lastColumns = columns;
+        started = true;
+        openDay(pendingDay || { number: days.length + 1, title: '', weekday: null }, columns);
+        return;
+      }
+      if (dayText) dayCell(dayText, index);
+      // Las filas de una tabla sin encabezado propio usan las columnas de la tabla anterior.
+      if (!current && lines && !row.free && lastColumns && pendingDay) openDay(pendingDay, lastColumns);
+      if (!current?.columns || (lines && row.free)) {
+        if (!lines || !started) return;
+        const text = [...row.cells.entries()].sort((a, b) => a[0] - b[0]).map(entry => entry[1]).join(' · ');
+        const info = current ? dayInfo(row) : null;
+        if (info) {
+          current.rest = info.rest || current.rest;
+          current.conditions.push(...info.notes);
+          return;
+        }
+        const virtual = lineRow(text, row.row);
+        if (!virtual) {
+          const where = current || pendingDay;
+          if (where && looksLikeExercise(text)) unread.push({ day: where.number, text });
+          return;
+        }
+        if (!current) openDay(pendingDay || { number: days.length + 1, title: '', weekday: null }, null);
+        const part = readPart(virtual, LINE_COLUMNS, warnings, current.number, context);
+        if (part) current.parts.push(part);
+        return;
+      }
       const info = row.cells.get(current.columns.name) ? null : dayInfo(row);
       if (info) {
         current.rest = info.rest || current.rest;
         current.conditions.push(...info.notes);
-        continue;
+        return;
       }
-      const part = readPart(row, current.columns, warnings, current.number);
+      const part = readPart(row, current.columns, warnings, current.number, context);
       if (part) current.parts.push(part);
+    });
+    for (const { day, text } of unread.slice(0, 8)) {
+      warnings.push('Día ' + day + ': no se entiende «' + text.slice(0, 80) + '». Escríbelo como «Press banca 4x8 RPE 8».');
     }
     const kept = [];
     const renamed = new Set();
@@ -619,7 +869,7 @@
     kept.sort((a, b) => a.number - b.number);
     const notices = [];
     if (renamed.size) {
-      notices.push('Con el nombre de la biblioteca (el del Excel queda en la nota): ' + [...renamed].join(' · ') + '.');
+      notices.push('Con el nombre de la biblioteca (el del archivo queda en la nota): ' + [...renamed].join(' · ') + '.');
     }
     if (unknown.size) notices.push('No están en la biblioteca (sin foto ni video): ' + [...unknown].join(', ') + '.');
     for (const { text, days: where } of loose.values()) {
@@ -640,6 +890,30 @@
     return schedule;
   }
 
+  // Lee las filas una vez por semana de la progresión ("7 / 7,5 / 8 / 8,5" → 4 semanas).
+  // Cada día trae `weeks`: los ejercicios de la semana 1, 2…; `weeks` (en el resultado)
+  // es cuántas semanas tiene la progresión más larga (1 si no hay).
+  function parseRoutine(rows, options = {}) {
+    const stats = { weeks: 1 };
+    const result = parseRoutineRows(rows, { ...options, week: 0, stats });
+    const total = Math.min(stats.weeks, 12);
+    for (const day of result.days) day.weeks = [day.exercises];
+    if (total < 2 || !result.days.length) return { ...result, weeks: 1 };
+    const seen = new Set(result.warnings);
+    for (let week = 1; week < total; week++) {
+      const next = parseRoutineRows(rows, { ...options, week, stats: { weeks: 1 } });
+      for (const day of result.days) {
+        day.weeks.push(next.days.find(other => other.number === day.number)?.exercises || day.exercises);
+      }
+      for (const text of next.warnings) {
+        if (seen.has(text)) continue;
+        seen.add(text);
+        result.warnings.push('Semana ' + (week + 1) + ': ' + text);
+      }
+    }
+    return { ...result, weeks: total };
+  }
+
   // options.library: nombres de la biblioteca de ejercicios, para usar los mismos.
   async function parseRoutineWorkbook(buffer, options = {}) {
     const book = await readWorkbook(buffer);
@@ -648,7 +922,7 @@
     let blank = false;
     for (const sheet of ordered) {
       const rows = await book.rows(sheet);
-      const result = parseRoutineRows(rows, options);
+      const result = parseRoutine(rows, options);
       if (result.days.length) return { sheet: sheet.name, ...result };
       blank = blank || rows.some(headerColumns);
     }
@@ -661,6 +935,13 @@
   return {
     ExcelError,
     WEEKDAY_NAMES,
+    openZip,
+    decodeXml,
+    headerColumns,
+    headerField,
+    dayHeader,
+    lineRow,
+    parseRoutine,
     parseRoutineWorkbook,
     parseRoutineRows,
     normalizeReps,
