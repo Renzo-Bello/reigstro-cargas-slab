@@ -1,0 +1,84 @@
+/* Escala de esfuerzo con colores (assets/effort.js). */
+
+/* Casillas RPE/RIR de las series: neutras vacías, del color de su valor al elegir. */
+.set-sheet-effort {cursor:pointer;font:600 17px var(--font-body)!important;transition:background .3s ease,border-color .3s ease,color .3s ease}
+.set-sheet-effort.has-effort {border-color:var(--effort-line)!important;background:var(--effort-soft)!important;color:var(--effort-text)!important}
+.set-sheet-effort:not(.has-effort) {color:var(--text-dim)}
+.set-sheet-effort:focus-visible {outline:2px solid var(--gold);outline-offset:2px}
+.set-sheet-aim.has-effort {background:var(--effort-soft);color:var(--effort-text)}
+body.light-mode .set-sheet-effort.has-effort,body.light-mode .set-sheet-aim.has-effort {color:var(--effort-ink)!important}
+
+/* Hoja inferior */
+dialog.effort-sheet {position:fixed;inset:auto 0 0;width:100%;max-width:560px;max-height:100dvh;margin:auto auto 0;padding:0;border:0;background:transparent;color:var(--text);overflow:visible}
+dialog.effort-sheet::backdrop {background:rgba(0,0,0,.55);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
+.effort-sheet-body {position:relative;-webkit-user-select:none;user-select:none;padding:10px 20px calc(20px + env(safe-area-inset-bottom));border:1px solid var(--border);border-bottom:0;border-radius:26px 26px 0 0;background:#151515;box-shadow:0 -20px 50px rgba(0,0,0,.45);transition:transform .25s ease}
+.effort-grab {display:block;width:42px;height:5px;margin:0 auto 12px;border-radius:5px;background:rgba(255,255,255,.18)}
+.effort-sheet-head {display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.effort-sheet-head h2 {margin:0;color:var(--text);font:700 17px/1.3 var(--font-body);letter-spacing:-.01em}
+.effort-sheet-context {margin:3px 0 0;color:var(--text-mid);font:400 13px/1.35 var(--font-body)}
+.effort-sheet-context:empty {display:none}
+.effort-help {flex:none;min-height:34px;padding:0 12px;border:1px solid var(--border);border-radius:999px;background:transparent;color:var(--text-mid);font:600 12.5px var(--font-body);cursor:pointer}
+.effort-help[aria-expanded="true"] {border-color:rgba(201,169,110,.5);color:var(--gold)}
+.effort-help-text {margin:12px 0 0;padding:12px 14px;border-radius:14px;background:rgba(255,255,255,.04);color:var(--text-mid);font:400 13.5px/1.5 var(--font-body)}
+.effort-help-text[hidden] {display:none}
+
+/* Número grande, nombre y descripción */
+.effort-readout {display:grid;justify-items:center;gap:2px;margin:14px 0 4px;padding:14px 10px 12px;border-radius:20px;text-align:center;background:radial-gradient(70% 90% at 50% 30%,var(--effort-soft,transparent),transparent 75%);transition:background .35s ease}
+.effort-scale {color:var(--text-dim);font:600 12px var(--font-body);letter-spacing:.02em}
+.effort-number {color:var(--effort-text,var(--text-mid));font:800 68px/1 var(--font-body);letter-spacing:-.04em;font-variant-numeric:tabular-nums;transition:color .3s ease}
+.effort-title {margin:6px 0 0;color:var(--text);font:700 18px/1.25 var(--font-body)}
+.effort-detail {margin:2px 0 0;max-width:320px;color:var(--text-mid);font:400 14px/1.45 var(--font-body)}
+body.light-mode .effort-number {color:var(--effort-ink,var(--text-mid))}
+
+/* Deslizador de colores */
+.effort-slider {--effort-pad:22px;position:relative;-webkit-user-select:none;user-select:none;margin:14px 0 6px;padding:8px 0;touch-action:none;cursor:pointer;-webkit-tap-highlight-color:transparent;outline:none}
+.effort-slider.is-kbd:focus .effort-track {box-shadow:0 0 0 2px var(--dark),0 0 0 4px var(--gold)}
+.effort-track {position:relative;height:46px;border-radius:23px;box-shadow:inset 0 1px 0 rgba(255,255,255,.18),inset 0 -2px 6px rgba(0,0,0,.18)}
+.effort-tick {position:absolute;top:50%;transform:translate(-50%,-50%);color:rgba(255,255,255,.92);font:600 13px var(--font-body);text-shadow:0 1px 2px rgba(0,0,0,.35);pointer-events:none;transition:opacity .2s}
+.effort-tick.is-current {opacity:0}
+.effort-thumb {position:absolute;top:50%;left:var(--effort-pad);display:grid;place-items:center;width:54px;height:54px;margin:0;border:4px solid #fff;border-radius:50%;background:var(--effort-solid,#777);box-shadow:0 6px 18px rgba(0,0,0,.4);color:var(--effort-on,#fff);font:800 15px var(--font-body);transform:translate(-50%,-50%);pointer-events:none;
+  transition:left .32s cubic-bezier(.34,1.45,.64,1),background-color .25s ease,transform .2s ease}
+.effort-thumb.is-dragging {transition:background-color .15s ease;transform:translate(-50%,-50%) scale(1.12)}
+.effort-thumb.is-empty {opacity:0;transform:translate(-50%,-50%) scale(.6)}
+.effort-hint {margin:0 0 14px;color:var(--text-dim);font:400 12.5px var(--font-body);text-align:center}
+
+.effort-sheet-actions {display:grid;grid-template-columns:auto 1fr;gap:10px}
+.effort-clear {min-height:54px;padding:0 18px;border:1px solid var(--border);border-radius:16px;background:transparent;color:var(--text-mid);font:600 14px var(--font-body);cursor:pointer}
+.effort-clear[hidden] {display:none}
+.effort-sheet-actions:has(.effort-clear[hidden]) {grid-template-columns:1fr}
+.effort-save {display:flex;align-items:center;justify-content:center;gap:8px;min-height:54px;padding:0 18px;border:0;border-radius:16px;background:var(--effort-solid,var(--gold));color:var(--effort-on,#17130D);font:700 16px var(--font-body);cursor:pointer;transition:background-color .3s ease,opacity .2s}
+.effort-save svg {width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.effort-save:disabled {background:var(--card-alt);color:var(--text-dim);text-shadow:none;cursor:default}
+.effort-save:focus-visible,.effort-clear:focus-visible,.effort-help:focus-visible {outline:2px solid var(--gold);outline-offset:2px}
+
+body.light-mode .effort-sheet-body {background:#FBF8F2;box-shadow:0 -20px 50px rgba(60,40,10,.18)}
+body.light-mode .effort-grab {background:rgba(0,0,0,.15)}
+body.light-mode .effort-help-text {background:rgba(0,0,0,.04)}
+
+/* Versión dentro de una página (Sobre RIR) */
+.effort-inline {margin:0 0 18px;padding:6px 16px 14px;border:1px solid var(--border);border-radius:20px;background:var(--card)}
+.effort-inline .effort-readout {margin:6px 0 0}
+.effort-inline .effort-number {font-size:56px}
+
+@media (prefers-reduced-motion: reduce) {
+  .effort-thumb,.effort-readout,.effort-number,.set-sheet-effort {transition:none}
+}
+
+/* Sobre RIR: cada nivel con su color; el elegido en el deslizador se resalta. */
+#view-rir .rir-guide-kicker {font:600 12.5px var(--font-body);letter-spacing:0;color:var(--gold)}
+#view-rir .rir-section-heading span {font:500 12.5px var(--font-body);letter-spacing:0;text-transform:none;color:var(--text-mid)}
+#view-rir .rir-guide-scale {overflow:hidden;border-radius:18px}
+#view-rir .rir-guide-row {position:relative;background:var(--card);transition:background-color .3s ease,transform .3s cubic-bezier(.34,1.45,.64,1)}
+#view-rir .rir-guide-row:nth-child(even),#view-rir .rir-guide-row:last-child {background:var(--card)}
+#view-rir .rir-guide-row::before {content:'';position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--effort-solid)}
+#view-rir .rir-guide-value {display:grid;place-items:center;width:46px;height:46px;border-radius:14px;background:var(--effort-soft);color:var(--effort-text);font:800 22px/1 var(--font-body)}
+#view-rir .rir-guide-value small {margin:0 0 1px;color:inherit;opacity:.75;font:700 9px var(--font-body);letter-spacing:.04em}
+#view-rir .rir-guide-row strong {font-size:14px}
+#view-rir .rir-guide-row p {font-size:12.5px;color:var(--text-mid)}
+#view-rir .rir-guide-rpe {justify-self:end;padding:5px 8px;border:1px solid var(--effort-line);border-radius:999px;color:var(--effort-text);font:700 12px var(--font-body);white-space:nowrap}
+#view-rir .rir-guide-row.is-selected {background:var(--effort-soft)}
+#view-rir .rir-guide-row {grid-template-columns:46px minmax(0,1fr) auto}
+#view-rir .rir-comparison [data-rir] span {color:var(--effort-text)}
+#view-rir .rir-comparison .is-failure span {color:var(--text)}
+#view-rir .rir-comparison span {font:700 13px var(--font-body);letter-spacing:0}
+body.light-mode #view-rir :is(.rir-guide-value,.rir-guide-rpe,.rir-comparison [data-rir] span) {color:var(--effort-ink)}

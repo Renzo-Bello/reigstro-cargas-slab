@@ -318,6 +318,41 @@ test('a set shows its type, then the coach targets above the fields the client f
   const own = c.buildSerieRow({peso: '', reps: '', rpe: ''}, 2);
   assert.equal(own.children[1].children[7].className, 'set-sheet-box set-sheet-select set-sheet-aim-select');
 });
+test('effort cells open the colored scale, start at the coach target and save the chosen value', () => {
+  const picks = [], painted = [];
+  let saves = 0;
+  const SLABEffort = {
+    pick(options) { picks.push(options); },
+    paint(node, kind, value) { painted.push([node.className, kind, value]); },
+    describe: () => ({title: 'Exigente'}),
+  };
+  const c = vm.createContext({ex: {nombre: 'Sentadilla', rirMode: false, coachEffort: 'rpe', assigned: true, series: []},
+    document: {createElement: element}, getPrevSeriesData: () => [], SLABEffort,
+    scheduleSave: () => saves++, rebuildSeriesRows() {}, showToast() {}, workSetsDone: () => false, syncAutoDone() {},
+    confirm: () => false, navigator: {}, openSetOptions: null });
+  vm.runInContext(section('      function buildSerieRow(', '      function rebuildSeriesRows('), c);
+  const set = {assigned: true, targetReps: '5', rpe: '8', peso: '', reps: '', rpeReal: ''};
+  const cells = c.buildSerieRow(set, 0).children[1].children;
+  // El objetivo del entrenador se pinta con su color; la casilla del cliente es un botón.
+  assert.deepEqual(painted[0], ['set-sheet-aim', 'rpe', '8']);
+  const effort = cells[11];
+  assert.equal(effort.className, 'set-sheet-box set-sheet-effort');
+  assert.equal(effort.textContent, '—');
+  effort.onclick();
+  assert.equal(picks[0].kind, 'rpe');
+  assert.equal(picks[0].suggest, '8');
+  assert.equal(picks[0].context, 'Serie 1 · Sentadilla');
+  picks[0].onPick('9.5');
+  assert.equal(set.rpeReal, '9.5');
+  assert.equal(effort.textContent, '9.5');
+  assert.equal(saves, 1);
+  picks[0].onPick('9.5');
+  assert.equal(saves, 1);
+  // En modo RIR la escala se abre en RIR.
+  c.ex.rirMode = true;
+  c.buildSerieRow({peso: '', reps: '', rpe: '', rpeReal: ''}, 1).children[1].children[11].onclick();
+  assert.equal(picks[1].kind, 'rir');
+});
 test('swapping a busy machine keeps the coach targets, drops the weights, and can be undone', () => {
   const c = vm.createContext({});
   vm.runInContext(section('  function emptySerie(', '\n') +

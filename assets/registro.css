@@ -1,0 +1,29 @@
+/* Registro: «Serie 1» en letra normal, filas terminadas con fondo dorado suave
+   y barra de la sesión que avanza con suavidad. */
+#view-registro .set-sheet {margin:0 -10px;padding:16px 10px;border-radius:16px;transition:background-color .4s ease}
+#view-registro .set-sheet.is-done {background:rgba(201,169,110,.07)}
+body.light-mode #view-registro .set-sheet.is-done {background:rgba(168,137,90,.09)}
+.set-sheet-num {font:700 16px/1.2 var(--font-body);letter-spacing:-.01em;text-transform:none}
+.set-sheet-type {font:600 11.5px/1.2 var(--font-body);letter-spacing:0;text-transform:none}
+.set-sheet-col,.set-sheet-rowlabel {font:500 clamp(11px,3.4cqi,12.5px)/1.2 var(--font-body);letter-spacing:0;text-transform:none}
+.set-sheet-aim {font:600 18px/1 var(--font-body);font-variant-numeric:tabular-nums}
+.set-sheet-box {font-family:var(--font-body);font-weight:600;font-variant-numeric:tabular-nums}
+.set-sheet-check {transition:background-color .25s ease,border-color .25s ease,color .25s ease}
+#journeyFill {transition:width .7s cubic-bezier(.22,1,.36,1)}
+#journeyPercent {font-variant-numeric:tabular-nums}
+#view-registro .register-series-heading h3 {font:700 16px var(--font-body);letter-spacing:-.01em;text-transform:none}
+
+/* Inicio: barra de la semana y días que aparecen con rebote. */
+.home-week-bar {height:6px;margin:4px 0 14px;overflow:hidden;border-radius:6px;background:var(--border)}
+.home-week-bar i {display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#BF9C60,#E0C48E);transform:scaleX(var(--fill,0));transform-origin:left;transition:transform .8s cubic-bezier(.22,1,.36,1)}
+.home .home-day.is-today {animation:slabTodayRing 2.8s ease-in-out infinite}
+@keyframes slabTodayRing {0%,100% {outline-color:rgba(201,169,110,.95);outline-offset:2px} 50% {outline-color:rgba(201,169,110,.35);outline-offset:4px}}
+#homeTrain > span {display:inline-block;transition:transform .3s cubic-bezier(.34,1.56,.64,1)}
+#homeTrain:hover > span {transform:translate(3px,-3px)}
+@media (prefers-reduced-motion: reduce) {
+  .home .home-day.is-today {animation:none}
+  .set-sheet,#journeyFill,.home-week-bar i {transition:none}
+}
+#homeWeekCount {color:var(--text-mid);font:600 13px var(--font-body);letter-spacing:0}
+.home .home-day strong {font:700 19px var(--font-body);font-variant-numeric:tabular-nums}
+.home .home-day > span {font:500 12px var(--font-body)}

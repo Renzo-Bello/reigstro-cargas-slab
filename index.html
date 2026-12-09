@@ -38,6 +38,7 @@
 <script src="assets/progress.js?v=dinamica-1"></script>
 <script src="assets/motion.js?v=dinamica-1"></script>
 <script src="assets/progress-overview.js?v=dinamica-1"></script>
+<script src="assets/effort.js?v=escala-1"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
@@ -3295,6 +3296,16 @@ body.light-mode .home-primary { background:#856329; color:#fff; }
     set('homeWeekTitle', activeWeek ? 'Esta semana' : 'Semana ' + (weekIndex + 1));
     set('homeWeekCount', planned ? completed + ' de ' + planned + ' sesiones' : 'Prepara tu semana');
     var host = document.getElementById('homeWeekDays'); host.replaceChildren();
+    // Barra de avance de la semana, encima de los días.
+    var bar = document.getElementById('homeWeekBar');
+    if (!bar) {
+      bar = document.createElement('div'); bar.id = 'homeWeekBar'; bar.className = 'home-week-bar'; bar.setAttribute('aria-hidden', 'true');
+      bar.appendChild(document.createElement('i'));
+      host.before(bar);
+    }
+    bar.hidden = !planned;
+    bar.firstChild.style.setProperty('--fill', planned ? Math.min(1, completed / planned) : 0);
+    homeStreak = stats.streak;
     days.forEach(function(day, index) {
       if (day.unscheduled && !day.planned) return; // fuera del horario y sin rutina
       var button = document.createElement('button');
@@ -3314,7 +3325,26 @@ body.light-mode .home-primary { background:#856329; color:#fff; }
     document.getElementById('homeTrain').onclick = function() { navigate(target); };
     document.getElementById('homeProgress').onclick = function() { window.switchTab('progreso'); };
   }
-  window.SLABHome = {render: render, metrics: metrics};
+  // Al entrar a Inicio: la barra se llena, los días aparecen con rebote y la racha cuenta.
+  var homeStreak = 0;
+  function play() {
+    if (!window.SLABMotion || !SLABMotion.allowed()) return;
+    var fill = document.querySelector('#homeWeekBar i');
+    if (fill) fill.animate([{transform: 'scaleX(0)'}, {transform: 'scaleX(' + (fill.style.getPropertyValue('--fill') || 0) + ')'}],
+      {duration: 900, delay: 200, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'backwards'});
+    Array.prototype.forEach.call(document.querySelectorAll('#homeWeekDays .home-day'), function(day, i) {
+      day.animate([{opacity: 0, transform: 'translateY(10px) scale(.92)'}, {opacity: 1, transform: 'none'}],
+        {duration: 420, delay: 160 + i * 60, easing: 'cubic-bezier(.34,1.45,.64,1)', fill: 'backwards'});
+      var mark = day.classList.contains('is-done') && day.querySelector('strong');
+      if (mark) mark.animate([{transform: 'scale(0) rotate(-30deg)'}, {transform: 'scale(1.25)'}, {transform: 'none'}],
+        {duration: 460, delay: 360 + i * 60, easing: 'cubic-bezier(.34,1.56,.64,1)', fill: 'backwards'});
+    });
+    var streak = document.getElementById('homeStreakValue');
+    if (streak && homeStreak > 0) SLABMotion.countUp(streak, homeStreak, function(v) {
+      var n = Math.round(v); return n + (n === 1 ? ' semana' : ' semanas');
+    }, {duration: 900});
+  }
+  window.SLABHome = {render: render, metrics: metrics, play: play};
 })();
 
 </script>
@@ -3459,6 +3489,8 @@ body.light-mode #journeyPercent {color:#765823;}
 <link rel="stylesheet" href="assets/motion.css?v=dinamica-1">
 <link rel="stylesheet" href="assets/progress-overview.css?v=dinamica-1">
 <link rel="stylesheet" href="assets/menu.css?v=dinamica-1">
+<link rel="stylesheet" href="assets/effort.css?v=escala-1">
+<link rel="stylesheet" href="assets/registro.css?v=escala-1">
 </head>
 <body>
 <main id="pilot-auth" aria-labelledby="pilot-auth-title">
@@ -6076,7 +6108,11 @@ body.light-mode #journeyPercent {color:#765823;}
     var message = complete ? 'Sesión completada' : progress.done + '/' + progress.total + ' ejercicios';
     if (progress.totalSets) message += ' · ' + progress.doneSets + '/' + progress.totalSets + ' series registradas';
     if (label.textContent !== message) label.textContent = message;
-    document.getElementById('journeyPercent').textContent = progress.percent + '%';
+    var percentEl = document.getElementById('journeyPercent');
+    var previousPercent = parseInt(percentEl.textContent, 10);
+    if (typeof SLABMotion !== 'undefined' && !isNaN(previousPercent) && previousPercent !== progress.percent && host.offsetParent) {
+      SLABMotion.countUp(percentEl, progress.percent, function(v) { return Math.round(v) + '%'; }, {from: previousPercent, duration: 600});
+    } else percentEl.textContent = progress.percent + '%';
     var bar = document.getElementById('journeyTrack');
     bar.setAttribute('aria-valuenow', String(progress.percent));
     document.getElementById('journeyFill').style.width = progress.percent + '%';
@@ -6657,7 +6693,7 @@ body.light-mode #journeyPercent {color:#765823;}
       modeBtns.append(btnRPE, btnRIR);
       modeBar.append(seriesTitle, modeBtns);
       card.appendChild(modeBar);
-      card.appendChild(seriesStatus);
+      // Sin contador «1 de 3 series»: cada fila ya dice «Serie 1», «Serie 2»…
 
       // ── Contenedor de filas de series (Hevy-style) ──
       var seriesContainer = document.createElement('div');
@@ -6810,7 +6846,9 @@ body.light-mode #journeyPercent {color:#765823;}
           inp.onfocus = function() { this.select(); };
           return inp;
         }
+        // RPE/RIR: una casilla del color de su valor que abre la escala deslizable.
         function makeRpeSelect(key) {
+          if (typeof SLABEffort !== 'undefined') return makeEffortButton(key);
           var sel = document.createElement('select');
           sel.className = 'set-sheet-box set-sheet-select' + (key === 'rpe' ? ' set-sheet-aim-select' : '');
           sel.setAttribute('aria-label', realScale + (key === 'rpe' ? ' objetivo' : ' real') + ' de la serie ' + number);
@@ -6833,8 +6871,44 @@ body.light-mode #journeyPercent {color:#765823;}
           sel.onchange = function() { serie[key] = this.value; scheduleSave(); };
           return sel;
         }
+        function makeEffortButton(key) {
+          var kind = ex.rirMode ? 'rir' : 'rpe';
+          var isAim = key === 'rpe';
+          var btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'set-sheet-box set-sheet-effort' + (isAim ? ' set-sheet-aim-select' : '');
+          function paintEffort(bump) {
+            var value = serie[key] || '';
+            btn.textContent = value || '—';
+            btn.setAttribute('aria-label', realScale + (isAim ? ' objetivo' : '') + ' de la serie ' + number + ': ' +
+              (value ? value + ', ' + SLABEffort.describe(kind, value).title : 'sin registrar') + '. Toca para elegir.');
+            SLABEffort.paint(btn, kind, value);
+            if (bump && typeof SLABMotion !== 'undefined' && SLABMotion.allowed()) {
+              btn.animate([{transform: 'scale(.85)'}, {transform: 'scale(1.08)'}, {transform: 'none'}], {duration: 360, easing: 'cubic-bezier(.34,1.56,.64,1)'});
+            }
+          }
+          paintEffort(false);
+          btn.onclick = function() {
+            SLABEffort.pick({
+              kind: kind,
+              value: serie[key] || '',
+              suggest: isAim ? '' : (serie.assigned ? aimEffort : serie.rpe) || '',
+              title: isAim ? realScale + ' objetivo' : '¿Qué tan dura fue? · ' + realScale,
+              context: 'Serie ' + number + (ex.nombre && ex.nombre.trim() ? ' · ' + ex.nombre.trim() : ''),
+              opener: btn,
+              onPick: function(value) {
+                if ((serie[key] || '') === value) return;
+                serie[key] = value; scheduleSave(); paintEffort(true);
+              }
+            });
+          };
+          return btn;
+        }
         // Sin pauta del entrenador, el cliente puede fijar su propio esfuerzo objetivo.
-        if (serie.assigned) aim(aimEffort, realScale + ' objetivo');
+        if (serie.assigned) {
+          var aimEffortCell = aim(aimEffort, realScale + ' objetivo');
+          if (typeof SLABEffort !== 'undefined' && aimEffort) SLABEffort.paint(aimEffortCell, ex.rirMode ? 'rir' : 'rpe', aimEffort);
+        }
         else table.appendChild(makeRpeSelect('rpe'));
 
         cell('span', 'set-sheet-rowlabel is-actual', 'Tu serie');
@@ -6905,6 +6979,13 @@ body.light-mode #journeyPercent {color:#765823;}
           if (navigator.vibrate && serie.done) navigator.vibrate(25);
           scheduleSave();
           paintSetCompletion();
+          if (typeof SLABMotion !== 'undefined' && SLABMotion.allowed()) {
+            chk.animate(serie.done
+              ? [{transform: 'scale(.72)'}, {transform: 'scale(1.14)'}, {transform: 'none'}]
+              : [{transform: 'scale(.9)'}, {transform: 'none'}], {duration: serie.done ? 420 : 200, easing: 'cubic-bezier(.34,1.56,.64,1)'});
+            if (serie.done) row.animate([{boxShadow: 'inset 0 0 0 999px rgba(201,169,110,.16)'}, {boxShadow: 'inset 0 0 0 999px rgba(201,169,110,0)'}],
+              {duration: 900, easing: 'ease-out'});
+          }
           updateSeriesProgress();
           syncAutoDone(wasAllDone);
           updateSessionJourney();
@@ -7746,6 +7827,20 @@ body.light-mode #journeyPercent {color:#765823;}
       el.appendChild(btn);
     }
   }
+  /* ── Sobre RIR: escala con colores y deslizador que resalta el nivel elegido ── */
+  var rirScaleReady = false;
+  function setupRirScale() {
+    if (rirScaleReady || !window.SLABEffort) return;
+    rirScaleReady = true;
+    var rows = document.querySelectorAll('#view-rir [data-rir]');
+    Array.prototype.forEach.call(rows, function(row) { SLABEffort.paint(row, 'rir', row.getAttribute('data-rir')); });
+    SLABEffort.slider(document.getElementById('rirLiveScale'), {kind: 'rir', value: '2', onChange: function(value) {
+      Array.prototype.forEach.call(document.querySelectorAll('#view-rir .rir-guide-row'), function(row) {
+        row.classList.toggle('is-selected', row.getAttribute('data-rir') === value);
+      });
+    }});
+  }
+
   /* ── Progreso: frase de resumen, cifras y camino de las 12 semanas ── */
   // Fecha en que toca un día del plan (según los días de entrenamiento del cliente).
   function planDateFor(month, week, day) {
@@ -8943,6 +9038,7 @@ body.light-mode #journeyPercent {color:#765823;}
       if (window.SLABMotion) SLABMotion.moveIndicator(document.querySelector('.progress-section-nav'));
     }
     if (tab === 'records') renderRecords();
+    if (tab === 'rir') setupRirScale();
     if (tab === 'rpe') rpeUpdate();
     if (tab === 'tecnica') {
       if (typeof window.bindTecnicaSearch === 'function') window.bindTecnicaSearch();
@@ -8954,6 +9050,7 @@ body.light-mode #journeyPercent {color:#765823;}
     window.scrollTo({top: scrollTop, left: 0, behavior: 'instant'});
     if (changedTab && window.SLABMotion) {
       if (!scrollTop) SLABMotion.enter(activeView, {step: 55});
+      if (tab === 'inicio' && window.SLABHome && SLABHome.play) SLABHome.play();
       requestAnimationFrame(function() { SLABMotion.revealOnScroll(activeView); });
     } else if (changedTab && !scrollTop) slabReveal(activeView);
     return true;
@@ -10522,25 +10619,26 @@ body.light-mode #journeyPercent {color:#765823;}
   ═══════════════════════════════════════ -->
   <div id="view-rir" class="panel" style="display:none;">
     <a class="rir-video-card" href="https://youtube.com/shorts/DDsx0NaF9gE" target="_blank" rel="noopener noreferrer" aria-label="Ver explicación de RIR de @rennzolifts en YouTube, abre en otra pestaña">
-      <span class="rir-video-top"><span class="rir-guide-kicker">LA GUÍA DE TU COACH</span><span class="rir-info-badge">INFO</span></span>
+      <span class="rir-video-top"><span class="rir-guide-kicker">La guía de tu coach</span></span>
       <span class="rir-video-title">RIR: mide la intensidad<br><em>de tu serie.</em></span>
       <span class="rir-video-bottom"><span class="rir-video-play" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></span><span><strong>Haz clic para ver el video explicativo</strong><small>@rennzolifts · YouTube</small></span><span class="rir-video-arrow" aria-hidden="true">↗</span></span>
     </a>
 
     <section class="rir-guide-intro" aria-labelledby="rir-guide-heading">
-      <span class="rir-guide-kicker">ENTRENA CON CRITERIO</span>
+      <span class="rir-guide-kicker">Entrena con criterio</span>
       <h2 id="rir-guide-heading">¿Qué es el RIR?</h2>
       <p>RIR significa <strong>repeticiones en reserva</strong>: cuántas repeticiones más podrías hacer al terminar una serie <strong>sin perder el rango, el control ni la técnica que pide el ejercicio</strong>. No cuentes repeticiones que solo saldrían con impulso, rebotes o acortando el recorrido.</p>
     </section>
 
     <section aria-labelledby="rir-scale-heading">
-      <div class="rir-section-heading"><h3 id="rir-scale-heading">Tu escala de esfuerzo</h3><span>RIR 4 → 0</span></div>
+      <div class="rir-section-heading"><h3 id="rir-scale-heading">Tu escala de esfuerzo</h3><span>Desliza para probarla</span></div>
+      <div id="rirLiveScale" class="rir-live-scale"></div>
       <div class="rir-guide-scale">
-        <div class="rir-guide-row"><span class="rir-guide-value"><small>RIR</small>4</span><div><strong>4 repeticiones en reserva</strong><p>Podrías completar 4 repeticiones más con la misma técnica.</p></div><span class="rir-guide-rpe">RPE 6</span></div>
-        <div class="rir-guide-row"><span class="rir-guide-value"><small>RIR</small>3</span><div><strong>3 repeticiones en reserva</strong><p>Podrías completar 3 repeticiones más con la misma técnica.</p></div><span class="rir-guide-rpe">RPE 7</span></div>
-        <div class="rir-guide-row"><span class="rir-guide-value"><small>RIR</small>2</span><div><strong>2 repeticiones en reserva</strong><p>Podrías completar 2 repeticiones más con la misma técnica.</p></div><span class="rir-guide-rpe">RPE 8</span></div>
-        <div class="rir-guide-row"><span class="rir-guide-value"><small>RIR</small>1</span><div><strong>1 repetición en reserva</strong><p>Te quedaría 1 repetición más con la misma técnica.</p></div><span class="rir-guide-rpe">RPE 9</span></div>
-        <div class="rir-guide-row"><span class="rir-guide-value"><small>RIR</small>0</span><div><strong>0 repeticiones en reserva</strong><p>Has completado la última repetición que estimas posible con buena técnica.</p></div><span class="rir-guide-rpe">RPE 10</span></div>
+        <div class="rir-guide-row" data-rir="4"><span class="rir-guide-value"><small>RIR</small>4</span><div><strong>4 repeticiones en reserva</strong><p>Podrías completar 4 repeticiones más con la misma técnica.</p></div><span class="rir-guide-rpe">RPE 6</span></div>
+        <div class="rir-guide-row" data-rir="3"><span class="rir-guide-value"><small>RIR</small>3</span><div><strong>3 repeticiones en reserva</strong><p>Podrías completar 3 repeticiones más con la misma técnica.</p></div><span class="rir-guide-rpe">RPE 7</span></div>
+        <div class="rir-guide-row" data-rir="2"><span class="rir-guide-value"><small>RIR</small>2</span><div><strong>2 repeticiones en reserva</strong><p>Podrías completar 2 repeticiones más con la misma técnica.</p></div><span class="rir-guide-rpe">RPE 8</span></div>
+        <div class="rir-guide-row" data-rir="1"><span class="rir-guide-value"><small>RIR</small>1</span><div><strong>1 repetición en reserva</strong><p>Te quedaría 1 repetición más con la misma técnica.</p></div><span class="rir-guide-rpe">RPE 9</span></div>
+        <div class="rir-guide-row" data-rir="0"><span class="rir-guide-value"><small>RIR</small>0</span><div><strong>0 repeticiones en reserva</strong><p>Has completado la última repetición que estimas posible con buena técnica.</p></div><span class="rir-guide-rpe">RPE 10</span></div>
       </div>
       <p class="rir-scale-note">En esta escala, <strong>RPE = 10 − RIR</strong>: a menor RIR, más cerca estás del límite de repeticiones que podrías completar con buena técnica.</p>
     </section>
@@ -10566,11 +10664,11 @@ body.light-mode #journeyPercent {color:#765823;}
     </aside>
 
     <section class="rir-distinction" aria-labelledby="rir-zero-heading">
-      <span class="rir-guide-kicker">LA DIFERENCIA IMPORTANTE</span>
+      <span class="rir-guide-kicker">La diferencia importante</span>
       <h3 id="rir-zero-heading">RIR 0 no exige fallar una repetición</h3>
       <div class="rir-comparison">
-        <div><span>RIR 0</span><p>Terminas la última repetición que puedes completar con la técnica prevista. Estimas que no queda otra repetición limpia.</p></div>
-        <div><span>FALLO</span><p>Intentas la siguiente repetición y no consigues completarla. No necesitas hacer ese intento para registrar RIR 0.</p></div>
+        <div data-rir="0"><span>RIR 0</span><p>Terminas la última repetición que puedes completar con la técnica prevista. Estimas que no queda otra repetición limpia.</p></div>
+        <div class="is-failure"><span>Fallo</span><p>Intentas la siguiente repetición y no consigues completarla. No necesitas hacer ese intento para registrar RIR 0.</p></div>
       </div>
     </section>
 
