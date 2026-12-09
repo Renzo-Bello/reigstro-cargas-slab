@@ -138,7 +138,7 @@
     busy=true;el('weightSave').disabled=true;
     try {
       if(!await adapter.set(KEY,next)) throw new Error('No se pudo guardar. Inténtalo nuevamente.');
-      entries=next;render();message(success);
+      entries=next;render();message(success);document.dispatchEvent(new CustomEvent('slab:weights'));
       if(entries.length) await adapter.onWeight(entries[entries.length-1].weight);
       return true;
     } catch(e) {message(e.message);return false;}

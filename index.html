@@ -35,7 +35,9 @@
 <title>Registro de Entrenamientos | SLAB</title>
 <link rel="stylesheet" href="assets/progress.css?v=20261125-progress-tabs">
 
-<script src="assets/progress.js?v=20261125-achievements"></script>
+<script src="assets/progress.js?v=dinamica-1"></script>
+<script src="assets/motion.js?v=dinamica-1"></script>
+<script src="assets/progress-overview.js?v=dinamica-1"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
@@ -3410,7 +3412,7 @@ body.light-mode .home-primary { background:#856329; color:#fff; }
 body.light-mode #journeyPercent {color:#765823;}
 @media(prefers-reduced-motion:reduce) {#journeyFill,#journeyNext {transition:none;}}
 </style>
-<link rel="stylesheet" href="assets/app-enhancements.css?v=interfaz-1">
+<link rel="stylesheet" href="assets/app-enhancements.css?v=dinamica-1">
 <link rel="stylesheet" href="pilot/browser.css?v=excel-ingles-1">
 <style>
 .home .home-nutrition {margin-top:18px;}
@@ -3454,6 +3456,9 @@ body.light-mode #journeyPercent {color:#765823;}
   #tecnicaDetailModal .tecnica-detail-img-wrap {height:28vh;min-height:0}
 }
 </style>
+<link rel="stylesheet" href="assets/motion.css?v=dinamica-1">
+<link rel="stylesheet" href="assets/progress-overview.css?v=dinamica-1">
+<link rel="stylesheet" href="assets/menu.css?v=dinamica-1">
 </head>
 <body>
 <main id="pilot-auth" aria-labelledby="pilot-auth-title">
@@ -3736,75 +3741,63 @@ body.light-mode #journeyPercent {color:#765823;}
   <div id="drawer-overlay"></div>
 
   <!-- DRAWER PANEL -->
-  <div id="drawer" inert role="dialog" aria-modal="true" aria-label="Menú principal">
-    <div class="drawer-head">
-      <div>
-        <div class="drawer-logo">StrengthLab</div>
-        <div class="drawer-sub">by @rennzolifts</div>
+  <div id="drawer" inert role="dialog" aria-modal="true" aria-labelledby="drawerName">
+    <div class="drawer-scroll">
+    <header class="drawer-head">
+      <span class="drawer-avatar" id="drawerAvatar" aria-hidden="true">S</span>
+      <div class="drawer-who">
+        <strong id="drawerName">StrengthLab</strong>
+        <span id="drawerContext">Menú</span>
       </div>
-    </div>
-    <nav class="drawer-nav">
-      <button class="drawer-item" data-drawer-tab="tab-inicio"><span class="drawer-icon" aria-hidden="true">⌂</span><span class="drawer-item-label">Inicio</span></button>
-      <button class="drawer-item" data-drawer-tab="tab-registro">
-        <span class="drawer-icon">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg>
-        </span>
-        <span class="drawer-item-label">Registro</span>
+      <button type="button" class="drawer-close" id="drawerClose" aria-label="Cerrar menú"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    </header>
+    <section class="drawer-week" id="drawerWeek" hidden aria-labelledby="drawerWeekLabel">
+      <div class="drawer-week-top"><span id="drawerWeekLabel">Esta semana</span><strong id="drawerWeekCount"></strong></div>
+      <div class="drawer-week-bar" aria-hidden="true"><i id="drawerWeekBar"></i></div>
+      <button type="button" class="drawer-week-go" data-drawer-go="tab-registro">Ir a entrenar<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+    </section>
+    <nav class="drawer-nav" aria-label="Secciones de la app">
+      <p class="drawer-group">Entrenar</p>
+      <button type="button" class="drawer-item" data-drawer-tab="tab-inicio">
+        <span class="drawer-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-6v-7h-4v7H4a1 1 0 0 1-1-1z"/></svg></span>
+        <span class="drawer-item-text"><span class="drawer-item-label">Inicio</span><small>Tu día y lo que viene</small></span>
       </button>
-      <button class="drawer-item" data-drawer-tab="tab-progreso">
-        <span class="drawer-icon">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg>
-        </span>
-        <span class="drawer-item-label">Progreso</span>
+      <button type="button" class="drawer-item" data-drawer-tab="tab-registro">
+        <span class="drawer-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg></span>
+        <span class="drawer-item-text"><span class="drawer-item-label">Registro</span><small>Anota series, pesos y RIR</small></span>
       </button>
-      <button class="drawer-item" data-drawer-tab="tab-rir">
-        <span class="drawer-icon">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg>
-        </span>
-        <span class="drawer-item-label">Sobre RIR</span>
-        <span class="drawer-badge">INFO</span>
+      <button type="button" class="drawer-item" data-drawer-tab="tab-progreso">
+        <span class="drawer-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg></span>
+        <span class="drawer-item-text"><span class="drawer-item-label">Progreso</span><small>Peso, fuerza y logros</small></span>
       </button>
-      <div class="drawer-divider"></div>
-      <button class="drawer-item" data-drawer-tab="tab-rpe">
-        <span class="drawer-icon">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
-        </span>
-        <span class="drawer-item-label">Calcular RPE</span>
+      <button type="button" class="drawer-item" data-drawer-tab="tab-records">
+        <span class="drawer-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="6"/><path d="M15.477 12.89L17 22l-5-3-5 3 1.523-9.11"/></svg></span>
+        <span class="drawer-item-text"><span class="drawer-item-label">Récords</span><small>Tus mejores marcas</small></span>
       </button>
-      <button class="drawer-item" data-drawer-tab="tab-orm">
-        <span class="drawer-icon">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8h1a4 4 0 010 8h-1"/><path d="M2 8h16v9a4 4 0 01-4 4H6a4 4 0 01-4-4V8z"/><line x1="6" y1="1" x2="6" y2="4"/><line x1="10" y1="1" x2="10" y2="4"/><line x1="14" y1="1" x2="14" y2="4"/></svg>
-        </span>
-        <span class="drawer-item-label">Calcular 1RM</span>
+      <p class="drawer-group">Herramientas</p>
+      <button type="button" class="drawer-item" data-drawer-tab="tab-tecnica">
+        <span class="drawer-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polygon points="10,8 16,12 10,16" fill="currentColor" stroke="none"/></svg></span>
+        <span class="drawer-item-text"><span class="drawer-item-label">Técnica</span><small>Videos de cada ejercicio</small></span>
       </button>
-      <button class="drawer-item" data-drawer-tab="tab-tecnica">
-        <span class="drawer-icon">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polygon points="10,8 16,12 10,16" fill="currentColor" stroke="none"/></svg>
-        </span>
-        <span class="drawer-item-label">Técnica</span>
-        <span class="drawer-badge">VIDEOS</span>
+      <button type="button" class="drawer-item" data-drawer-tab="tab-rpe">
+        <span class="drawer-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg></span>
+        <span class="drawer-item-text"><span class="drawer-item-label">Calcular RPE</span><small>Qué tan dura fue una serie</small></span>
       </button>
-      <button class="drawer-item" data-drawer-tab="tab-recursos">
-        <span class="drawer-icon">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 016.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 014 19.5v-15A2.5 2.5 0 016.5 2z"/></svg>
-        </span>
-        <span class="drawer-item-label">Recursos</span>
+      <button type="button" class="drawer-item" data-drawer-tab="tab-orm">
+        <span class="drawer-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8h1a4 4 0 010 8h-1"/><path d="M2 8h16v9a4 4 0 01-4 4H6a4 4 0 01-4-4V8z"/><line x1="6" y1="1" x2="6" y2="4"/><line x1="10" y1="1" x2="10" y2="4"/><line x1="14" y1="1" x2="14" y2="4"/></svg></span>
+        <span class="drawer-item-text"><span class="drawer-item-label">Calcular 1RM</span><small>Tu máximo estimado</small></span>
       </button>
-      <button class="drawer-item" data-drawer-tab="tab-records">
-        <span class="drawer-icon">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="6"/><path d="M15.477 12.89L17 22l-5-3-5 3 1.523-9.11"/></svg>
-        </span>
-        <span class="drawer-item-label">Récords</span>
-        <span class="drawer-badge">PR</span>
+      <button type="button" class="drawer-item" data-drawer-tab="tab-rir">
+        <span class="drawer-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg></span>
+        <span class="drawer-item-text"><span class="drawer-item-label">Sobre RIR</span><small>Cómo medir el esfuerzo</small></span>
+      </button>
+      <button type="button" class="drawer-item" data-drawer-tab="tab-recursos">
+        <span class="drawer-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 016.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 014 19.5v-15A2.5 2.5 0 016.5 2z"/></svg></span>
+        <span class="drawer-item-text"><span class="drawer-item-label">Recursos</span><small>Guías y lecturas</small></span>
       </button>
     </nav>
-    <a class="drawer-help-link" href="https://wa.me/56957528873?text=%C2%BFAlgo%20no%20calza%20en%20StrengthLab%3F%20Hola%20Renzo%2C%20%C2%BFme%20ayudas%3F" target="_blank" rel="noopener noreferrer" aria-label="¿Algo no calza? Escríbele a Renzo por WhatsApp">
-      <span class="drawer-help-icon" aria-hidden="true">
-        <svg width="21" height="21" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20.52 3.48A11.86 11.86 0 0 0 12.08 0C5.5 0 .15 5.35.15 11.93c0 2.1.55 4.15 1.6 5.96L.06 24l6.27-1.64a11.9 11.9 0 0 0 5.75 1.47h.01c6.58 0 11.93-5.35 11.93-11.93 0-3.19-1.24-6.19-3.5-8.42ZM12.09 21.8h-.01a9.88 9.88 0 0 1-5.03-1.37l-.36-.21-3.72.97.99-3.63-.23-.37a9.85 9.85 0 0 1-1.51-5.26c0-5.45 4.44-9.89 9.9-9.89 2.64 0 5.13 1.03 7 2.9a9.83 9.83 0 0 1 2.9 7c0 5.46-4.44 9.9-9.9 9.9Zm5.43-7.41c-.3-.15-1.75-.86-2.02-.96-.27-.1-.46-.15-.65.15-.2.3-.76.96-.93 1.15-.17.2-.34.22-.64.08-.3-.15-1.25-.46-2.38-1.47-.88-.78-1.48-1.75-1.65-2.05-.17-.3-.02-.46.13-.61.13-.13.3-.34.44-.51.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.51-.08-.15-.66-1.59-.9-2.18-.24-.57-.48-.5-.65-.5h-.55c-.2 0-.51.08-.78.37-.27.3-1.02 1-1.02 2.44s1.05 2.83 1.2 3.02c.15.2 2.06 3.14 4.99 4.4.7.3 1.24.48 1.67.61.7.22 1.33.19 1.83.12.56-.09 1.75-.72 2-1.42.24-.69.24-1.29.17-1.42-.08-.12-.27-.2-.56-.35Z"/></svg>
-      </span>
-      <span class="drawer-help-copy"><strong>¿Algo no calza?</strong><span>Escríbele a Renzo por WhatsApp</span></span>
-      <span class="drawer-help-arrow" aria-hidden="true">↗</span>
-    </a>
+    <section class="drawer-settings" aria-labelledby="drawerSettingsTitle">
+      <p class="drawer-group" id="drawerSettingsTitle">Ajustes</p>
     <div class="drawer-theme-row" id="workoutNoticeRow" hidden>
       <div class="drawer-theme-label">
         <span class="drawer-icon" aria-hidden="true">
@@ -3817,12 +3810,19 @@ body.light-mode #journeyPercent {color:#765823;}
     <p class="drawer-note" id="workoutNoticeHint" hidden>Para ver tu rutina en las notificaciones mientras entrenas, añade la app a tu pantalla de inicio (Compartir → «Añadir a pantalla de inicio») y ábrela desde ahí.</p>
     <div class="drawer-theme-row">
       <div class="drawer-theme-label">
-        <span class="drawer-icon" id="themeIcon">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/></svg>
-        </span>
+        <span class="drawer-icon" id="themeIcon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/></svg></span>
         <span id="themeLabel">Modo oscuro</span>
       </div>
-      <div class="theme-toggle" id="themeToggle" role="switch" aria-checked="false" tabindex="0"></div>
+      <div class="theme-toggle" id="themeToggle" role="switch" aria-checked="true" aria-labelledby="themeLabel" tabindex="0"></div>
+    </div>
+    </section>
+    <a class="drawer-help-link" href="https://wa.me/56957528873?text=%C2%BFAlgo%20no%20calza%20en%20StrengthLab%3F%20Hola%20Renzo%2C%20%C2%BFme%20ayudas%3F" target="_blank" rel="noopener noreferrer" aria-label="¿Algo no calza? Escríbele a Renzo por WhatsApp">
+      <span class="drawer-help-icon" aria-hidden="true">
+        <svg width="21" height="21" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20.52 3.48A11.86 11.86 0 0 0 12.08 0C5.5 0 .15 5.35.15 11.93c0 2.1.55 4.15 1.6 5.96L.06 24l6.27-1.64a11.9 11.9 0 0 0 5.75 1.47h.01c6.58 0 11.93-5.35 11.93-11.93 0-3.19-1.24-6.19-3.5-8.42ZM12.09 21.8h-.01a9.88 9.88 0 0 1-5.03-1.37l-.36-.21-3.72.97.99-3.63-.23-.37a9.85 9.85 0 0 1-1.51-5.26c0-5.45 4.44-9.89 9.9-9.89 2.64 0 5.13 1.03 7 2.9a9.83 9.83 0 0 1 2.9 7c0 5.46-4.44 9.9-9.9 9.9Zm5.43-7.41c-.3-.15-1.75-.86-2.02-.96-.27-.1-.46-.15-.65.15-.2.3-.76.96-.93 1.15-.17.2-.34.22-.64.08-.3-.15-1.25-.46-2.38-1.47-.88-.78-1.48-1.75-1.65-2.05-.17-.3-.02-.46.13-.61.13-.13.3-.34.44-.51.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.51-.08-.15-.66-1.59-.9-2.18-.24-.57-.48-.5-.65-.5h-.55c-.2 0-.51.08-.78.37-.27.3-1.02 1-1.02 2.44s1.05 2.83 1.2 3.02c.15.2 2.06 3.14 4.99 4.4.7.3 1.24.48 1.67.61.7.22 1.33.19 1.83.12.56-.09 1.75-.72 2-1.42.24-.69.24-1.29.17-1.42-.08-.12-.27-.2-.56-.35Z"/></svg>
+      </span>
+      <span class="drawer-help-copy"><strong>¿Algo no calza?</strong><span>Escríbele a Renzo por WhatsApp</span></span>
+      <span class="drawer-help-arrow" aria-hidden="true">↗</span>
+    </a>
     </div>
   </div>
 
@@ -3932,30 +3932,46 @@ body.light-mode #journeyPercent {color:#765823;}
   </div>
 
   <div id="view-progreso" class="panel" style="display:none;">
-    <header class="progress-intro"><div class="progress-eyebrow">STRENGTHLAB / TU EVOLUCIÓN</div><h2>Tu progreso, en orden.</h2><p>Revisa tus sesiones, marcas y tendencias del período seleccionado.</p></header>
-    <div class="quarter-bar"><label>Trimestre <select data-quarter-select aria-label="Trimestre de entrenamiento" disabled><option value="1">1</option><option value="2">2</option><option value="3">3</option></select></label></div>
+    <header class="progress-head">
+      <div class="progress-head-copy"><p class="progress-week" id="progressWeekLabel">Trimestre 1</p><h2>Tu progreso</h2></div>
+      <div class="progress-head-tools">
+        <label class="progress-quarter"><span>Trimestre</span><select data-quarter-select aria-label="Trimestre de entrenamiento" disabled><option value="1">1</option><option value="2">2</option><option value="3">3</option></select></label>
+        <button type="button" id="progress-tab-datos" class="progress-data-btn" aria-controls="progress-section-datos" aria-pressed="false" data-progress-tab="progress-section-datos"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/><circle cx="18" cy="18" r="2"/></svg>Datos</button>
+      </div>
+    </header>
     <nav class="progress-section-nav" role="tablist" aria-label="Secciones de progreso">
-      <button type="button" id="progress-tab-registro" role="tab" aria-selected="true" aria-controls="progress-section-resumen" class="is-active" data-progress-tab="progress-section-resumen">Registro</button>
+      <span class="progress-tabs-indicator" aria-hidden="true"></span>
+      <button type="button" id="progress-tab-registro" role="tab" aria-selected="true" aria-controls="progress-section-resumen" class="is-active" data-progress-tab="progress-section-resumen">Resumen</button>
       <button type="button" id="progress-tab-cuerpo" role="tab" aria-selected="false" aria-controls="progress-section-cuerpo" data-progress-tab="progress-section-cuerpo" tabindex="-1">Cuerpo</button>
       <button type="button" id="progress-tab-fuerza" role="tab" aria-selected="false" aria-controls="progress-section-fuerza" data-progress-tab="progress-section-fuerza" tabindex="-1">Fuerza</button>
       <button type="button" id="progress-tab-logros" role="tab" aria-selected="false" aria-controls="progress-section-logros" data-progress-tab="progress-section-logros" tabindex="-1">Logros</button>
-      <button type="button" id="progress-tab-datos" role="tab" aria-selected="false" aria-controls="progress-section-datos" data-progress-tab="progress-section-datos" tabindex="-1">Datos</button>
     </nav>
 
-    <section id="progress-section-resumen" class="progress-section-group" data-progress-panel role="tabpanel" aria-labelledby="progress-tab-registro" tabindex="0" aria-label="Resumen entrenamientos">
+    <section id="progress-section-resumen" class="progress-section-group" data-progress-panel role="tabpanel" aria-labelledby="progress-tab-registro" tabindex="0">
+    <section class="progress-story" aria-labelledby="progressStoryTitle">
+      <p class="progress-story-label" id="progressStoryTitle">En resumen</p>
+      <p class="progress-story-text" id="progressStoryText"></p>
+    </section>
+    <div class="progress-kpis" id="progressKpis" aria-live="polite"></div>
+    <section class="progress-path" aria-labelledby="progressPathTitle">
+      <div class="progress-path-head"><h3 id="progressPathTitle">Tu camino</h3><span id="progressPathWeek"></span></div>
+      <div class="progress-path-track" id="progressPathTrack"></div>
+      <div class="progress-path-months" id="progressPathMonths"></div>
+      <p class="progress-path-phase" id="progressPathPhase"></p>
+      <div class="progress-milestone" id="progressMilestone" hidden></div>
+    </section>
     <section class="progress-overview" aria-labelledby="progressOverviewTitle">
-      <div class="progress-block-heading"><div><div class="insight-kicker">RESUMEN DEL PERÍODO</div><h3 id="progressOverviewTitle">Resumen entrenamientos</h3></div><span class="progress-block-tag">Mes seleccionado</span></div>
+      <div class="progress-block-heading"><div><h3 id="progressOverviewTitle">Sesiones por semana</h3><p>Completadas de las planificadas, por mes.</p></div></div>
       <div class="month-pills" id="monthPillsProgress"></div>
-      <div class="week-summary-heading"><h4>Sesiones por semana</h4><span>Completadas / planificadas</span></div>
       <div class="week-summary" id="weekSummary"></div>
       
     </section>
-    <section class="progress-history" aria-labelledby="progressHistoryTitle"><div class="progress-block-heading"><div><div class="insight-kicker">REGISTRO</div><h3 id="progressHistoryTitle">Detalle semanal</h3><p>Abre una semana para revisar ejercicios, series y esfuerzo.</p></div></div><div class="progress-section" id="progressContent"></div></section>
+    <section class="progress-history" aria-labelledby="progressHistoryTitle"><div class="progress-block-heading"><div><h3 id="progressHistoryTitle">Detalle semanal</h3><p>Abre una semana para revisar ejercicios, series y esfuerzo.</p></div></div><div class="progress-section" id="progressContent"></div></section>
     </section>
 
-    <section id="progress-section-cuerpo" class="progress-section-group progress-body-section" data-progress-panel role="tabpanel" aria-labelledby="progress-tab-cuerpo" tabindex="0" hidden><div class="progress-block-heading"><div><div class="insight-kicker">COMPOSICIÓN CORPORAL</div><h3 id="progressBodyTitle">Cuerpo</h3><p>Registra tu peso y revisa su evolución en el tiempo.</p></div></div>
+    <section id="progress-section-cuerpo" class="progress-section-group progress-body-section" data-progress-panel role="tabpanel" aria-labelledby="progress-tab-cuerpo" tabindex="0" hidden><div class="progress-block-heading"><div><h3 id="progressBodyTitle">Cuerpo</h3><p>Registra tu peso y revisa su evolución en el tiempo.</p></div></div>
       <section class="insight-card insight-featured" aria-labelledby="weightTitle">
-      <div class="insight-heading"><div><div class="insight-kicker">TENDENCIA DEL PESO</div><h3 id="weightTitle">Evolución de peso corporal</h3></div><span class="insight-index" aria-hidden="true">01</span></div>
+      <div class="insight-heading"><div><h3 id="weightTitle">Evolución de peso corporal</h3></div></div>
       <div class="insight-toolbar"><span style="font-size:11px;color:var(--text-mid)">Historial personal · Todos los trimestres</span><div class="insight-segments" id="weightRange" aria-label="Período del peso"><button type="button" data-range="30" aria-pressed="false">30 días</button><button type="button" class="active" data-range="all" aria-pressed="true">Todo</button></div></div>
       <div class="insight-stats" aria-live="polite"><div class="insight-stat"><small id="weightLastDate">Último registro</small><strong><span id="weightLatest">—</span><em>kg</em></strong></div><div class="insight-stat"><small>Primer registro</small><strong><span id="weightInitial">—</span><em>kg</em></strong></div><div class="insight-stat"><small>Cambio del período</small><strong><span id="weightChange">—</span><em>kg</em></strong></div></div>
       <div id="weightGraph" hidden></div><div id="weightEmpty" class="insight-empty"><strong>Un registro. Un punto de partida.</strong>Guarda tu peso para empezar la curva de evolución.<br>Si elegiste 30 días, prueba también la vista «Todo».</div>
@@ -3966,10 +3982,10 @@ body.light-mode #journeyPercent {color:#765823;}
       </section>
     </section>
 
-    <section id="progress-section-fuerza" class="progress-section-group progress-analytics" data-progress-panel role="tabpanel" aria-labelledby="progress-tab-fuerza" tabindex="0" hidden><div class="progress-block-heading"><div><div class="insight-kicker">ANÁLISIS</div><h3 id="progressAnalyticsTitle">Fuerza</h3></div></div>
+    <section id="progress-section-fuerza" class="progress-section-group progress-analytics" data-progress-panel role="tabpanel" aria-labelledby="progress-tab-fuerza" tabindex="0" hidden><div class="progress-block-heading"><div><h3 id="progressAnalyticsTitle">Fuerza</h3></div></div>
     <div id="chartsSection" class="progress-chart-grid">
       <section class="insight-card insight-featured" aria-labelledby="chartCargaTitle">
-        <div class="insight-heading"><div><div class="insight-kicker">RENDIMIENTO</div><h3 id="chartCargaTitle">Evolución de carga</h3></div><span class="insight-index" aria-hidden="true">01</span></div>
+        <div class="insight-heading"><div><h3 id="chartCargaTitle">Evolución de carga</h3></div></div>
         <label class="insight-select-label" for="chartExSelect">Ejercicio</label>
         <select id="chartExSelect" class="insight-select"><option value="">Elige un ejercicio</option></select>
         <div class="insight-toolbar">
@@ -3984,13 +4000,13 @@ body.light-mode #journeyPercent {color:#765823;}
       </section>
       
 
-      <section class="insight-card" aria-labelledby="volumeTitle"><div class="insight-heading"><div><div class="insight-kicker">CONSTANCIA</div><h3 id="volumeTitle">Series completadas</h3></div><span class="insight-index" aria-hidden="true">02</span></div><div class="insight-chart" style="height:170px"><canvas id="chartVolumen" role="img" aria-label="Series completadas por semana del mes"></canvas></div><p class="insight-caption">Total de series de trabajo completadas por semana del mes seleccionado.</p></section>
-      <section class="insight-card" aria-labelledby="effortTitle"><div class="insight-heading"><div><div class="insight-kicker">INTENSIDAD</div><h3 id="effortTitle">Esfuerzo de sesión</h3></div><span class="insight-index" aria-hidden="true">03</span></div><div class="insight-chart" style="height:150px"><canvas id="chartRpe" role="img" aria-label="Promedio semanal del esfuerzo de sesión"></canvas></div><p class="insight-caption">Promedio de RPE de las sesiones registradas cada semana.</p></section>
+      <section class="insight-card" aria-labelledby="volumeTitle"><div class="insight-heading"><div><h3 id="volumeTitle">Series completadas</h3></div></div><div class="insight-chart" style="height:170px"><canvas id="chartVolumen" role="img" aria-label="Series completadas por semana del mes"></canvas></div><p class="insight-caption">Total de series de trabajo completadas por semana del mes seleccionado.</p></section>
+      <section class="insight-card" aria-labelledby="effortTitle"><div class="insight-heading"><div><h3 id="effortTitle">Esfuerzo de sesión</h3></div></div><div class="insight-chart" style="height:150px"><canvas id="chartRpe" role="img" aria-label="Promedio semanal del esfuerzo de sesión"></canvas></div><p class="insight-caption">Promedio de RPE de las sesiones registradas cada semana.</p></section>
       
     </div>
     </section>
     
-    <section id="progress-section-logros" class="progress-section-group progress-achievements-section" data-progress-panel role="tabpanel" aria-labelledby="progress-tab-logros" tabindex="0" hidden><div class="progress-block-heading"><div><div class="insight-kicker">CONSTANCIA</div><h3 id="progressAchievementsTitle">Logros</h3><p>Hitos por sesiones completadas y semanas de constancia.</p></div></div><section id="workoutAchievements" class="workout-achievements" aria-live="polite"></section></section>
+    <section id="progress-section-logros" class="progress-section-group progress-achievements-section" data-progress-panel role="tabpanel" aria-labelledby="progress-tab-logros" tabindex="0" hidden><div class="progress-block-heading"><div><h3 id="progressAchievementsTitle">Logros</h3><p>Hitos por sesiones completadas y semanas de constancia.</p></div></div><section id="workoutAchievements" class="workout-achievements" aria-live="polite"></section></section>
     <details id="progress-section-datos" class="progress-tools" data-progress-panel role="tabpanel" aria-labelledby="progress-tab-datos" tabindex="0" open hidden><summary><span>Datos</span><small>Reportes, respaldos, datos personales y configuración</small></summary><div class="progress-tools-content">
     <div class="backup-section">
       <button id="pdfReportBtn" class="backup-btn" style="background:var(--gold);color:var(--dark);border-color:var(--gold);font-weight:600;text-transform:uppercase;letter-spacing:0.5px;">Descargar reporte completo (PDF)</button>
@@ -4352,7 +4368,7 @@ body.light-mode #journeyPercent {color:#765823;}
 <script src="assets/muscle-atlas-data.js?v=20261125-atlas"></script>
 <script src="assets/exercise-muscles.js"></script>
 <script src="pilot/rutina-excel.js?v=tabla-4"></script>
-<script src="pilot/browser.js?v=excel-ingles-1"></script>
+<script src="pilot/browser.js?v=dinamica-1"></script>
 <script>
   /* ── MODAL IMAGEN EJERCICIO ── */
   window.openExImg = function(imgUrl, nombre, musculo) {
@@ -7665,17 +7681,32 @@ body.light-mode #journeyPercent {color:#765823;}
     var nav = document.querySelector('.progress-section-nav');
     if (!nav) return;
     var tabs = Array.prototype.slice.call(nav.querySelectorAll('[data-progress-tab]'));
+    // «Datos» va arriba, fuera de las pestañas: al abrirlo no queda ninguna pestaña elegida.
+    var dataButton = document.getElementById('progress-tab-datos');
+    var lastTab = tabs[0];
     function activate(tab, moveFocus) {
       var targetId = tab.getAttribute('data-progress-tab');
+      var isData = tab === dataButton;
+      if (isData && dataButton.getAttribute('aria-pressed') === 'true') tab = lastTab, targetId = tab.getAttribute('data-progress-tab'), isData = false;
+      if (!isData) lastTab = tab;
       tabs.forEach(function(item) {
         var selected = item === tab;
         item.classList.toggle('is-active', selected);
         item.setAttribute('aria-selected', selected ? 'true' : 'false');
-        item.tabIndex = selected ? 0 : -1;
+        item.tabIndex = selected || (isData && item === lastTab) ? 0 : -1;
       });
+      if (dataButton) {
+        dataButton.setAttribute('aria-pressed', isData ? 'true' : 'false');
+        dataButton.classList.toggle('is-active', isData);
+      }
+      nav.classList.toggle('is-idle', isData);
       document.querySelectorAll('[data-progress-panel]').forEach(function(panel) {
-        panel.hidden = panel.id !== targetId;
+        var show = panel.id === targetId;
+        var appearing = show && panel.hidden;
+        panel.hidden = !show;
+        if (appearing && window.SLABMotion) { SLABMotion.enter(panel); SLABMotion.revealOnScroll(panel); }
       });
+      if (window.SLABMotion) SLABMotion.moveIndicator(nav);
       if (moveFocus) tab.focus();
       if (targetId === 'progress-section-fuerza') {
         var drawCharts = function() { renderCharts(STATE.progressMonth); };
@@ -7690,6 +7721,7 @@ body.light-mode #journeyPercent {color:#765823;}
       event.preventDefault();
       activate(tab, false);
     });
+    if (dataButton) dataButton.addEventListener('click', function(event) { event.preventDefault(); activate(dataButton, false); });
     nav.addEventListener('keydown', function(event) {
       var tab = event.target.closest('[data-progress-tab]');
       if (!tab) return;
@@ -7714,9 +7746,172 @@ body.light-mode #journeyPercent {color:#765823;}
       el.appendChild(btn);
     }
   }
+  /* ── Progreso: frase de resumen, cifras y camino de las 12 semanas ── */
+  // Fecha en que toca un día del plan (según los días de entrenamiento del cliente).
+  function planDateFor(month, week, day) {
+    var weekday = trainingDays[day - 1];
+    if (!weekday) return null;
+    var date = getStartDate();
+    date.setDate(date.getDate() + ((month - 1) * 4 + week - 1) * 7 + weekday - 1);
+    return date;
+  }
+  function mondayOf(dateText) {
+    var date = new Date(dateText + 'T12:00:00');
+    date.setDate(date.getDate() - ((date.getDay() + 6) % 7));
+    return localDateString(date);
+  }
+  function kgText(value) { return Number(value).toLocaleString('es-CL', {maximumFractionDigits: 1}); }
+  function lowerFirst(text) { return /^[A-ZÁÉÍÓÚÑ][a-záéíóúñ]/.test(text) ? text.charAt(0).toLowerCase() + text.slice(1) : text; }
+  function listJoin(parts) {
+    var out = [];
+    parts.forEach(function(part, i) {
+      if (i) out.push({t: i === parts.length - 1 ? ' y ' : ', '});
+      out.push.apply(out, part);
+    });
+    return out;
+  }
+  var MONTH_NAMES_LONG = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+  var WEEKDAY_NAMES_LONG = ['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
+  function longDate(date) { return WEEKDAY_NAMES_LONG[date.getDay()] + ' ' + date.getDate() + ' de ' + MONTH_NAMES_LONG[date.getMonth()]; }
+
+  function progressOverviewData() {
+    var today = new Date(); today.setHours(0, 0, 0, 0);
+    var start = getStartDate();
+    var sinceStart = calendarDaysBetween(today, start);
+    var current = sinceStart < 0 ? -1 : Math.floor(sinceStart / 7);
+    var unlocked = quarterUnlockedMonths(STATE.quarter);
+    var weeks = [], lifts = {}, sessionsDone = 0, sessionsDue = 0, setsDone = 0;
+    for (var i = 0; i < 12; i++) {
+      var m = Math.floor(i / 4) + 1, w = i % 4 + 1, planned = 0, done = 0;
+      for (var d = 1; d <= 5; d++) {
+        var named = (STATE.data[dayKey(m, w, d)] || []).filter(function(ex) { return ex && (ex.nombre || '').trim(); });
+        if (!named.length) continue;
+        planned++;
+        var complete = dayComplete(m, w, d), date = planDateFor(m, w, d);
+        if (complete) { done++; sessionsDone++; }
+        if (complete || (date && date < today)) sessionsDue++; // hoy cuenta solo si ya la hizo
+        named.forEach(function(ex) {
+          var best = 0;
+          (ex.series || []).forEach(function(set) {
+            if (!set || !set.done || set.warmup) return;
+            setsDone++;
+            var kg = parseFloat(String(set.peso || '').replace(',', '.'));
+            if (kg > best) best = kg;
+          });
+          if (!best) return;
+          var name = ex.nombre.trim(), list = lifts[name] || (lifts[name] = []), last = list[list.length - 1];
+          if (last && last.index === i) last.kg = Math.max(last.kg, best); else list.push({index: i, kg: best});
+        });
+      }
+      weeks.push({month: m, week: w, planned: planned, done: done, locked: m > unlocked, current: i === current,
+        state: planned && done === planned ? 'done' : done ? 'partial' : planned && i < current ? 'missed' : 'empty'});
+    }
+
+    // Peso corporal: promedio por semana (lunes a domingo).
+    var entries = window.SLABProgress && SLABProgress.exportHistory ? SLABProgress.exportHistory() : [];
+    var buckets = [];
+    entries.forEach(function(entry) {
+      var monday = mondayOf(entry.date), bucket = buckets[buckets.length - 1];
+      if (!bucket || bucket.monday !== monday) buckets.push(bucket = {monday: monday, sum: 0, count: 0});
+      bucket.sum += entry.weight; bucket.count++;
+    });
+    buckets.forEach(function(b) { b.avg = Math.round(b.sum / b.count * 10) / 10; });
+    var latest = buckets[buckets.length - 1], previous = buckets[buckets.length - 2], first = buckets[0];
+
+    // El ejercicio que más subió (mejor serie de la primera y la última semana registradas).
+    var lift = null;
+    Object.keys(lifts).forEach(function(name) {
+      var list = lifts[name];
+      if (list.length < 2) return;
+      var from = list[0].kg, to = list[list.length - 1].kg, gain = (to - from) / from;
+      if (to > from && (!lift || gain > lift.gain || (gain === lift.gain && to - from > lift.to - lift.from))) {
+        lift = {name: name, from: from, to: to, gain: gain};
+      }
+    });
+
+    var story = [];
+    if (latest && first && latest !== first) {
+      var change = Math.round((latest.avg - first.avg) * 10) / 10;
+      var span = Math.max(1, Math.round(calendarDaysBetween(new Date(latest.monday + 'T12:00:00'), new Date(first.monday + 'T12:00:00')) / 7));
+      var spanText = ' en ' + span + (span === 1 ? ' semana' : ' semanas');
+      story.push(Math.abs(change) < 0.2 ? [{t: 'tu peso promedio se mantiene estable'}, {t: spanText}]
+        : [{t: 'tu peso promedio ' + (change < 0 ? 'bajó ' : 'subió ')}, {t: kgText(Math.abs(change)) + ' kg', b: true}, {t: spanText}]);
+    }
+    if (sessionsDue) {
+      story.push(sessionsDone >= sessionsDue
+        ? [{t: 'completaste '}, {t: sessionsDone === 1 ? 'tu sesión' : 'las ' + sessionsDone + ' sesiones', b: true}, {t: ' planificadas hasta hoy'}]
+        : [{t: 'completaste '}, {t: sessionsDone + ' de ' + sessionsDue, b: true}, {t: ' sesiones planificadas'}]);
+    }
+    if (lift) story.push([{t: 'en ' + lowerFirst(lift.name) + ' pasaste de ' + kgText(lift.from) + ' a '}, {t: kgText(lift.to) + ' kg', b: true}]);
+    story = story.length ? listJoin(story) : [{t: 'Cuando completes tu primera sesión, aquí verás en una frase cómo vas avanzando'}];
+    story[0].t = story[0].t.charAt(0).toUpperCase() + story[0].t.slice(1);
+    story.push({t: '.'});
+
+    var kpis = latest ? [
+      {value: latest.avg, decimals: 1, unit: 'kg', label: latest.monday === mondayOf(localDateString(today)) ? 'Promedio semana' : 'Último promedio'},
+      {value: previous ? latest.avg - previous.avg : null, decimals: 1, signed: true, label: 'vs. semana pasada'},
+      {value: latest !== first ? latest.avg - first.avg : null, decimals: 1, signed: true, label: 'Desde el inicio'},
+    ] : [
+      {value: sessionsDone, label: sessionsDone === 1 ? 'Sesión hecha' : 'Sesiones hechas'},
+      {value: setsDone, label: 'Series completadas'},
+      {value: sessionsDue ? Math.round(Math.min(sessionsDone, sessionsDue) / sessionsDue * 100) : null, unit: '%', label: 'Constancia'},
+    ];
+
+    var weekNow = current >= 0 && current < 12 ? weeks[current] : null;
+    var phase = [], milestone = null;
+    if (current < 0) {
+      phase = [{t: 'Tu plan empieza el ' + longDate(start) + '.'}];
+    } else if (current >= 12) {
+      phase = [{t: 'Terminaste las 12 semanas de este trimestre. ', b: false}, {t: sessionsDone + ' sesiones completadas.', b: true}];
+    } else {
+      var month = weekNow.month, monthWeeks = weeks.slice((month - 1) * 4, month * 4);
+      var monthPlanned = monthWeeks.reduce(function(sum, item) { return sum + item.planned; }, 0);
+      var monthDone = monthWeeks.reduce(function(sum, item) { return sum + item.done; }, 0);
+      phase = [{t: 'Mes ' + displayMonth(month) + '. ', b: true}, {t: 'Vas en la semana ' + weekNow.week + ' de 4' +
+        (monthPlanned ? ' y llevas ' + monthDone + ' de ' + monthPlanned + (monthPlanned === 1 ? ' sesión' : ' sesiones') + ' de este mes.' : '.')}];
+      var end = getStartDate(); end.setDate(end.getDate() + month * 28 - 1);
+      var left = calendarDaysBetween(end, today);
+      var when = left === 0 ? 'hoy' : left === 1 ? 'mañana' : 'en ' + left + ' días, el ' + longDate(end);
+      milestone = month < 3
+        ? {title: 'Próximo hito: cierre del Mes ' + displayMonth(month),
+           detail: 'Semana ' + month * 4 + ' · ' + when + ' · ' + (month + 1 <= unlocked
+             ? 'Después empieza el Mes ' + displayMonth(month + 1) + '.'
+             : 'Tu entrenador revisa el mes y desbloquea el Mes ' + displayMonth(month + 1) + '.')}
+        : {title: 'Próximo hito: cierre del trimestre', detail: 'Semana 12 · ' + when + '.'};
+    }
+    return {
+      quarter: STATE.quarter,
+      weekLabel: weekNow ? 'Semana ' + (current + 1) + ' de 12' : current < 0 ? 'Aún no empieza' : 'Trimestre terminado',
+      current: current, weeks: weeks, months: [1, 2, 3].map(function(m) { return {label: 'Mes ' + displayMonth(m), locked: m > unlocked}; }),
+      story: story, kpis: kpis, phase: phase, milestone: milestone,
+      week: weekNow ? {planned: weekNow.planned, done: weekNow.done} : null,
+    };
+  }
+  // El menú lateral muestra la semana actual con los mismos datos.
+  window.slabProgressSummary = function() {
+    var data = progressOverviewData();
+    return {name: getClientName(), mode: trainingMode === 'casa' ? 'Casa' : 'Gimnasio', quarter: STATE.quarter,
+      weekLabel: data.weekLabel, week: data.week};
+  };
+  function renderProgressOverview(play) {
+    if (!window.SLABOverview) return;
+    var data = progressOverviewData();
+    document.getElementById('progressWeekLabel').textContent = data.weekLabel;
+    SLABOverview.render(data, {play: play, onWeek: function(month, week) {
+      STATE.progressMonth = month;
+      renderProgress();
+      var block = document.querySelectorAll('#progressContent .prog-week-block')[week - 1];
+      if (!block) return;
+      if (!block.classList.contains('open')) block.querySelector('.prog-week-header').click();
+      block.scrollIntoView({behavior: slabMotionAllowed() ? 'smooth' : 'auto', block: 'start'});
+    }});
+  }
+  document.addEventListener('slab:weights', function() { if (activeAthleteTab === 'progreso') renderProgressOverview(false); });
+
   function renderProgress() {
     bindProgressSectionTabs();
     SLABProgress.render();
+    renderProgressOverview(false);
     renderMonthPillsProgress();
     renderStartDateConfig();
     renderClientName();
@@ -7736,9 +7931,11 @@ body.light-mode #journeyPercent {color:#765823;}
       var weekHasContent = totalDays > 0;
       var stat = document.createElement('div'); stat.className = 'stat';
       var prog = weekHasContent ? (doneDays + '/' + totalDays) : '—';
-      stat.innerHTML = '<div class="n">' + prog + '</div><div class="l">Sem ' + w + '</div>';
+      stat.innerHTML = '<div class="n">' + prog + '</div><div class="l">Semana ' + w + '</div>' +
+        '<span class="stat-bar" aria-hidden="true"><i style="--fill:' + (weekHasContent ? doneDays / totalDays : 0) + '"></i></span>';
       var weekBtn = document.createElement('button'); weekBtn.className = 'week-pdf-btn';
       weekBtn.textContent = '↓ PDF'; weekBtn.disabled = !weekHasContent;
+      weekBtn.setAttribute('aria-label', 'Descargar el PDF de la semana ' + w);
       weekBtn.onclick = (function(mm, ww) { return function() { generatePDFReport(mm, ww); }; })(month, w);
       stat.appendChild(weekBtn); summaryEl.appendChild(stat);
     }
@@ -7769,7 +7966,21 @@ body.light-mode #journeyPercent {color:#765823;}
       }
 
       var header = document.createElement('div'); header.className = 'prog-week-header';
-      header.onclick = (function(bl) { return function() { bl.classList.toggle('open'); }; })(block);
+      header.setAttribute('role', 'button'); header.tabIndex = 0; header.setAttribute('aria-expanded', 'false');
+      header.onclick = (function(bl, hd) { return function() {
+        var opening = !bl.classList.contains('open');
+        bl.classList.toggle('open', opening);
+        hd.setAttribute('aria-expanded', opening ? 'true' : 'false');
+        var weekBody = bl.querySelector('.prog-week-body');
+        // Se despliega con altura animada en vez de aparecer de golpe.
+        if (opening && weekBody && window.SLABMotion && SLABMotion.allowed()) {
+          weekBody.animate([{height: '0px', opacity: 0}, {height: weekBody.scrollHeight + 'px', opacity: 1}],
+            {duration: 320, easing: 'cubic-bezier(.22,1,.36,1)'});
+        }
+      }; })(block, header);
+      header.onkeydown = function(event) {
+        if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); this.click(); }
+      };
 
       var title = document.createElement('div'); title.className = 'prog-week-title';
       title.textContent = 'Semana ' + wb;
@@ -8725,7 +8936,12 @@ body.light-mode #journeyPercent {color:#765823;}
     activeView.style.display = '';
     var titleEl = document.getElementById('pageTitle');
     if (titleEl) titleEl.textContent = TAB_TITLES[tab] || tab.toUpperCase();
-    if (tab === 'progreso') { STATE.progressMonth = STATE.month; renderProgress(); }
+    if (tab === 'progreso') {
+      STATE.progressMonth = STATE.month;
+      renderProgress();
+      if (changedTab) renderProgressOverview(true);
+      if (window.SLABMotion) SLABMotion.moveIndicator(document.querySelector('.progress-section-nav'));
+    }
     if (tab === 'records') renderRecords();
     if (tab === 'rpe') rpeUpdate();
     if (tab === 'tecnica') {
@@ -8736,7 +8952,10 @@ body.light-mode #journeyPercent {color:#765823;}
     }
     var scrollTop = fromNavigation && changedTab ? athleteTabScroll.get(tab) || 0 : 0;
     window.scrollTo({top: scrollTop, left: 0, behavior: 'instant'});
-    if (changedTab && !scrollTop) slabReveal(activeView);
+    if (changedTab && window.SLABMotion) {
+      if (!scrollTop) SLABMotion.enter(activeView, {step: 55});
+      requestAnimationFrame(function() { SLABMotion.revealOnScroll(activeView); });
+    } else if (changedTab && !scrollTop) slabReveal(activeView);
     return true;
   };
   ['tab-inicio','tab-registro','tab-progreso','tab-records','tab-rpe','tab-orm','tab-recursos','tab-tecnica'].forEach(function(id) {
@@ -10075,10 +10294,52 @@ body.light-mode #journeyPercent {color:#765823;}
   var themeLabel  = document.getElementById('themeLabel');
   var themeIcon   = document.getElementById('themeIcon');
 
+  var scroller = drawer.querySelector('.drawer-scroll') || drawer;
+
+  // ── Encabezado y «Esta semana»: se llenan cada vez que se abre el menú ──
+  function fillDrawer() {
+    var info = null;
+    try { info = window.slabProgressSummary ? window.slabProgressSummary() : null; } catch (e) { info = null; }
+    var name = info && info.name ? info.name.trim() : '';
+    document.getElementById('drawerName').textContent = name || 'StrengthLab';
+    document.getElementById('drawerAvatar').textContent = (name || 'S').charAt(0).toUpperCase();
+    document.getElementById('drawerContext').textContent = info
+      ? info.mode + ' · Trimestre ' + info.quarter
+      : 'Tu registro de entrenamiento';
+    var card = document.getElementById('drawerWeek');
+    var week = info && info.week && info.week.planned ? info.week : null;
+    card.hidden = !week;
+    if (!week) return;
+    document.getElementById('drawerWeekLabel').textContent = info.weekLabel;
+    document.getElementById('drawerWeekCount').textContent = week.done >= week.planned
+      ? 'Semana completa'
+      : week.done + ' de ' + week.planned + (week.planned === 1 ? ' sesión' : ' sesiones');
+    var bar = document.getElementById('drawerWeekBar');
+    bar.style.transition = 'none';
+    bar.style.transform = 'scaleX(0)';
+    bar.getBoundingClientRect();
+    bar.style.transition = '';
+    bar.style.transform = 'scaleX(' + Math.min(1, week.done / week.planned) + ')';
+    card.classList.toggle('is-complete', week.done >= week.planned);
+  }
+
+  // Entrada en cascada de lo que hay en el menú (solo lo que se ve al abrir).
+  function playDrawer() {
+    if (!window.SLABMotion || !SLABMotion.allowed()) return;
+    var parts = drawer.querySelectorAll('.drawer-head, .drawer-week:not([hidden]), .drawer-group, .drawer-item, .drawer-theme-row:not([hidden]), .drawer-help-link');
+    var limit = drawer.clientHeight + 40, step = 0;
+    Array.prototype.forEach.call(parts, function(part) {
+      if (part.offsetTop - scroller.scrollTop > limit) return;
+      part.animate([{opacity: 0, transform: 'translateX(-14px)'}, {opacity: 1, transform: 'none'}],
+        {duration: 380, delay: 60 + step++ * 28, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'backwards'});
+    });
+  }
+
   // ── Abrir / cerrar drawer ──
   var _scrollY = 0;
   function openDrawer() {
     _scrollY = window.scrollY;
+    fillDrawer();
     drawer.inert = false;
     drawer.classList.add('open');
     overlay.classList.add('open');
@@ -10088,7 +10349,9 @@ body.light-mode #journeyPercent {color:#765823;}
     document.body.style.top = '-' + _scrollY + 'px';
     document.body.style.width = '100%';
     syncDrawerActive();
-    (drawer.querySelector('.active-nav') || drawer.querySelector('button')).focus();
+    scroller.scrollTop = 0;
+    playDrawer();
+    (drawer.querySelector('.drawer-item.active-nav') || drawer.querySelector('.drawer-item') || drawer.querySelector('button')).focus({preventScroll: true});
   }
   function closeDrawer() {
     if (!drawer.classList.contains('open')) return;
@@ -10109,21 +10372,44 @@ body.light-mode #journeyPercent {color:#765823;}
 
   hamburger.addEventListener('click', toggleDrawer);
   overlay.addEventListener('click', closeDrawer);
+  document.getElementById('drawerClose').addEventListener('click', closeDrawer);
   document.addEventListener('keydown', function(e) {
     if (e.key === 'Escape') closeDrawer();
   });
 
-  // ── Swipe-to-close (deslizar izquierda) ──
-  var touchStartX = 0, touchStartY = 0;
+  // ── Deslizar a la izquierda para cerrar: el menú sigue al dedo ──
+  var drag = null;
   drawer.addEventListener('touchstart', function(e) {
-    touchStartX = e.touches[0].clientX;
-    touchStartY = e.touches[0].clientY;
+    if (!drawer.classList.contains('open') || e.touches.length !== 1) return;
+    drag = {x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now(), dx: 0, active: false, cancelled: false};
   }, { passive: true });
-  drawer.addEventListener('touchend', function(e) {
-    var dx = touchStartX - e.changedTouches[0].clientX;
-    var dy = Math.abs(touchStartY - e.changedTouches[0].clientY);
-    if (dx > 60 && dx > 1.5 * dy) closeDrawer();
+  drawer.addEventListener('touchmove', function(e) {
+    if (!drag || drag.cancelled) return;
+    var dx = drag.x - e.touches[0].clientX, dy = Math.abs(drag.y - e.touches[0].clientY);
+    if (!drag.active) {
+      if (dy > 10 && dy > Math.abs(dx)) { drag.cancelled = true; return; }  // está desplazando el menú
+      if (dx < 10) return;
+      drag.active = true;
+      drawer.style.transition = 'none';
+      overlay.style.transition = 'none';
+    }
+    drag.dx = Math.max(0, dx);
+    drawer.style.transform = 'translateX(' + (-drag.dx) + 'px)';
+    overlay.style.opacity = String(Math.max(0, 1 - drag.dx / drawer.offsetWidth));
   }, { passive: true });
+  function endDrag() {
+    if (!drag) return;
+    var state = drag; drag = null;
+    if (!state.active) return;
+    var fast = state.dx / Math.max(1, Date.now() - state.t) > 0.5;
+    drawer.style.transition = '';
+    overlay.style.transition = '';
+    drawer.style.transform = '';
+    overlay.style.opacity = '';
+    if (state.dx > drawer.offsetWidth * 0.33 || (fast && state.dx > 30)) closeDrawer();
+  }
+  drawer.addEventListener('touchend', endDrag, { passive: true });
+  drawer.addEventListener('touchcancel', endDrag, { passive: true });
 
   // ── Navegar al tab desde drawer ──
   drawer.querySelectorAll('[data-drawer-tab]').forEach(function(btn) {
@@ -10138,6 +10424,15 @@ body.light-mode #journeyPercent {color:#765823;}
         switchTab(tabName, true);
       }
 
+    });
+  });
+
+  // «Ir a entrenar» lleva al registro del día.
+  drawer.querySelectorAll('[data-drawer-go]').forEach(function(btn) {
+    btn.addEventListener('click', function() {
+      var tabBtn = document.getElementById(btn.getAttribute('data-drawer-go'));
+      closeDrawer();
+      if (tabBtn) tabBtn.click();
     });
   });
 
@@ -10158,9 +10453,8 @@ body.light-mode #journeyPercent {color:#765823;}
   // ── Tema claro / oscuro ──
   function applyTheme(isLight) {
     document.body.classList.toggle('light-mode', isLight);
-    themeToggle.setAttribute('aria-checked', isLight ? 'true' : 'false');
-    themeLabel.textContent = isLight ? 'Modo claro' : 'Modo oscuro';
-    themeIcon.textContent  = isLight ? '☀️' : '🌙';
+    // El interruptor dice «Modo oscuro»: encendido mientras la app está oscura.
+    themeToggle.setAttribute('aria-checked', isLight ? 'false' : 'true');
     try { localStorage.setItem('slab_theme', isLight ? 'light' : 'dark'); } catch(e) {}
   }
   themeToggle.addEventListener('click', function() {

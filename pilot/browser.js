@@ -440,13 +440,17 @@
 
   const account = document.createElement('section');
   account.className = 'pilot-account';
+  account.setAttribute('aria-labelledby', 'pilot-account-title');
   account.innerHTML = `
+    <p class="drawer-group" id="pilot-account-title">Cuenta</p>
     <p id="pilot-account-email"></p>
     <div id="pilot-account-others" class="pilot-account-others" hidden></div>
     <p id="pilot-account-switch-status" class="pilot-menu-status" role="status"></p>
     <button type="button" id="pilot-client-password">Cambiar contraseña</button>
     <button type="button" id="pilot-client-logout">Cerrar sesión</button>`;
-  document.getElementById('drawer').append(account);
+  // Dentro del menú, antes del enlace de ayuda, para que todo se desplace junto.
+  const drawerScroll = document.querySelector('#drawer .drawer-scroll') || document.getElementById('drawer');
+  drawerScroll.insertBefore(account, drawerScroll.querySelector('.drawer-help-link'));
   const logout = document.getElementById('pilot-client-logout');
   const clientPassword = document.getElementById('pilot-client-password');
   const passwordDialog = document.createElement('dialog');

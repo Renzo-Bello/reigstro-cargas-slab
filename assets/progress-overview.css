@@ -1,0 +1,126 @@
+/* Progreso: encabezado «Semana N de 12 · Tu progreso», pestañas en una fila,
+   frase «En resumen», tres cifras y «Tu camino» (12 semanas del trimestre). */
+
+/* Fila 1: semana a la izquierda, trimestre y Datos a la derecha. Fila 2: el título. */
+#view-progreso .progress-head {display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"week tools" "title title";align-items:center;column-gap:12px;row-gap:4px;padding:18px clamp(16px,3vw,32px) 18px}
+#view-progreso .progress-head-copy {display:contents}
+#view-progreso .progress-week {grid-area:week;margin:0;color:var(--text-mid);font:500 14px/1.25 var(--font-body)}
+#view-progreso .progress-head h2 {grid-area:title;margin:0;color:var(--text);font:700 34px/1.08 var(--font-body);letter-spacing:-.035em}
+#view-progreso .progress-head-tools {grid-area:tools;display:flex;align-items:center;gap:8px}
+.progress-quarter {position:relative;display:flex;align-items:center;gap:7px;color:var(--text-mid);font:500 12px var(--font-body)}
+.progress-quarter select {min-height:40px;padding:0 28px 0 12px;border:1px solid var(--border);border-radius:12px;color:var(--text);font:600 14px var(--font-body);-webkit-appearance:none;appearance:none;cursor:pointer;
+  background:var(--card) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' fill='none' stroke='%239A9488' stroke-width='1.6' stroke-linecap='round'%3E%3Cpath d='m1 1 4 4 4-4'/%3E%3C/svg%3E") no-repeat right 11px center}
+.progress-quarter select:focus-visible,.progress-data-btn:focus-visible {outline:2px solid var(--gold);outline-offset:3px}
+.progress-quarter select:disabled {opacity:.5;cursor:wait}
+.progress-data-btn {display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 13px;border:1px solid var(--border);border-radius:12px;background:var(--card);color:var(--text-mid);font:600 13px var(--font-body);cursor:pointer;transition:color .2s,border-color .2s,background .2s}
+.progress-data-btn svg {width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
+.progress-data-btn:hover {color:var(--text);border-color:var(--border-hover)}
+.progress-data-btn.is-active {color:var(--gold);border-color:rgba(201,169,110,.55);background:var(--gold-glow)}
+@media(max-width:420px) {
+  .progress-quarter span {position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+  .progress-quarter select,.progress-data-btn {min-height:36px}
+}
+
+/* Pestañas: una fila, con una píldora dorada que se desliza a la elegida. */
+#view-progreso .progress-section-nav,
+#view-progreso .progress-section-nav[role="tablist"] {position:relative;top:auto;z-index:auto;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;
+  margin:0 clamp(14px,2.4vw,28px) 18px;padding:5px;overflow:visible;border:1px solid var(--border);border-radius:18px;background:var(--card)}
+#view-progreso .progress-section-nav [role="tab"] {position:relative;z-index:1;min-width:0;min-height:46px;padding:0 4px;border:0;border-radius:14px;background:transparent;box-shadow:none;
+  color:var(--text-mid);font:600 14px var(--font-body);letter-spacing:-.01em;transition:color .28s ease}
+#view-progreso .progress-section-nav [role="tab"]:hover,#view-progreso .progress-section-nav [role="tab"]:focus-visible {border:0;color:var(--text)}
+#view-progreso .progress-section-nav [role="tab"]:focus-visible {outline:2px solid var(--gold);outline-offset:-2px}
+#view-progreso .progress-section-nav [role="tab"].is-active,
+#view-progreso .progress-section-nav [role="tab"].is-active:hover {border:0;background:transparent;box-shadow:none;color:#17130D}
+#view-progreso .progress-section-nav:not(.has-indicator) [role="tab"].is-active {background:linear-gradient(180deg,#D4B57C,#BF9C60)}
+#view-progreso .progress-section-nav.is-idle [role="tab"].is-active {color:var(--text-mid)}
+.progress-tabs-indicator {position:absolute;top:0;left:0;z-index:0;width:0;height:0;border-radius:14px;opacity:0;pointer-events:none;
+  background:linear-gradient(180deg,#D4B57C,#BF9C60);box-shadow:0 6px 18px rgba(201,169,110,.28);
+  transition:transform .42s cubic-bezier(.34,1.25,.64,1),width .42s cubic-bezier(.34,1.25,.64,1),opacity .2s ease}
+@media(max-width:380px) {#view-progreso .progress-section-nav [role="tab"] {font-size:13px}}
+
+/* En resumen */
+.progress-story {position:relative;overflow:hidden;margin:0 0 12px;padding:20px 22px 22px;border:1px solid rgba(201,169,110,.32);border-radius:22px;
+  background:radial-gradient(120% 140% at 100% 0%,rgba(232,190,110,.2),transparent 55%),linear-gradient(150deg,#3A2C17 0%,#231A0F 100%);box-shadow:0 14px 34px rgba(0,0,0,.28)}
+.progress-story-label {margin:0 0 8px;color:rgba(245,240,232,.7);font:500 13px var(--font-body)}
+.progress-story-text {margin:0;color:#F5F0E8;font:400 19px/1.5 var(--font-body);letter-spacing:-.012em;text-wrap:pretty}
+.progress-story-text strong {color:#F1D39A;font-weight:700}
+body.light-mode .progress-story {border-color:rgba(168,137,90,.38);background:radial-gradient(120% 140% at 100% 0%,rgba(255,255,255,.55),transparent 55%),linear-gradient(150deg,#F2E2C2,#E8D2A6);box-shadow:0 10px 28px rgba(120,90,40,.12)}
+body.light-mode .progress-story-label {color:rgba(42,32,18,.62)}
+body.light-mode .progress-story-text {color:#2A2012}
+body.light-mode .progress-story-text strong {color:#7A5A22}
+
+/* Tres cifras */
+.progress-kpis {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0 0 12px}
+.progress-kpi {min-width:0;padding:16px 14px 14px;border:1px solid var(--border);border-radius:18px;background:var(--card)}
+.progress-kpi strong {display:flex;align-items:baseline;gap:3px;color:var(--text);font:700 30px/1 var(--font-body);letter-spacing:-.035em;font-variant-numeric:tabular-nums;white-space:nowrap}
+.progress-kpi em {color:var(--text-mid);font:500 12px var(--font-body);font-style:normal;letter-spacing:0}
+.progress-kpi-label {display:block;margin-top:9px;color:var(--text-mid);font:400 12.5px/1.35 var(--font-body)}
+@media(max-width:380px) {.progress-kpi {padding:14px 11px 12px}.progress-kpi strong {font-size:25px}}
+
+/* Tu camino */
+.progress-path {margin:0 0 18px;padding:18px 18px 16px;border:1px solid var(--border);border-radius:20px;background:var(--card)}
+.progress-path-head {display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:0 0 16px}
+.progress-path-head h3 {margin:0;color:var(--text);font:700 19px var(--font-body);letter-spacing:-.02em}
+.progress-path-head span {color:var(--text-mid);font:500 13px var(--font-body);white-space:nowrap}
+.progress-path-track {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding-top:6px}
+.progress-path-month {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+.progress-week-seg {position:relative;height:14px;min-height:0;padding:0;border:0;border-radius:5px;background:#272727;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.progress-week-seg::before {content:'';position:absolute;inset:0;border-radius:inherit;background:linear-gradient(90deg,#BF9C60,#D9BB82);transform:scaleX(var(--fill,0));transform-origin:left;transition:transform .6s cubic-bezier(.22,1,.36,1)}
+.progress-week-seg.is-partial::before {opacity:.8}
+.progress-week-seg.is-missed {background:rgba(196,104,92,.24)}
+.progress-week-seg.is-current {box-shadow:0 0 0 2px var(--card),0 0 0 3.5px var(--gold);animation:slabWeekPulse 2.6s ease-in-out infinite}
+.progress-week-seg.is-milestone::after {content:'';position:absolute;top:-10px;left:50%;width:5px;height:5px;margin-left:-2.5px;border-radius:50%;background:var(--gold);opacity:.85}
+.progress-week-seg:hover {filter:brightness(1.18)}
+.progress-week-seg:focus-visible {outline:2px solid var(--gold);outline-offset:3px}
+.progress-week-seg:disabled {cursor:default;filter:none}
+.progress-path-month.is-locked .progress-week-seg:not(.is-done):not(.is-partial) {background:repeating-linear-gradient(-45deg,#242424 0 4px,#1C1C1C 4px 8px);opacity:.7}
+.progress-path-months {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:9px;color:var(--text-dim);font:500 12.5px var(--font-body)}
+.progress-path-months span {text-align:center}
+.progress-path-months .is-current {color:var(--text);font-weight:700}
+.progress-path-months .is-locked::after {content:' · bloqueado';color:var(--text-dim);font-weight:400}
+.progress-path-phase {margin:14px 0 0;color:var(--text-mid);font:400 14.5px/1.55 var(--font-body)}
+.progress-path-phase strong {color:var(--gold);font-weight:700}
+.progress-milestone {display:flex;align-items:flex-start;gap:12px;margin-top:14px;padding-top:14px;border-top:1px solid var(--border)}
+.progress-milestone[hidden] {display:none}
+.progress-milestone-dot {flex:none;width:20px;height:20px;margin-top:1px;border-radius:50%;background:radial-gradient(circle,#E3C48A 0 4.5px,rgba(201,169,110,.22) 5.5px 10px)}
+.progress-milestone strong {display:block;color:#E3C48A;font:700 15px/1.35 var(--font-body)}
+.progress-milestone p {margin:4px 0 0;color:var(--text-mid);font:400 13.5px/1.5 var(--font-body)}
+body.light-mode .progress-week-seg {background:#E7E1D5}
+body.light-mode .progress-path-month.is-locked .progress-week-seg:not(.is-done):not(.is-partial) {background:repeating-linear-gradient(-45deg,#E7E1D5 0 4px,#F0EBE2 4px 8px)}
+body.light-mode .progress-milestone strong {color:#8A6A30}
+@keyframes slabWeekPulse {
+  0%,100% {box-shadow:0 0 0 2px var(--card),0 0 0 3.5px rgba(201,169,110,.95)}
+  50% {box-shadow:0 0 0 2px var(--card),0 0 0 6px rgba(201,169,110,.22)}
+}
+@media(max-width:380px) {.progress-path {padding:16px 14px 14px}.progress-path-months {font-size:11.5px}.progress-path-months .is-locked::after {content:''}}
+
+/* El resto de Progreso con la misma tipografía: títulos sin mayúsculas ni números de sección. */
+#view-progreso .progress-block-heading h3,
+#view-progreso .insight-heading h3,
+#view-progreso .progress-chart-grid .insight-heading h3,
+#view-progreso .achievement-heading h3 {font:700 19px/1.25 var(--font-body);letter-spacing:-.02em}
+#view-progreso .progress-block-heading {align-items:flex-start}
+#view-progreso .progress-block-heading p {font-size:13px}
+#view-progreso #progress-section-resumen .progress-overview,
+#view-progreso #progress-section-resumen .progress-history {border-radius:20px}
+
+/* Sesiones por semana: cuatro casillas en una fila, con barra de avance. */
+#view-progreso #progress-section-resumen .month-pills {margin:0 0 14px}
+#view-progreso #progress-section-resumen .week-summary {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:0;padding:0}
+#view-progreso #progress-section-resumen .week-summary .stat {display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0;padding:12px 4px 6px;border:1px solid var(--border)!important;border-radius:14px;background:var(--dark-2)!important;box-shadow:none!important}
+#view-progreso #progress-section-resumen .week-summary .stat .n {color:var(--text);font:700 20px/1 var(--font-body);letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+#view-progreso #progress-section-resumen .week-summary .stat .l {color:var(--text-mid);font:500 11.5px var(--font-body);letter-spacing:0;text-transform:none}
+#view-progreso #progress-section-resumen .week-pdf-btn {width:100%;min-height:30px;margin:2px 0 0;padding:0;border:0;border-top:1px solid var(--border);border-radius:0;background:none;color:var(--text-dim);font:600 11px var(--font-body);letter-spacing:0}
+#view-progreso #progress-section-resumen .week-pdf-btn:hover {color:var(--gold)}
+#view-progreso .week-summary .stat-bar {display:block;width:calc(100% - 16px);height:4px;overflow:hidden;border-radius:4px;background:var(--border)}
+#view-progreso .week-summary .stat-bar i {display:block;height:100%;border-radius:inherit;background:var(--gold);transform:scaleX(var(--fill,0));transform-origin:left;transition:transform .7s cubic-bezier(.22,1,.36,1)}
+
+/* Detalle semanal: títulos legibles en vez de etiquetas en mayúsculas. */
+#view-progreso .prog-week-header {min-height:56px}
+#view-progreso .prog-week-header:focus-visible {outline:2px solid var(--gold);outline-offset:-2px}
+#view-progreso .prog-week-title {color:var(--text);font:600 15px var(--font-body);letter-spacing:-.01em;text-transform:none}
+#view-progreso .prog-week-badge {color:var(--text-mid);font:500 12.5px var(--font-body)}
+#view-progreso .prog-week-badge.complete {color:var(--gold)}
+#view-progreso .prog-week-block .prog-week-body {overflow:hidden}
+body.light-mode .progress-path-phase strong {color:#7A5A22}
+body.light-mode .progress-path-months .is-current {color:var(--text)}
