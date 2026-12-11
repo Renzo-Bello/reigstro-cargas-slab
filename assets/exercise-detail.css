@@ -1,0 +1,364 @@
+/* Ficha del ejercicio: pestañas Resumen y Guía (assets/exercise-detail.js). */
+#tecnicaDetailModal .tecnica-detail-sheet {
+  max-width: 640px;
+  padding-top: 0;
+  scroll-padding-top: 120px;
+}
+
+/* Nombre, cerrar y pestañas quedan fijos arriba al desplazarse. */
+#tecnicaDetailModal .exd-top {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  margin: 0 -22px;
+  padding: 16px 22px 0;
+  background: var(--card);
+  border-bottom: 1px solid var(--border);
+}
+#tecnicaDetailModal .exd-heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+#tecnicaDetailModal .tecnica-detail-name {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: clamp(20px, 5.2vw, 26px);
+  line-height: 1.2;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+#tecnicaDetailModal .tecnica-detail-close {
+  position: static;
+  flex: none;
+}
+#tecnicaDetailModal .exd-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  margin-top: 8px;
+}
+#tecnicaDetailModal .exd-tabs [role="tab"] {
+  position: relative;
+  min-height: 46px;
+  padding: 10px 4px;
+  border: 0;
+  background: none;
+  color: var(--text-dim);
+  font: 600 15px var(--font-body);
+  cursor: pointer;
+  transition: color .2s ease;
+}
+#tecnicaDetailModal .exd-tabs [role="tab"][aria-selected="true"] {
+  color: var(--text);
+}
+#tecnicaDetailModal .exd-tabs [role="tab"]::after {
+  content: '';
+  position: absolute;
+  left: 32%;
+  right: 32%;
+  bottom: -1px;
+  height: 3px;
+  border-radius: 3px;
+  background: var(--gold);
+  transform: scaleX(0);
+  transition: transform .22s ease;
+}
+#tecnicaDetailModal .exd-tabs [role="tab"][aria-selected="true"]::after {
+  transform: scaleX(1);
+}
+#tecnicaDetailModal .exd-tabs [role="tab"]:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: -4px;
+  border-radius: 10px;
+}
+
+#tecnicaDetailModal .exd-panel {
+  padding-top: 16px;
+  animation: exdFade .22s ease both;
+}
+#tecnicaDetailModal .exd-panel[hidden] {
+  display: none;
+}
+@keyframes exdFade {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+#tecnicaDetailModal .tecnica-detail-head {
+  margin-bottom: 12px;
+}
+#tecnicaDetailModal #tecnicaDetailVideo {
+  margin: 0 0 4px;
+}
+
+#tecnicaDetailModal .exd-title {
+  margin: 22px 0 12px;
+  color: var(--text);
+  font: 600 20px/1.25 var(--font-display);
+}
+#tecnicaDetailModal .exd-section:first-child .exd-title {
+  margin-top: 4px;
+}
+#tecnicaDetailModal .exd-title-errors {
+  color: #E8939B;
+}
+#tecnicaDetailModal .exd-note {
+  margin: 12px 0 0;
+  color: var(--text-dim);
+  font: 400 12px/1.45 var(--font-body);
+}
+
+/* ── Resumen: marcas, progreso y últimas sesiones ── */
+#tecnicaDetailModal .exd-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+#tecnicaDetailModal .exd-stat {
+  display: grid;
+  align-content: start;
+  gap: 3px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--card-alt);
+}
+#tecnicaDetailModal .exd-stat-label {
+  color: var(--text-dim);
+  font: 500 10px var(--font-mono);
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+#tecnicaDetailModal .exd-stat-value {
+  color: var(--text);
+  font: 600 24px/1.15 var(--font-display);
+  font-variant-numeric: tabular-nums;
+}
+#tecnicaDetailModal .exd-stat-detail {
+  color: var(--text-mid);
+  font: 400 12px/1.35 var(--font-body);
+}
+#tecnicaDetailModal .exd-card {
+  margin-top: 12px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--card-alt);
+}
+#tecnicaDetailModal .exd-card h4 {
+  margin: 0 0 8px;
+  color: var(--text);
+  font: 600 14px var(--font-body);
+}
+#tecnicaDetailModal .exd-card-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+#tecnicaDetailModal .exd-trend {
+  flex: none;
+  color: var(--text-mid);
+  font: 500 12px var(--font-mono);
+}
+#tecnicaDetailModal .exd-trend.up { color: #7FCB95; }
+#tecnicaDetailModal .exd-trend.down { color: #E8939B; }
+#tecnicaDetailModal .exd-chart-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+#tecnicaDetailModal .exd-chart-grid { stroke: rgba(255, 255, 255, .06); stroke-width: 1; }
+#tecnicaDetailModal .exd-chart-area { fill: rgba(201, 169, 110, .14); }
+#tecnicaDetailModal .exd-chart-line { fill: none; stroke: var(--gold); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+#tecnicaDetailModal .exd-chart-dot { fill: var(--gold); stroke: var(--card-alt); stroke-width: 2; }
+#tecnicaDetailModal .exd-chart-dot.last { fill: #F0D49A; }
+#tecnicaDetailModal .exd-chart-label { fill: var(--text-dim); font: 500 10px var(--font-mono); }
+#tecnicaDetailModal .exd-chart-value { fill: var(--text); font: 600 11px var(--font-body); }
+#tecnicaDetailModal .exd-sessions {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+#tecnicaDetailModal .exd-sessions li {
+  display: grid;
+  gap: 7px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+#tecnicaDetailModal .exd-sessions li:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+#tecnicaDetailModal .exd-sessions strong {
+  color: var(--text);
+  font: 600 13px var(--font-body);
+}
+#tecnicaDetailModal .exd-session-sets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+#tecnicaDetailModal .exd-chip {
+  padding: 4px 9px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--text-mid);
+  font: 500 12px var(--font-body);
+  font-variant-numeric: tabular-nums;
+}
+#tecnicaDetailModal .exd-empty {
+  padding: 18px 16px;
+  border: 1px dashed var(--border-hover);
+  border-radius: 14px;
+  text-align: center;
+}
+#tecnicaDetailModal .exd-empty strong {
+  color: var(--text);
+  font: 600 15px var(--font-body);
+}
+#tecnicaDetailModal .exd-empty p {
+  margin: 6px 0 0;
+  color: var(--text-mid);
+  font: 400 13px/1.5 var(--font-body);
+}
+
+/* ── Guía: pasos, errores, músculos y equipamiento ── */
+#tecnicaDetailModal .exd-steps,
+#tecnicaDetailModal .exd-errors {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: exd-step;
+}
+#tecnicaDetailModal .exd-steps li,
+#tecnicaDetailModal .exd-errors li {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+  color: var(--text);
+  font: 400 15px/1.5 var(--font-body);
+}
+#tecnicaDetailModal .exd-steps li {
+  counter-increment: exd-step;
+}
+#tecnicaDetailModal .exd-steps li::before,
+#tecnicaDetailModal .exd-errors li::before {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  font: 600 13px var(--font-mono);
+}
+#tecnicaDetailModal .exd-steps li::before {
+  content: counter(exd-step);
+  background: rgba(201, 169, 110, .14);
+  color: var(--gold);
+}
+#tecnicaDetailModal .exd-errors li {
+  color: var(--text-mid);
+}
+#tecnicaDetailModal .exd-errors li::before {
+  content: '✕';
+  background: rgba(224, 130, 140, .12);
+  color: #E8939B;
+  font-size: 12px;
+}
+#tecnicaDetailModal .exd-video-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  margin-top: 14px;
+  padding: 0 16px;
+  border: 1px solid var(--border-hover);
+  border-radius: 999px;
+  color: var(--gold);
+  font: 600 13px var(--font-body);
+  text-decoration: none;
+}
+#tecnicaDetailModal .exd-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+@media (min-width: 560px) {
+  #tecnicaDetailModal .exd-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+#tecnicaDetailModal :is(.exd-muscle-card, .exd-equipment-card) {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--card-alt);
+}
+#tecnicaDetailModal .exd-muscle-art {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 3;
+  background: #151619;
+}
+#tecnicaDetailModal .exd-muscle-dot { fill: var(--gold); }
+#tecnicaDetailModal .exd-muscle-card figcaption {
+  display: grid;
+  gap: 3px;
+  padding: 10px 12px 12px;
+}
+#tecnicaDetailModal .exd-muscle-card strong {
+  color: var(--text);
+  font: 600 14px/1.3 var(--font-body);
+  overflow-wrap: anywhere;
+}
+#tecnicaDetailModal .exd-role {
+  color: var(--text-dim);
+  font: 500 11px var(--font-mono);
+}
+#tecnicaDetailModal .exd-also {
+  color: var(--text-mid);
+  font: 400 12px/1.35 var(--font-body);
+}
+#tecnicaDetailModal .exd-muscle-card.primary .exd-role {
+  color: var(--gold);
+}
+#tecnicaDetailModal .exd-equipment-art {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 4 / 3;
+  background: radial-gradient(circle at 50% 45%, rgba(201, 169, 110, .16), transparent 62%), #151619;
+}
+#tecnicaDetailModal .exd-equipment-icon {
+  width: 62%;
+  height: auto;
+  fill: none;
+  stroke: var(--gold);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#tecnicaDetailModal .exd-equipment-card figcaption {
+  padding: 10px 12px 12px;
+  color: var(--text);
+  font: 600 14px/1.3 var(--font-body);
+}
+
+@media (max-width: 420px) {
+  #tecnicaDetailModal .exd-top {
+    margin: 0 -16px;
+    padding: 14px 16px 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #tecnicaDetailModal .exd-panel { animation: none; }
+  #tecnicaDetailModal .exd-tabs [role="tab"]::after { transition: none; }
+}

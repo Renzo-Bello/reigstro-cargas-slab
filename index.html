@@ -3499,6 +3499,7 @@ body.light-mode #journeyPercent {color:#765823;}
 <link rel="stylesheet" href="assets/menu.css?v=dinamica-1">
 <link rel="stylesheet" href="assets/effort.css?v=escala-1">
 <link rel="stylesheet" href="assets/registro.css?v=dias-1">
+<link rel="stylesheet" href="assets/exercise-detail.css?v=ficha-1">
 </head>
 <body>
 <main id="pilot-auth" aria-labelledby="pilot-auth-title">
@@ -4407,6 +4408,7 @@ body.light-mode #journeyPercent {color:#765823;}
 
 <script src="assets/muscle-atlas-data.js?v=20261125-atlas"></script>
 <script src="assets/exercise-muscles.js"></script>
+<script src="assets/exercise-detail.js?v=ficha-1"></script>
 <script src="pilot/rutina-excel.js?v=documento-1"></script>
 <script src="pilot/rutina-doc.js?v=documento-1"></script>
 <script src="pilot/browser.js?v=documento-1"></script>
@@ -10207,48 +10209,56 @@ body.light-mode #journeyPercent {color:#765823;}
     });
   };
 
-  // Modal de detalle: foto, músculos, errores frecuentes y tips
+  // Ficha del ejercicio: pestaña Resumen (foto, video y marcas del cliente)
+  // y pestaña Guía (técnica, errores, músculos y equipamiento). Ver assets/exercise-detail.js.
+  function showTecnicaTab(name, focus) {
+    var guide = name === 'guia';
+    var tabs = [document.getElementById('exdTabResumen'), document.getElementById('exdTabGuia')];
+    tabs.forEach(function(tab, index) {
+      var selected = guide === (index === 1);
+      tab.setAttribute('aria-selected', String(selected));
+      tab.tabIndex = selected ? 0 : -1;
+    });
+    document.getElementById('exdResumen').hidden = guide;
+    document.getElementById('exdGuia').hidden = !guide;
+    var sheet = document.querySelector('#tecnicaDetailModal .tecnica-detail-sheet');
+    if (sheet) sheet.scrollTop = 0;
+    if (focus) tabs[guide ? 1 : 0].focus();
+  }
   function openTecnicaDetail(ex) {
     var modal = document.getElementById('tecnicaDetailModal');
     if (!modal) return;
     var img = document.getElementById('tecnicaDetailImg');
     var imgFallback = document.getElementById('tecnicaDetailImgFallback');
-    var name = document.getElementById('tecnicaDetailName');
-    var muscle = document.getElementById('tecnicaDetailMuscle');
-    var erroresList = document.getElementById('tecnicaDetailErrores');
-    var tipsList = document.getElementById('tecnicaDetailTips');
     var videoBtn = document.getElementById('tecnicaDetailVideo');
+    var entry = findExercise(ex.nombre) || ex;
 
     var imgUrl = getExerciseImgUrl(ex.nombre);
-    imgFallback.innerHTML = ex.svg || '';
+    imgFallback.innerHTML = entry.svg || ex.svg || '';
     imgFallback.hidden = true;
     img.onerror = function() { img.style.display = 'none'; imgFallback.hidden = false; };
     img.alt = ex.nombre;
     if (imgUrl) { img.style.display = ''; img.src = imgUrl; }
     else { img.removeAttribute('src'); img.style.display = 'none'; imgFallback.hidden = false; }
-    name.textContent = ex.nombre;
-    renderMuscleLabels(muscle, findExercise(ex.nombre), true);
+    document.getElementById('tecnicaDetailName').textContent = ex.nombre;
 
-    var info = getTecnicaInfo(ex.nombre);
-    erroresList.innerHTML = '';
-    tipsList.innerHTML = '';
-    if (info) {
-      info.errores.forEach(function(txt) {
-        var li = document.createElement('li'); li.textContent = txt; erroresList.appendChild(li);
-      });
-      info.tips.forEach(function(txt) {
-        var li = document.createElement('li'); li.textContent = txt; tipsList.appendChild(li);
-      });
-    }
-
-    var hasVideo = ex.videoUrl && ex.videoUrl.trim() !== '';
-    if (hasVideo) {
-      videoBtn.href = ex.videoUrl;
+    var videoUrl = entry.videoUrl && entry.videoUrl.trim() !== '' ? entry.videoUrl : '';
+    if (videoUrl) {
+      videoBtn.href = videoUrl;
       videoBtn.classList.remove('hidden');
     } else {
       videoBtn.removeAttribute('href');
       videoBtn.classList.add('hidden');
     }
+
+    var detail = window.SLABExerciseDetail;
+    if (detail) {
+      detail.renderSummary(document.getElementById('exdSummary'), quarterPlans, ex.nombre);
+      detail.renderGuide(document.getElementById('exdGuia'), {
+        name: ex.nombre, info: getTecnicaInfo(ex.nombre), muscles: exerciseMuscles(findExercise(ex.nombre)), videoUrl: videoUrl
+      });
+    }
+    showTecnicaTab('resumen');
 
     if (!modal.classList.contains('open')) modal._returnFocus = document.activeElement;
     modal.classList.add('open');
@@ -10266,15 +10276,29 @@ body.light-mode #journeyPercent {color:#765823;}
     var modal = document.getElementById('tecnicaDetailModal');
     if (closeBtn) closeBtn.onclick = closeTecnicaDetail;
     if (!modal) return;
+    var tabList = modal.querySelector('.exd-tabs');
+    tabList.addEventListener('click', function(e) {
+      var tab = e.target.closest('[role="tab"]');
+      if (tab) showTecnicaTab(tab.id === 'exdTabGuia' ? 'guia' : 'resumen');
+    });
+    tabList.addEventListener('keydown', function(e) {
+      if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].indexOf(e.key) === -1) return;
+      e.preventDefault();
+      var guide = e.key === 'End' || ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && document.getElementById('exdTabGuia').getAttribute('aria-selected') !== 'true');
+      showTecnicaTab(guide ? 'guia' : 'resumen', true);
+    });
     modal.addEventListener('click', function(e) { if (e.target === modal) closeTecnicaDetail(); });
     modal.addEventListener('keydown', function(e) {
       if (e.key === 'Escape') closeTecnicaDetail();
       if (e.key !== 'Tab') return;
-      var video = document.getElementById('tecnicaDetailVideo');
-      var last = video.hasAttribute('href') ? video : closeBtn;
-      if ((e.shiftKey && document.activeElement === closeBtn) || (!e.shiftKey && document.activeElement === last)) {
+      // El foco no sale de la ficha: del último elemento visible vuelve al botón de cerrar.
+      var focusable = Array.prototype.filter.call(modal.querySelectorAll('a[href], button, [tabindex="0"]'), function(node) {
+        return !node.disabled && node.getClientRects().length > 0;
+      });
+      var first = focusable[0], last = focusable[focusable.length - 1];
+      if ((e.shiftKey && document.activeElement === first) || (!e.shiftKey && document.activeElement === last)) {
         e.preventDefault();
-        (e.shiftKey ? last : closeBtn).focus();
+        (e.shiftKey ? last : first).focus();
       }
     });
   });
@@ -10603,27 +10627,27 @@ body.light-mode #journeyPercent {color:#765823;}
   ═══════════════════════════════════════ -->
   <div id="tecnicaDetailModal" class="tecnica-detail-modal" role="dialog" aria-modal="true" aria-labelledby="tecnicaDetailName">
     <div class="tecnica-detail-sheet">
-      <button class="tecnica-detail-close" id="tecnicaDetailClose" type="button" aria-label="Cerrar">✕</button>
-      <div class="tecnica-detail-head">
-        <div class="tecnica-detail-img-wrap"><img id="tecnicaDetailImg" alt="" loading="lazy"><div id="tecnicaDetailImgFallback" class="tecnica-detail-img-fallback" hidden></div></div>
-        <h2 class="tecnica-detail-name" id="tecnicaDetailName"></h2>
-      </div>
-      <a id="tecnicaDetailVideo" class="tecnica-detail-video-btn" target="_blank" rel="noopener noreferrer">
-        <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><polygon points="5,3 19,12 5,21"/></svg>
-        Ver video
-      </a>
-      <section class="exercise-muscles tecnica-detail-muscle" id="tecnicaDetailMuscle" aria-label="Zonas musculares"></section>
-      <div class="tecnica-detail-body">
-        <div class="tecnica-detail-section">
-          <div class="tecnica-detail-section-title errores">Errores frecuentes</div>
-          <ul class="tecnica-detail-list" id="tecnicaDetailErrores"></ul>
+      <div class="exd-top">
+        <div class="exd-heading">
+          <h2 class="tecnica-detail-name" id="tecnicaDetailName"></h2>
+          <button class="tecnica-detail-close" id="tecnicaDetailClose" type="button" aria-label="Cerrar">✕</button>
         </div>
-        <div class="tecnica-detail-section">
-          <div class="tecnica-detail-section-title tips">Consejos de técnica</div>
-          <ul class="tecnica-detail-list" id="tecnicaDetailTips"></ul>
+        <div class="exd-tabs" role="tablist" aria-label="Información del ejercicio">
+          <button type="button" role="tab" id="exdTabResumen" aria-controls="exdResumen" aria-selected="true">Resumen</button>
+          <button type="button" role="tab" id="exdTabGuia" aria-controls="exdGuia" aria-selected="false" tabindex="-1">Guía</button>
         </div>
       </div>
-
+      <section id="exdResumen" class="exd-panel" role="tabpanel" aria-labelledby="exdTabResumen">
+        <div class="tecnica-detail-head">
+          <div class="tecnica-detail-img-wrap"><img id="tecnicaDetailImg" alt="" loading="lazy"><div id="tecnicaDetailImgFallback" class="tecnica-detail-img-fallback" hidden></div></div>
+        </div>
+        <a id="tecnicaDetailVideo" class="tecnica-detail-video-btn" target="_blank" rel="noopener noreferrer">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="5,3 19,12 5,21"/></svg>
+          Ver video
+        </a>
+        <div id="exdSummary" class="exd-summary"></div>
+      </section>
+      <section id="exdGuia" class="exd-panel" role="tabpanel" aria-labelledby="exdTabGuia" hidden></section>
     </div>
   </div>
 
