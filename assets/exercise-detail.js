@@ -1,6 +1,7 @@
-/* Ficha del ejercicio en dos pestañas.
+/* Ficha del ejercicio en tres pestañas.
    Resumen: foto, video y las marcas del cliente (mejor peso, 1RM estimado, repeticiones, progreso).
-   Guía: técnica, errores frecuentes, músculos trabajados (sobre la figura anatómica de la app) y equipamiento. */
+   Guía: técnica, errores frecuentes, músculos trabajados (sobre la figura anatómica de la app) y equipamiento.
+   Registrar: la pestaña la dibuja index.html; aquí están los cálculos de sus botones (+/− y copiar lo anterior). */
 (function (root) {
   'use strict';
 
@@ -503,8 +504,37 @@
     }
   }
 
+  /* ── Registrar ── */
+  // Botones − / + de una serie: parte del valor anotado o, si está vacío, de lo de la vez
+  // anterior (o la meta). Nunca baja de 0. Los decimales van con coma (22,5), salvo que la
+  // persona ya haya escrito ese valor con punto. El registro lee ambos.
+  function stepValue(raw, delta, fallback) {
+    var text = String(raw == null ? '' : raw).trim();
+    var base = number(text);
+    if (base === null) base = number(fallback);
+    if (base === null) base = 0;
+    var next = Math.max(0, Math.round((base + delta) * 100) / 100);
+    var out = String(next);
+    return text.indexOf('.') >= 0 ? out : out.replace('.', ',');
+  }
+  // «Usar estos valores»: copia peso y reps de la vez anterior (serie por serie) en las series
+  // aún sin terminar que estén vacías. Con dryRun solo cuenta cuántas casillas llenaría.
+  function fillFromPrevious(series, previous, dryRun) {
+    var filled = 0;
+    (series || []).forEach(function (set, index) {
+      var last = previous && previous[index];
+      if (!set || set.done || !last) return;
+      ['peso', 'reps'].forEach(function (key) {
+        if (String(set[key] == null ? '' : set[key]).trim() || !last[key]) return;
+        filled++;
+        if (!dryRun) set[key] = String(last[key]);
+      });
+    });
+    return filled;
+  }
+
   root.SLABExerciseDetail = {
     history: history, stats: stats, muscleCards: muscleCards, regionFor: regionFor, equipmentFor: equipmentFor,
-    renderSummary: renderSummary, renderGuide: renderGuide,
+    renderSummary: renderSummary, renderGuide: renderGuide, stepValue: stepValue, fillFromPrevious: fillFromPrevious,
   };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -3804,9 +3804,28 @@
     }
   });
 
+  // Un guardado normal termina antes de este plazo. Mostrar el aviso en cada guardado
+  // empujaba la pantalla mientras se anotaban peso y repeticiones.
+  const SYNC_NOTICE_DELAY = 2500;
+  let syncNoticeTimer;
+  let syncSlow = false;
+
   function updateSync() {
-    sync.hidden = !pending.size || !user?.onboarded;
-    syncRetry.hidden = !Array.from(pending.keys()).some(key => !conflicts.has(key));
+    const waiting = Boolean(pending.size && user?.onboarded);
+    if (!inflight) {
+      clearTimeout(syncNoticeTimer);
+      syncNoticeTimer = undefined;
+      syncSlow = false;
+    } else if (!syncNoticeTimer && !syncSlow) {
+      syncNoticeTimer = setTimeout(() => {
+        syncNoticeTimer = undefined;
+        syncSlow = true;
+        updateSync();
+      }, SYNC_NOTICE_DELAY);
+    }
+    // Mientras se envía, el aviso espera: aparece solo si tarda, si falla o si hay conflicto.
+    sync.hidden = !waiting || (Boolean(inflight) && !syncSlow && !conflicts.size && sync.hidden);
+    syncRetry.hidden = Boolean(inflight) || !Array.from(pending.keys()).some(key => !conflicts.has(key));
     syncMessage.textContent = conflicts.size
       ? 'Hay cambios guardados en otro dispositivo. Exporta tu respaldo antes de recargar.'
       : inflight

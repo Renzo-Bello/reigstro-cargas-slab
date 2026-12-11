@@ -918,7 +918,7 @@ body:has(.tecnica-detail-modal.open) { overflow: hidden; }
 #view-registro .ex-head-actions :is(.ex-video-btn, .ex-rpe-btn, .ex-options-btn) { flex: 1 1 0; min-height: 42px; border-radius: 10px; font-size: 12px; }
 #view-registro .exercise-card > .register-series-heading { margin-top: 4px; padding-top: 14px; border-top: 1px solid var(--border); }
 #view-registro .register-series-heading h3,
-:is(#view-registro, #pilot-preview-screen) .coach-brief-title {
+:is(#view-registro, #pilot-preview-screen, #tecnicaDetailModal) .coach-brief-title {
   margin: 0;
   color: var(--text-mid);
   font: 500 11px/1.3 var(--font-mono);
@@ -942,7 +942,7 @@ body:has(.tecnica-detail-modal.open) { overflow: hidden; }
 #view-registro .ex-card-footer .record-delete-btn:hover { color: var(--red, #e77368); background: none; }
 
 /* ── Indicaciones del coach: título y datos sueltos ── */
-:is(#view-registro, #pilot-preview-screen) .coach-brief {
+:is(#view-registro, #pilot-preview-screen, #tecnicaDetailModal) .coach-brief {
   display: grid;
   gap: 8px;
   margin: 0 16px 14px;
@@ -951,8 +951,8 @@ body:has(.tecnica-detail-modal.open) { overflow: hidden; }
   border-radius: 12px;
   background: var(--gold-glow);
 }
-:is(#view-registro, #pilot-preview-screen) .coach-brief-title { color: var(--gold); }
-:is(#view-registro, #pilot-preview-screen) .coach-brief-facts {
+:is(#view-registro, #pilot-preview-screen, #tecnicaDetailModal) .coach-brief-title { color: var(--gold); }
+:is(#view-registro, #pilot-preview-screen, #tecnicaDetailModal) .coach-brief-facts {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
@@ -960,7 +960,7 @@ body:has(.tecnica-detail-modal.open) { overflow: hidden; }
   padding: 0;
   list-style: none;
 }
-:is(#view-registro, #pilot-preview-screen) .coach-brief-facts li {
+:is(#view-registro, #pilot-preview-screen, #tecnicaDetailModal) .coach-brief-facts li {
   padding: 5px 9px;
   border: 1px solid var(--border-hover);
   border-radius: 8px;
@@ -968,7 +968,7 @@ body:has(.tecnica-detail-modal.open) { overflow: hidden; }
   color: var(--text);
   font: 500 12px/1.3 var(--font-mono);
 }
-:is(#view-registro, #pilot-preview-screen) .coach-brief-note { margin: 0; font-size: 13px; line-height: 1.5; color: var(--text); }
+:is(#view-registro, #pilot-preview-screen, #tecnicaDetailModal) .coach-brief-note { margin: 0; font-size: 13px; line-height: 1.5; color: var(--text); }
 
 /* ── Series: «Serie 1 · Top set» y una tabla con lo pautado (Objetivo) sobre lo hecho (Tu serie).
    Las usa el registro del cliente y la vista del cliente del panel del entrenador. ── */
@@ -1125,7 +1125,7 @@ body:has(.tecnica-detail-modal.open) { overflow: hidden; }
   #view-registro .ex-card-footer { padding-inline: 12px; }
   #view-registro .ex-head > .exercise-replacements,
   #view-registro .register-note,
-  :is(#view-registro, #pilot-preview-screen) .coach-brief { margin-inline: 12px; }
+  :is(#view-registro, #pilot-preview-screen, #tecnicaDetailModal) .coach-brief { margin-inline: 12px; }
   .set-sheet-table { gap: 7px; }
   .set-sheet-check { width: 48px; height: 48px; }
   .set-sheet-more { width: 28px; height: 48px; }
@@ -1135,7 +1135,7 @@ body:has(.tecnica-detail-modal.open) { overflow: hidden; }
 }
 /* En modo claro el dorado se oscurece para leerse sobre fondo blanco. */
 body.light-mode :is(.set-sheet-aim, .set-sheet-type.is-top, .set-sheet-icon, .set-sheet-select.set-sheet-aim-select, .set-sheet.is-done .set-sheet-num),
-body.light-mode :is(#view-registro, #pilot-preview-screen) .coach-brief-title { color: #765823; }
+body.light-mode :is(#view-registro, #pilot-preview-screen, #tecnicaDetailModal) .coach-brief-title { color: #765823; }
 
 /* ── Cambiar de ejercicio si la máquina está ocupada: visible en cada tarjeta ── */
 :is(#view-registro, #pilot-preview-screen) .exercise-swap {
@@ -1179,7 +1179,7 @@ body.light-mode :is(#view-registro, #pilot-preview-screen) .coach-brief-title { 
 
 /* Hoja para elegir la alternativa: encima del modo entrenamiento. */
 .exercise-action-modal { z-index: 9000; }
-.exercise-action-start[hidden], .exercise-variant-panel[hidden] { display: none; }
+.exercise-action-start[hidden], .exercise-action-start button[hidden], .exercise-variant-panel[hidden] { display: none; }
 .swap-options { display: grid; gap: 8px; margin: 0 0 18px; }
 .exercise-variant-panel .swap-option {
   position: relative;

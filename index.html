@@ -3450,7 +3450,7 @@ body.light-mode .home-primary { background:#856329; color:#fff; }
 body.light-mode #journeyPercent {color:#765823;}
 @media(prefers-reduced-motion:reduce) {#journeyFill,#journeyNext {transition:none;}}
 </style>
-<link rel="stylesheet" href="assets/app-enhancements.css?v=dinamica-1">
+<link rel="stylesheet" href="assets/app-enhancements.css?v=registrar-1">
 <link rel="stylesheet" href="pilot/browser.css?v=documento-1">
 <style>
 .home .home-nutrition {margin-top:18px;}
@@ -3499,7 +3499,7 @@ body.light-mode #journeyPercent {color:#765823;}
 <link rel="stylesheet" href="assets/menu.css?v=dinamica-1">
 <link rel="stylesheet" href="assets/effort.css?v=escala-1">
 <link rel="stylesheet" href="assets/registro.css?v=dias-1">
-<link rel="stylesheet" href="assets/exercise-detail.css?v=ficha-1">
+<link rel="stylesheet" href="assets/exercise-detail.css?v=registrar-1">
 </head>
 <body>
 <main id="pilot-auth" aria-labelledby="pilot-auth-title">
@@ -4408,10 +4408,10 @@ body.light-mode #journeyPercent {color:#765823;}
 
 <script src="assets/muscle-atlas-data.js?v=20261125-atlas"></script>
 <script src="assets/exercise-muscles.js"></script>
-<script src="assets/exercise-detail.js?v=ficha-1"></script>
+<script src="assets/exercise-detail.js?v=registrar-1"></script>
 <script src="pilot/rutina-excel.js?v=documento-1"></script>
 <script src="pilot/rutina-doc.js?v=documento-1"></script>
-<script src="pilot/browser.js?v=documento-1"></script>
+<script src="pilot/browser.js?v=registrar-1"></script>
 <script>
   /* ── MODAL IMAGEN EJERCICIO ── */
   window.openExImg = function(imgUrl, nombre, musculo) {
@@ -4784,7 +4784,8 @@ body.light-mode #journeyPercent {color:#765823;}
 
   async function saveData() {
     var saveKey = trainingStorageKey(trainingMode);
-    var savePayload = JSON.parse(JSON.stringify(STATE.data));
+    // slabSetItem serializa al instante: no hace falta copiar todo el plan antes.
+    var savePayload = STATE.data;
     trainingPlans[trainingMode] = STATE.data;
     var bar = document.getElementById('saveBar');
     if (bar) { bar.textContent = 'Guardando...'; bar.style.opacity = '0.5'; bar.classList.remove('saved'); }
@@ -6162,7 +6163,7 @@ body.light-mode #journeyPercent {color:#765823;}
         status.textContent = ex.hecho ? 'Completado' : series.done + '/' + series.total + ' series';
         if (ex.hecho) button.classList.add('is-complete');
         button.append(marker, label, status);
-        button.onclick = function() { openFocusMode(position, series.next, button); };
+        button.onclick = function() { openExerciseLog(ex, button); };
         item.appendChild(button);
         list.appendChild(item);
       });
@@ -6196,7 +6197,7 @@ body.light-mode #journeyPercent {color:#765823;}
     modal = document.createElement('div');
     modal.id = 'exerciseActionModal'; modal.className = 'exercise-action-modal';
     modal.setAttribute('role','dialog'); modal.setAttribute('aria-modal','true'); modal.setAttribute('aria-labelledby','exerciseActionTitle');
-    modal.innerHTML = '<div class="exercise-action-sheet"><button type="button" class="exercise-action-close" aria-label="Cerrar">×</button><div class="progress-eyebrow">STRENGTHLAB / EJERCICIO</div><h2 id="exerciseActionTitle"></h2><div class="exercise-action-start"><button type="button" data-action="technique"><span>01</span><strong>Cómo se hace</strong><small>Técnica, consejos y errores frecuentes</small></button><button type="button" data-action="variant"><span>02</span><strong>Cambiar por otro ejercicio</strong><small>Si la máquina está ocupada o no hay equipo</small></button></div><div class="exercise-variant-panel" hidden></div></div>';
+    modal.innerHTML = '<div class="exercise-action-sheet"><button type="button" class="exercise-action-close" aria-label="Cerrar">×</button><div class="progress-eyebrow">STRENGTHLAB / EJERCICIO</div><h2 id="exerciseActionTitle"></h2><div class="exercise-action-start"><button type="button" data-action="technique"><span>01</span><strong>Cómo se hace</strong><small>Técnica, consejos y errores frecuentes</small></button><button type="button" data-action="variant"><span>02</span><strong>Cambiar por otro ejercicio</strong><small>Si la máquina está ocupada o no hay equipo</small></button><button type="button" data-action="rename" hidden><span>03</span><strong>Editar nombre</strong><small>Corrige el nombre que escribiste</small></button></div><div class="exercise-variant-panel" hidden></div></div>';
     document.body.appendChild(modal);
     var start = modal.querySelector('.exercise-action-start');
     var panel = modal.querySelector('.exercise-variant-panel');
@@ -6213,7 +6214,13 @@ body.light-mode #journeyPercent {color:#765823;}
     modal.addEventListener('keydown', function(event) { if (event.key === 'Escape') modal._close(); });
     modal.querySelector('[data-action="technique"]').onclick = function() {
       var ex = modal._exercise; if (!ex) return; modal._close();
-      openTecnicaDetail(findExercise(ex.nombre) || {nombre: ex.nombre});
+      openTecnicaDetail(findExercise(ex.nombre) || {nombre: ex.nombre}, {tab: 'guia'});
+    };
+    modal.querySelector('[data-action="rename"]').onclick = function() {
+      var input = modal._input; if (!input) return; modal._close();
+      input.readOnly = false;
+      input.focus();
+      input.select();
     };
     modal.querySelector('[data-action="variant"]').onclick = function() {
       if (modal._exercise) renderSwapPanel(modal, modal._exercise, true);
@@ -6338,9 +6345,11 @@ body.light-mode #journeyPercent {color:#765823;}
     heading.focus();
   }
 
-  function openExerciseModal(exercise) {
+  function openExerciseModal(exercise, input) {
     var modal = ensureExerciseActionModal();
     modal._exercise = exercise;
+    modal._input = input || null;
+    modal.querySelector('[data-action="rename"]').hidden = !input;
     if (!modal.classList.contains('open')) modal._opener = document.activeElement;
     modal.querySelector('#exerciseActionTitle').textContent = exercise.nombre;
     modal._showStart();
@@ -6349,7 +6358,13 @@ body.light-mode #journeyPercent {color:#765823;}
   }
   function openExerciseActions(exercise, card, input) {
     if (!exercise.nombre || !exercise.nombre.trim()) { input.focus(); return; }
-    openExerciseModal(exercise).querySelector('.exercise-action-close').focus();
+    openExerciseModal(exercise, input).querySelector('.exercise-action-close').focus();
+  }
+  // Tocar un ejercicio del día (foto, nombre o lista de la sesión) abre su ficha en Registrar.
+  function openExerciseLog(ex, opener) {
+    var name = ex && (ex.nombre || '').trim();
+    if (!name) return;
+    openTecnicaDetail(findExercise(name) || {nombre: name}, {tab: 'registrar', log: ex, opener: opener});
   }
   // Directo a elegir la alternativa, desde la franja del ejercicio o el modo entrenamiento.
   function openExerciseSwap(exercise) {
@@ -6545,6 +6560,15 @@ body.light-mode #journeyPercent {color:#765823;}
       nameInput.placeholder = 'Toca para elegir ejercicio'; nameInput.value = ex.nombre;
       nameInput.setAttribute('aria-label', 'Nombre del ejercicio ' + (idx+1));
       nameInput.setAttribute('autocomplete', 'off'); nameInput.setAttribute('autocorrect', 'off'); nameInput.setAttribute('spellcheck', 'false');
+      // Con ejercicio elegido, tocar el nombre abre su ficha para registrar (sin abrir el teclado).
+      // Para corregirlo: Opciones › Editar nombre.
+      nameInput.readOnly = !!ex.nombre.trim();
+      nameInput.addEventListener('click', function() {
+        if (this.readOnly) openExerciseLog(ex, this);
+      });
+      nameInput.addEventListener('keydown', function(event) {
+        if (event.key === 'Enter' && this.readOnly) { event.preventDefault(); openExerciseLog(ex, this); }
+      });
 
       // Autocomplete dropdown
       var autoEl = document.createElement('div'); autoEl.className = 'ex-autocomplete';
@@ -6601,6 +6625,7 @@ body.light-mode #journeyPercent {color:#765823;}
         }
       };
       nameInput.onblur = function() {
+        this.readOnly = !!ex.nombre.trim();
         setTimeout(function() { autoEl.classList.remove('open'); }, 150);
         renderDayPills(); updateExerciseHeader();
       };
@@ -6658,10 +6683,7 @@ body.light-mode #journeyPercent {color:#765823;}
       imgEl.decoding = 'async';
       imgEl.onerror = function() { imgWrap.classList.add('no-img'); };
       imgWrap.appendChild(imgEl);
-      imgWrap.onclick = function() {
-        var entry = findExercise(ex.nombre);
-        if (entry) openTecnicaDetail(entry);
-      };
+      imgWrap.onclick = function() { openExerciseLog(ex, imgWrap); };
       topRow.appendChild(imgWrap);
       topRow.appendChild(nameWrap);
       head.appendChild(topRow);
@@ -6868,6 +6890,13 @@ body.light-mode #journeyPercent {color:#765823;}
           if (goal) inp.setAttribute('aria-description', 'Objetivo: ' + goal + (isPeso ? ' kg' : ' reps'));
           inp.oninput = function() { serie[key] = this.value; scheduleSave(); };
           inp.onfocus = function() { this.select(); };
+          // «Siguiente» del teclado: kg → reps → kg de la serie siguiente, sin cerrar el teclado.
+          inp.enterKeyHint = 'next';
+          inp.onkeydown = function(event) {
+            if (event.key !== 'Enter') return;
+            event.preventDefault();
+            focusNextSetField(seriesContainer, this);
+          };
           return inp;
         }
         // RPE/RIR: una casilla del color de su valor que abre la escala deslizable.
@@ -8975,6 +9004,7 @@ body.light-mode #journeyPercent {color:#765823;}
       }
       item.addEventListener('click', function() {
         nameInput.value = e.nombre;
+        nameInput.readOnly = true;
         ex.nombre = e.nombre;
         refreshExerciseReference(card, ex.nombre);
         scheduleSave();
@@ -9887,6 +9917,15 @@ body.light-mode #journeyPercent {color:#765823;}
   var _focusIdx = 0;
   var _focusOpener;
 
+  // Pasa a la siguiente casilla de peso o repeticiones; en la última cierra el teclado.
+  function focusNextSetField(container, input) {
+    var fields = Array.prototype.slice.call(container.querySelectorAll('input[inputmode]'));
+    var next = fields[fields.indexOf(input) + 1];
+    if (!next) { input.blur(); return; }
+    next.focus({preventScroll: true});
+    next.scrollIntoView({behavior: slabMotionAllowed() ? 'smooth' : 'auto', block: 'nearest'});
+  }
+
   function focusSeriesRow(row, selector) {
     if (!row) return;
     var button = row.querySelector(selector);
@@ -9943,7 +9982,7 @@ body.light-mode #journeyPercent {color:#765823;}
     renderMuscleLabels(document.getElementById('focusMuscles'), entry, false);
     var technique = document.getElementById('focusTechnique');
     technique.hidden = !entry;
-    technique.onclick = entry ? function() { openTecnicaDetail(entry); } : null;
+    technique.onclick = entry ? function() { openTecnicaDetail(entry, {tab: 'guia'}); } : null;
     var swap = document.getElementById('focusSwap');
     var swapChange = ex.cambioVariante && ex.cambioVariante.anterior ? ex.cambioVariante : null;
     swap.hidden = !swapChange && (ex.hecho || !swapOptions(ex).length);
@@ -10209,23 +10248,38 @@ body.light-mode #journeyPercent {color:#765823;}
     });
   };
 
-  // Ficha del ejercicio: pestaña Resumen (foto, video y marcas del cliente)
-  // y pestaña Guía (técnica, errores, músculos y equipamiento). Ver assets/exercise-detail.js.
+  // Ficha del ejercicio: Resumen (foto, video y marcas del cliente), Guía (técnica, errores,
+  // músculos y equipamiento) y Registrar (las series del día abierto en Registro).
+  // Ver assets/exercise-detail.js.
+  var EXD_TABS = ['resumen', 'guia', 'registrar'];
+  var EXD_TAB_IDS = {resumen: 'exdTabResumen', guia: 'exdTabGuia', registrar: 'exdTabRegistrar'};
+  var EXD_PANEL_IDS = {resumen: 'exdResumen', guia: 'exdGuia', registrar: 'exdRegistrar'};
+  function currentTecnicaTab() {
+    return EXD_TABS.filter(function(name) {
+      return document.getElementById(EXD_TAB_IDS[name]).getAttribute('aria-selected') === 'true';
+    })[0] || 'resumen';
+  }
   function showTecnicaTab(name, focus) {
-    var guide = name === 'guia';
-    var tabs = [document.getElementById('exdTabResumen'), document.getElementById('exdTabGuia')];
-    tabs.forEach(function(tab, index) {
-      var selected = guide === (index === 1);
+    if (EXD_TABS.indexOf(name) < 0) name = 'resumen';
+    var modal = document.getElementById('tecnicaDetailModal');
+    EXD_TABS.forEach(function(tabName) {
+      var selected = tabName === name;
+      var tab = document.getElementById(EXD_TAB_IDS[tabName]);
       tab.setAttribute('aria-selected', String(selected));
       tab.tabIndex = selected ? 0 : -1;
+      document.getElementById(EXD_PANEL_IDS[tabName]).hidden = !selected;
     });
-    document.getElementById('exdResumen').hidden = guide;
-    document.getElementById('exdGuia').hidden = !guide;
-    var sheet = document.querySelector('#tecnicaDetailModal .tecnica-detail-sheet');
+    // Resumen y Registrar se dibujan al mostrarse: así reflejan lo recién anotado.
+    var detail = window.SLABExerciseDetail;
+    if (name === 'resumen' && detail) detail.renderSummary(document.getElementById('exdSummary'), quarterPlans, modal._exdName);
+    if (name === 'registrar') renderExerciseLog();
+    var sheet = modal.querySelector('.tecnica-detail-sheet');
     if (sheet) sheet.scrollTop = 0;
-    if (focus) tabs[guide ? 1 : 0].focus();
+    if (focus) document.getElementById(EXD_TAB_IDS[name]).focus();
   }
-  function openTecnicaDetail(ex) {
+  // options: {tab: 'resumen' | 'guia' | 'registrar', log: ejercicio del día, opener: elemento que la abrió}
+  function openTecnicaDetail(ex, options) {
+    options = options || {};
     var modal = document.getElementById('tecnicaDetailModal');
     if (!modal) return;
     var img = document.getElementById('tecnicaDetailImg');
@@ -10251,16 +10305,21 @@ body.light-mode #journeyPercent {color:#765823;}
       videoBtn.classList.add('hidden');
     }
 
+    var wasOpen = modal.classList.contains('open');
+    if (!wasOpen) {
+      modal._returnFocus = options.opener || document.activeElement;
+      modal._logDirty = false;
+    }
+    modal._exdName = ex.nombre;
+    modal._exdLog = options.log || null;
     var detail = window.SLABExerciseDetail;
     if (detail) {
-      detail.renderSummary(document.getElementById('exdSummary'), quarterPlans, ex.nombre);
       detail.renderGuide(document.getElementById('exdGuia'), {
         name: ex.nombre, info: getTecnicaInfo(ex.nombre), muscles: exerciseMuscles(findExercise(ex.nombre)), videoUrl: videoUrl
       });
     }
-    showTecnicaTab('resumen');
+    showTecnicaTab(options.tab || 'resumen');
 
-    if (!modal.classList.contains('open')) modal._returnFocus = document.activeElement;
     modal.classList.add('open');
     modal.querySelector('.tecnica-detail-sheet').scrollTop = 0;
     document.getElementById('tecnicaDetailClose').focus({preventScroll: true});
@@ -10269,8 +10328,313 @@ body.light-mode #journeyPercent {color:#765823;}
     var modal = document.getElementById('tecnicaDetailModal');
     if (!modal || !modal.classList.contains('open')) return;
     modal.classList.remove('open');
-    if (modal._returnFocus && modal._returnFocus.isConnected) modal._returnFocus.focus({preventScroll: true});
+    var target = modal._returnFocus;
+    if (modal._logDirty) {
+      // Las tarjetas de Registro se rehacen una sola vez, con todo lo anotado en la ficha.
+      modal._logDirty = false;
+      renderExercises();
+      renderDayPills();
+      if (!target || !target.isConnected) {
+        var position = ensureDay(STATE.month, STATE.week, STATE.day).indexOf(modal._exdLog);
+        var card = document.querySelectorAll('#exerciseList .exercise-card')[position];
+        target = card && card.querySelector('.ex-head-img');
+      }
+    }
+    if (target && target.isConnected) target.focus({preventScroll: true});
   }
+
+  /* ── Pestaña Registrar ── */
+  function exerciseInSession(name) {
+    var key = replacementKey(name);
+    return ensureDay(STATE.month, STATE.week, STATE.day).filter(function(item) {
+      return replacementKey(item.nombre) === key;
+    })[0] || null;
+  }
+  function sessionDayLabel() {
+    var title = dayTitle(STATE.month, STATE.week, STATE.day);
+    return 'Semana ' + ((STATE.month - 1) * 4 + STATE.week) + ' · Día ' + STATE.day + (title ? ' · ' + title : '');
+  }
+  function exdNode(tag, className, text) {
+    var node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text != null) node.textContent = text;
+    return node;
+  }
+  function kgText(value) { return String(value).replace('.', ','); }
+
+  function renderExerciseLog() {
+    var modal = document.getElementById('tecnicaDetailModal');
+    var host = document.getElementById('exdRegistrar');
+    var detail = window.SLABExerciseDetail;
+    if (!host || !detail) return;
+    var arr = ensureDay(STATE.month, STATE.week, STATE.day);
+    var ex = modal._exdLog && arr.indexOf(modal._exdLog) >= 0 ? modal._exdLog : exerciseInSession(modal._exdName);
+    modal._exdLog = ex;
+    host.replaceChildren();
+    function changed() { modal._logDirty = true; scheduleSave(); }
+
+    var head = exdNode('div', 'exd-log-head');
+    head.appendChild(exdNode('p', 'exd-log-day', sessionDayLabel()));
+    host.appendChild(head);
+
+    if (!ex) {
+      host.appendChild(exdNode('p', 'exd-log-missing', 'Este ejercicio no está en la sesión de este día.'));
+      var addHere = exdNode('button', 'exd-log-primary', 'Añadir a esta sesión');
+      addHere.type = 'button';
+      addHere.onclick = function() {
+        var item = emptyExercise();
+        item.nombre = modal._exdName;
+        arr.push(item);
+        modal._exdLog = item;
+        changed();
+        updateExerciseHeader();
+        renderExerciseLog();
+        var firstField = host.querySelector('.exd-input');
+        if (firstField) firstField.focus({preventScroll: true});
+      };
+      host.appendChild(addHere);
+      return;
+    }
+    if (!ex.series || !ex.series.length) ex.series = [emptySerie()];
+
+    var count = exdNode('p', 'exd-log-count');
+    var bar = document.createElement('progress');
+    bar.className = 'exd-log-progress';
+    bar.setAttribute('aria-label', 'Series terminadas');
+    head.append(count, bar);
+
+    var brief = buildCoachBrief(ex);
+    if (brief) host.appendChild(brief);
+
+    // Lo de la vez anterior: guía en gris y un toque para copiarlo en las series vacías.
+    var previous = getPrevSeriesData(ex.nombre);
+    var lastSets = previous.filter(function(set) { return set && !set.warmup && (set.peso || set.reps); });
+    if (lastSets.length) {
+      var prevBox = exdNode('div', 'exd-log-prev');
+      var prevText = exdNode('p', null);
+      prevText.appendChild(exdNode('span', 'exd-log-prev-label', 'La vez anterior'));
+      prevText.appendChild(exdNode('span', 'exd-log-prev-sets', lastSets.map(function(set) {
+        return set.peso ? kgText(set.peso) + ' kg × ' + (set.reps || '—') : (set.reps || '—') + ' reps';
+      }).join(' · ')));
+      prevBox.appendChild(prevText);
+      if (detail.fillFromPrevious(ex.series, previous, true)) {
+        var copy = exdNode('button', 'exd-log-copy', 'Usar estos valores');
+        copy.type = 'button';
+        copy.onclick = function() {
+          detail.fillFromPrevious(ex.series, previous);
+          changed();
+          renderExerciseLog();
+          // Al botón de terminar de la primera serie pendiente: sin abrir el teclado.
+          var pending = host.querySelector('.exd-set:not(.is-done) .exd-set-check');
+          if (pending) pending.focus({preventScroll: true});
+        };
+        prevBox.appendChild(copy);
+      }
+      host.appendChild(prevBox);
+    }
+
+    var list = exdNode('div', 'exd-sets');
+    host.appendChild(list);
+    var footer = exdNode('div', 'exd-log-footer');
+
+    function paintStatus() {
+      var work = sessionWorkSeries(ex);
+      count.textContent = work.done + ' de ' + work.total + (work.total === 1 ? ' serie' : ' series');
+      bar.max = Math.max(1, work.total);
+      bar.value = work.done;
+      head.classList.toggle('is-complete', work.total > 0 && work.done === work.total);
+      footer.replaceChildren();
+      var addSet = exdNode('button', 'exd-log-add', '+ Añadir serie');
+      addSet.type = 'button';
+      addSet.onclick = function() {
+        var last = ex.series[ex.series.length - 1];
+        var set = emptySerie();
+        if (last && !ex.assigned && !last.assigned) { set.peso = last.peso || ''; set.rpe = last.rpe || ''; }
+        var wasAllDone = workSetsDone(ex);
+        ex.series.push(set);
+        var autoDone = autoExerciseDone(ex, wasAllDone);
+        if (autoDone !== null) ex.hecho = autoDone;
+        changed();
+        updateSessionJourney();
+        renderExerciseLog();
+        var inputs = host.querySelectorAll('.exd-set:last-child .exd-input');
+        if (inputs[0]) inputs[0].focus({preventScroll: true});
+        if (inputs[0]) inputs[0].scrollIntoView({behavior: slabMotionAllowed() ? 'smooth' : 'auto', block: 'center'});
+      };
+      footer.appendChild(addSet);
+      if (!workSetsDone(ex)) return;
+      // Ejercicio listo: el siguiente pendiente del día, o el balance si ya no queda nada.
+      var position = arr.indexOf(ex);
+      var nextIndex = arr.findIndex(function(item, index) {
+        return index > position && (item.nombre || '').trim() && !item.hecho;
+      });
+      if (nextIndex < 0) nextIndex = sessionProgressState(arr).next;
+      var nextExercise = nextIndex >= 0 && arr[nextIndex] !== ex ? arr[nextIndex] : null;
+      var go = exdNode('button', 'exd-log-primary', nextExercise ? 'Siguiente: ' + nextExercise.nombre.trim() + ' →' : 'Ver balance de la sesión');
+      go.type = 'button';
+      go.onclick = function() {
+        if (nextExercise) { openExerciseLog(nextExercise, null); return; }
+        closeTecnicaDetail();
+        if (typeof window.switchTab === 'function') window.switchTab('registro');
+        showSessionBalance();
+      };
+      footer.appendChild(go);
+    }
+
+    ex.series.forEach(function(serie, index) {
+      list.appendChild(buildLogSet(ex, serie, index, previous[index] || null, list, changed, paintStatus));
+    });
+    host.appendChild(footer);
+    paintStatus();
+  }
+
+  function buildLogSet(ex, serie, index, prevSet, list, changed, paintStatus) {
+    var detail = window.SLABExerciseDetail;
+    var number = index + 1;
+    var scale = ex.rirMode ? 'RIR' : 'RPE';
+    // La meta del entrenador se pasa a la escala en que anota el cliente (RPE 8 = RIR 2).
+    var aimEffort = serie.rpe || '';
+    if (serie.assigned && aimEffort && (ex.coachEffort === 'rir' ? 'RIR' : 'RPE') !== scale) {
+      aimEffort = String(Math.round((10 - Number(aimEffort)) * 10) / 10);
+    }
+    var row = exdNode('div', 'exd-set' + (serie.warmup ? ' is-warmup' : ''));
+    row.setAttribute('role', 'group');
+    row.setAttribute('aria-label', 'Serie ' + number);
+
+    var head = exdNode('div', 'exd-set-head');
+    var title = exdNode('p', 'exd-set-title');
+    title.appendChild(exdNode('span', 'exd-set-num', 'Serie ' + number));
+    var type = serie.coachType || (serie.warmup ? 'Calentamiento' : '');
+    if (type) title.appendChild(exdNode('span', 'exd-set-type' + (type === 'Top set' ? ' is-top' : ''), type));
+    var aims = [];
+    if (serie.targetPeso) aims.push(kgText(serie.targetPeso) + ' kg');
+    if (serie.targetReps) aims.push(serie.targetReps.replace('/lado', ' /lado') + ' reps');
+    if (aimEffort) aims.push(scale + ' ' + aimEffort);
+    if (aims.length) title.appendChild(exdNode('span', 'exd-set-aim', 'Meta ' + aims.join(' · ')));
+    var check = exdNode('button', 'exd-set-check');
+    check.type = 'button';
+    head.append(title, check);
+    row.appendChild(head);
+
+    var fields = exdNode('div', 'exd-set-fields');
+    function stepper(key, label, unit, step) {
+      var field = exdNode('div', 'exd-field');
+      field.appendChild(exdNode('span', 'exd-field-label', label));
+      var box = exdNode('div', 'exd-stepper');
+      var minus = exdNode('button', 'exd-step', '−');
+      var plus = exdNode('button', 'exd-step', '+');
+      minus.type = plus.type = 'button';
+      var amount = key === 'peso' ? '2,5 kg' : '1 repetición';
+      minus.setAttribute('aria-label', 'Restar ' + amount + ' a la serie ' + number);
+      plus.setAttribute('aria-label', 'Sumar ' + amount + ' a la serie ' + number);
+      var input = document.createElement('input');
+      input.type = 'text';
+      input.inputMode = key === 'peso' ? 'decimal' : 'numeric';
+      input.enterKeyHint = 'next';
+      input.className = 'exd-input';
+      input.value = serie[key] || '';
+      var hint = (prevSet && prevSet[key]) || (key === 'peso' ? serie.targetPeso : serie.targetReps) || '';
+      input.placeholder = !hint ? '—' : key === 'peso' ? kgText(hint) : String(hint).replace('/lado', '');
+      input.setAttribute('aria-label', unit + ' de la serie ' + number);
+      input.oninput = function() { serie[key] = this.value; changed(); };
+      input.onfocus = function() { this.select(); };
+      input.onkeydown = function(event) {
+        if (event.key !== 'Enter') return;
+        event.preventDefault();
+        focusNextSetField(list, this);
+      };
+      function bump(direction) {
+        var value = detail.stepValue(serie[key], direction * step, hint);
+        if (value === (serie[key] || '')) return;
+        serie[key] = value;
+        input.value = value;
+        changed();
+      }
+      minus.onclick = function() { bump(-1); };
+      plus.onclick = function() { bump(1); };
+      box.append(minus, input, plus);
+      field.appendChild(box);
+      return field;
+    }
+    fields.appendChild(stepper('peso', 'KG', 'Peso en kg', 2.5));
+    fields.appendChild(stepper('reps', 'Reps', 'Repeticiones', 1));
+    if (typeof SLABEffort !== 'undefined') {
+      var effortField = exdNode('div', 'exd-field exd-field-effort');
+      effortField.appendChild(exdNode('span', 'exd-field-label', scale));
+      var effort = exdNode('button', 'exd-effort');
+      effort.type = 'button';
+      var kind = ex.rirMode ? 'rir' : 'rpe';
+      var paintEffort = function() {
+        var value = serie.rpeReal || '';
+        effort.textContent = value || '—';
+        effort.setAttribute('aria-label', scale + ' de la serie ' + number + ': ' +
+          (value ? value + ', ' + SLABEffort.describe(kind, value).title : 'sin registrar') + '. Toca para elegir.');
+        SLABEffort.paint(effort, kind, value);
+      };
+      paintEffort();
+      effort.onclick = function() {
+        SLABEffort.pick({
+          kind: kind,
+          value: serie.rpeReal || '',
+          suggest: aimEffort,
+          title: '¿Qué tan dura fue? · ' + scale,
+          context: 'Serie ' + number + ' · ' + ex.nombre.trim(),
+          opener: effort,
+          onPick: function(value) {
+            if ((serie.rpeReal || '') === value) return;
+            serie.rpeReal = value;
+            changed();
+            paintEffort();
+          }
+        });
+      };
+      effortField.appendChild(effort);
+      fields.appendChild(effortField);
+    }
+    row.appendChild(fields);
+
+    function paintDone() {
+      row.classList.toggle('is-done', !!serie.done);
+      check.setAttribute('aria-pressed', String(!!serie.done));
+      check.setAttribute('aria-label', serie.done ? 'Serie ' + number + ' terminada' : 'Terminar serie ' + number);
+    }
+    paintDone();
+    // Igual que en la tarjeta de Registro: descanso, récord y ejercicio completado solos.
+    check.onclick = function() {
+      var wasAllDone = workSetsDone(ex);
+      serie.done = !serie.done;
+      if (navigator.vibrate && serie.done) navigator.vibrate(25);
+      var autoDone = autoExerciseDone(ex, wasAllDone);
+      if (autoDone !== null) ex.hecho = autoDone;
+      changed();
+      paintDone();
+      if (typeof SLABMotion !== 'undefined' && SLABMotion.allowed()) {
+        check.animate(serie.done
+          ? [{transform: 'scale(.72)'}, {transform: 'scale(1.14)'}, {transform: 'none'}]
+          : [{transform: 'scale(.9)'}, {transform: 'none'}], {duration: serie.done ? 420 : 200, easing: 'cubic-bezier(.34,1.56,.64,1)'});
+      }
+      paintStatus();
+      updateSessionJourney();
+      var finished = dayComplete(STATE.month, STATE.week, STATE.day);
+      if (serie.done) {
+        offerWorkoutNotice();
+        if (finished) stopRestTimer();
+        else startRestTimer(ex.nombre, number, ex.coachRest);
+        var orm = calcOrm1RM(serie.peso, serie.reps);
+        if (orm && ex.nombre.trim()) {
+          var best = getBestOrmForExercise(ex.nombre.trim(), dayKey(STATE.month, STATE.week, STATE.day), serie);
+          if (best > 0 && orm > best) celebratePR(ex.nombre.trim(), serie.peso, serie.reps);
+        }
+      }
+      if (autoDone !== null) {
+        // Con la sesión terminada se cierra la ficha y aparece el resumen del día.
+        if (finished) closeTecnicaDetail();
+        checkSessionComplete(STATE.month, STATE.week, STATE.day);
+      }
+    };
+    return row;
+  }
+
   document.addEventListener('DOMContentLoaded', function() {
     var closeBtn = document.getElementById('tecnicaDetailClose');
     var modal = document.getElementById('tecnicaDetailModal');
@@ -10279,20 +10643,22 @@ body.light-mode #journeyPercent {color:#765823;}
     var tabList = modal.querySelector('.exd-tabs');
     tabList.addEventListener('click', function(e) {
       var tab = e.target.closest('[role="tab"]');
-      if (tab) showTecnicaTab(tab.id === 'exdTabGuia' ? 'guia' : 'resumen');
+      if (tab) showTecnicaTab(tab.dataset.tab);
     });
     tabList.addEventListener('keydown', function(e) {
       if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].indexOf(e.key) === -1) return;
       e.preventDefault();
-      var guide = e.key === 'End' || ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && document.getElementById('exdTabGuia').getAttribute('aria-selected') !== 'true');
-      showTecnicaTab(guide ? 'guia' : 'resumen', true);
+      var index = EXD_TABS.indexOf(currentTecnicaTab());
+      var next = e.key === 'Home' ? 0 : e.key === 'End' ? EXD_TABS.length - 1
+        : (index + (e.key === 'ArrowRight' ? 1 : -1) + EXD_TABS.length) % EXD_TABS.length;
+      showTecnicaTab(EXD_TABS[next], true);
     });
     modal.addEventListener('click', function(e) { if (e.target === modal) closeTecnicaDetail(); });
     modal.addEventListener('keydown', function(e) {
       if (e.key === 'Escape') closeTecnicaDetail();
       if (e.key !== 'Tab') return;
       // El foco no sale de la ficha: del último elemento visible vuelve al botón de cerrar.
-      var focusable = Array.prototype.filter.call(modal.querySelectorAll('a[href], button, [tabindex="0"]'), function(node) {
+      var focusable = Array.prototype.filter.call(modal.querySelectorAll('a[href], button, input, [tabindex="0"]'), function(node) {
         return !node.disabled && node.getClientRects().length > 0;
       });
       var first = focusable[0], last = focusable[focusable.length - 1];
@@ -10633,8 +10999,9 @@ body.light-mode #journeyPercent {color:#765823;}
           <button class="tecnica-detail-close" id="tecnicaDetailClose" type="button" aria-label="Cerrar">✕</button>
         </div>
         <div class="exd-tabs" role="tablist" aria-label="Información del ejercicio">
-          <button type="button" role="tab" id="exdTabResumen" aria-controls="exdResumen" aria-selected="true">Resumen</button>
-          <button type="button" role="tab" id="exdTabGuia" aria-controls="exdGuia" aria-selected="false" tabindex="-1">Guía</button>
+          <button type="button" role="tab" id="exdTabResumen" data-tab="resumen" aria-controls="exdResumen" aria-selected="true">Resumen</button>
+          <button type="button" role="tab" id="exdTabGuia" data-tab="guia" aria-controls="exdGuia" aria-selected="false" tabindex="-1">Guía</button>
+          <button type="button" role="tab" id="exdTabRegistrar" data-tab="registrar" aria-controls="exdRegistrar" aria-selected="false" tabindex="-1">Registrar</button>
         </div>
       </div>
       <section id="exdResumen" class="exd-panel" role="tabpanel" aria-labelledby="exdTabResumen">
@@ -10648,6 +11015,7 @@ body.light-mode #journeyPercent {color:#765823;}
         <div id="exdSummary" class="exd-summary"></div>
       </section>
       <section id="exdGuia" class="exd-panel" role="tabpanel" aria-labelledby="exdTabGuia" hidden></section>
+      <section id="exdRegistrar" class="exd-panel exd-log" role="tabpanel" aria-labelledby="exdTabRegistrar" hidden></section>
     </div>
   </div>
 
