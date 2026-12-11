@@ -1327,6 +1327,30 @@ async function coachClientLog(request, env, url) {
   return json(url.searchParams.get('summary') === '1' ? { today: log.today, summary: log.summary } : log);
 }
 
+// La lista del entrenador: el resumen de todos los clientes activos en una sola consulta,
+// en vez de pedir la ficha de cada uno.
+async function coachActivity(request, env, url) {
+  const db = env.DB;
+  const coach = await requireSession(request, db, url, 'coach');
+  const requested = url.searchParams.get('today');
+  const today = dayNumber(requested) === null ? undefined : requested;
+  const { results } = await db.prepare(`
+    SELECT client.id, state.key, state.value FROM pilot_users client
+    LEFT JOIN pilot_state state ON state.user_id = client.id AND (
+      state.key LIKE 'slab-registro-plan%' OR state.key LIKE 'slab-start-date%' OR
+      state.key IN ('${trainingDaysKey}', '${unlockKey}'))
+    WHERE client.role = 'client' AND client.status = 'active' AND ${activeCoachSession}
+  `).bind(coach.token_hash).all();
+  const states = new Map();
+  for (const row of results) {
+    if (!states.has(row.id)) states.set(row.id, {});
+    if (row.key !== null) states.get(row.id)[row.key] = row.value;
+  }
+  const activity = {};
+  for (const [id, state] of states) activity[id] = clientLogView(state, today).summary;
+  return json({ today: clientLogView({}, today).today, activity });
+}
+
 async function coachInvite(request, env, url) {
   const db = env.DB;
   const coach = await requireSession(request, db, url, 'coach');
@@ -1800,6 +1824,7 @@ const routes = new Map([
   ['/api/state', ['PUT', putState]],
   ['/api/coach/clients', ['GET', coachClients]],
   ['/api/coach/client-log', ['GET', coachClientLog]],
+  ['/api/coach/activity', ['GET', coachActivity]],
   ['/api/coach/events', ['GET, PUT', coachEvents]],
   ['/api/coach/push', ['GET, PUT, DELETE', coachPush]],
   ['/api/coach/routine', ['GET, PUT', coachRoutine]],

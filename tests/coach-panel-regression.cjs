@@ -164,3 +164,40 @@ test('links opened with the coach signed in keep the coach account open, and one
   assert.equal((await context.call('session', { cookie: context.coachCookie })).status, 401, 'coach session closed');
   assert.equal((await context.call('session', { cookie: reset.cookies[SESSION] })).body.user.email, ana.email, 'Ana stays signed in');
 });
+
+test('the client list gets the summary of every active client in one request', async () => {
+  const context = await setup();
+  const ana = await client(context, 'ana@activity.test', 'Ana');
+  const leo = await client(context, 'leo@activity.test', 'Leo');
+  const pending = await invite(context, { email: 'eva@activity.test', name: 'Eva' });
+  const state = (id, key, value) => context.sqlite.prepare(
+    `INSERT INTO pilot_state (user_id, key, value, version) VALUES (?, ?, ?, 1)
+     ON CONFLICT (user_id, key) DO UPDATE SET value = excluded.value`).run(id, key, value);
+  // Ana empezó el lunes 30 de noviembre y entrenó el Día 1 de la semana 2 (lunes 7).
+  state(ana.id, 'slab-start-date', '2026-11-30');
+  state(ana.id, 'slab-training-days', JSON.stringify([1, 3, 5, null, null]));
+  state(ana.id, 'slab-registro-plan', JSON.stringify({
+    m1w2d1: [{ nombre: 'Sentadilla', hecho: true, series: [{ peso: '80', reps: '5', done: true }] }],
+    m1w2d2: [{ nombre: 'Remo', assigned: true, hecho: false, series: [{ assigned: true, targetReps: '8' }] }],
+  }));
+  const suspended = await context.call('coach/access', {
+    method: 'POST', body: { clientId: leo.id, active: false }, cookie: context.coachCookie, account: 'coach@onboarding.test',
+  });
+  assert.equal(suspended.status, 200);
+
+  const result = await context.call('coach/activity?today=2026-12-11', { cookie: context.coachCookie });
+  assert.equal(result.status, 200);
+  assert.equal(result.body.today, '2026-12-11');
+  // Solo los clientes activos: ni el suspendido ni la invitación pendiente.
+  assert.deepEqual(Object.keys(result.body.activity), [ana.id]);
+  const single = await context.call('coach/client-log?' + new URLSearchParams({ clientId: ana.id, today: '2026-12-11', summary: '1' }),
+    { cookie: context.coachCookie });
+  assert.deepEqual(result.body.activity[ana.id], single.body.summary);
+  assert.deepEqual(result.body.activity[ana.id], {
+    lastDate: '2026-12-07', logged: 1, week: { done: 1, planned: 2 }, due: { done: 1, partial: 0, planned: 2 },
+  });
+  assert.ok(pending.body.client.id);
+
+  const asClient = await context.call('coach/activity', { cookie: ana.cookie });
+  assert.equal(asClient.status, 403);
+});

@@ -193,8 +193,26 @@
           <button type="button" id="pilot-recovery-done" class="pilot-auth-link">Listo, cerrar</button>
         </section>
         <p id="pilot-coach-status" role="status"></p>
+        <section id="pilot-overview" class="pilot-overview" aria-labelledby="pilot-overview-title" hidden>
+          <h3 id="pilot-overview-title" class="pilot-overview-title">Resumen <span id="pilot-overview-time" class="pilot-overview-time"></span></h3>
+          <div class="pilot-overview-grid">
+            <button type="button" class="pilot-overview-tile" data-overview="active" aria-pressed="false" aria-controls="pilot-client-list">
+              <span class="pilot-overview-label">Activos</span><strong class="pilot-overview-value">0</strong><span class="pilot-overview-detail"></span>
+            </button>
+            <div class="pilot-overview-tile" data-overview="trained">
+              <span class="pilot-overview-label">Entrenaron esta semana</span><strong class="pilot-overview-value">…</strong><span class="pilot-overview-detail"></span>
+            </div>
+            <button type="button" class="pilot-overview-tile" data-overview="attention" aria-pressed="false" aria-controls="pilot-client-list">
+              <span class="pilot-overview-label">Por revisar</span><strong class="pilot-overview-value">…</strong><span class="pilot-overview-detail"></span>
+            </button>
+            <div class="pilot-overview-tile" data-overview="week">
+              <span class="pilot-overview-label">Cumplimiento semanal</span><strong class="pilot-overview-value">…</strong>
+              <span class="pilot-overview-meter" aria-hidden="true"><span></span></span><span class="pilot-overview-detail"></span>
+            </div>
+          </div>
+        </section>
         <div id="pilot-client-search-tools" class="pilot-client-search" hidden>
-          <input id="pilot-client-search" type="search" aria-label="Buscar cliente" placeholder="Nombre o correo" autocomplete="off" aria-controls="pilot-client-list">
+          <input id="pilot-client-search" type="search" aria-label="Buscar cliente" aria-keyshortcuts="/" placeholder="Buscar por nombre o correo" autocomplete="off" aria-controls="pilot-client-list">
           <button type="button" id="pilot-clear-client-search" aria-label="Borrar búsqueda" hidden>×</button>
         </div>
         <div id="pilot-client-filters" class="pilot-client-filters" role="group" aria-label="Filtrar clientes" hidden>
@@ -206,6 +224,14 @@
         </div>
         <div class="pilot-clients-tools">
           <p id="pilot-clients-summary" class="pilot-clients-summary" role="status" aria-atomic="true"></p>
+          <label class="pilot-client-sort">Ordenar
+            <select id="pilot-client-sort" aria-controls="pilot-client-list">
+              <option value="name">Nombre</option>
+              <option value="recent">Entrenó hace menos</option>
+              <option value="idle">Más días sin entrenar</option>
+              <option value="week">Menos cumplimiento</option>
+            </select>
+          </label>
           <button type="button" id="pilot-coach-retry">Actualizar</button>
         </div>
         <ul id="pilot-client-list" aria-labelledby="pilot-clients-title"></ul>
@@ -224,6 +250,7 @@
             </div>
             <div class="pilot-log-actions">
               <button type="button" id="pilot-log-view" class="pilot-secondary">Vista registro</button>
+              <button type="button" id="pilot-log-export" class="pilot-secondary" disabled>Descargar CSV</button>
               <button type="button" id="pilot-log-routine">Asignar rutina</button>
               <button type="button" id="pilot-log-close">Volver a clientes</button>
             </div>
@@ -419,6 +446,10 @@
   const clientFilterButtons = [...clientFilters.querySelectorAll('button')];
   const clientEmpty = document.getElementById('pilot-client-empty');
   const clientEmptyText = clientEmpty.querySelector('p');
+  const overview = document.getElementById('pilot-overview');
+  const overviewTime = document.getElementById('pilot-overview-time');
+  const overviewTiles = Object.fromEntries([...overview.querySelectorAll('[data-overview]')].map(tile => [tile.dataset.overview, tile]));
+  const clientSortSelect = document.getElementById('pilot-client-sort');
   const resetClientFilters = document.getElementById('pilot-reset-client-filters');
   const routineEditor = document.getElementById('pilot-coach-routine');
   const routineHeading = document.getElementById('pilot-routine-title');
@@ -1236,10 +1267,30 @@
   // Resumen de actividad por cliente (último entrenamiento y semana), pedido de a pocos.
   const clientActivity = new Map();
   let activityDay = '';
-  let activityQueue = [];
-  let activityRunning = 0;
+  let activityTicket = 0;
+  let activityLoadedAt = 0;
   let listedClients = [];
-  let clientFilter = 'all';
+  // Filtro y orden de la lista: se recuerdan en este dispositivo.
+  const LIST_PREFS_KEY = 'slab-coach-list';
+  const sortValues = ['name', 'recent', 'idle', 'week'];
+  const filterValues = ['all', 'attention', 'active', 'invited', 'suspended'];
+  const listPrefs = (() => {
+    try {
+      return JSON.parse(localStorage.getItem(LIST_PREFS_KEY)) || {};
+    } catch {
+      return {};
+    }
+  })();
+  let clientFilter = filterValues.includes(listPrefs.filter) ? listPrefs.filter : 'all';
+  let clientSort = sortValues.includes(listPrefs.sort) ? listPrefs.sort : 'name';
+  clientSortSelect.value = clientSort;
+  function saveListPrefs() {
+    try {
+      localStorage.setItem(LIST_PREFS_KEY, JSON.stringify({ filter: clientFilter, sort: clientSort }));
+    } catch {
+      // Sin almacenamiento (modo privado): la lista funciona igual, solo no se recuerda.
+    }
+  }
 
   function moreActions(buttons) {
     const more = document.createElement('details');
@@ -1272,53 +1323,153 @@
     const entry = clientActivity.get(clientId);
     if (item?.dataset.status !== 'active' || !entry) return;
     const line = item.querySelector('.pilot-client-activity');
+    const meter = item.querySelector('.pilot-client-week');
     if (entry.failed) {
       line.textContent = 'No pudimos revisar su actividad';
       item.dataset.attention = 'false';
-    } else {
-      const { text, attention } = activityText(entry.summary, entry.today);
-      line.textContent = text;
-      item.dataset.attention = String(attention);
+      meter.hidden = true;
+      return;
     }
+    const { text, attention } = activityText(entry.summary, entry.today);
+    line.textContent = text;
+    item.dataset.attention = String(attention);
+    // La barra de la semana: entrenamientos completos de los que tenía programados.
+    const { done, planned } = entry.summary.week;
+    meter.hidden = !planned;
+    if (planned) {
+      meter.style.setProperty('--week', String(Math.min(1, done / planned)));
+      meter.dataset.full = String(done >= planned);
+    }
+  }
+
+  function storeActivity(clientId, entry) {
+    clientActivity.set(clientId, entry);
+    showActivity(clientId);
   }
 
   function rememberActivity(clientId, log) {
-    clientActivity.set(clientId, { summary: log.summary, today: log.today });
-    showActivity(clientId);
+    storeActivity(clientId, { summary: log.summary, today: log.today });
+    activityChanged();
+  }
+
+  // Después de cada cambio de actividad: el resumen de arriba, los filtros y el orden.
+  function activityChanged() {
+    renderOverview();
     filterClients();
+    sortClients();
   }
 
-  function pumpActivity() {
-    while (activityRunning < 3 && activityQueue.length) {
-      const clientId = activityQueue.shift();
-      const day = activityDay;
-      activityRunning++;
-      const params = new URLSearchParams({ clientId, today: day, summary: '1' });
-      request('coach/client-log?' + params).then(log => {
-        if (day === activityDay) rememberActivity(clientId, log);
-      }, error => {
-        if (isSessionChange(error)) lockAndReload();
-        else if (day === activityDay) {
-          clientActivity.set(clientId, { failed: true });
-          showActivity(clientId);
-          filterClients();
-        }
-      }).finally(() => {
-        activityRunning--;
-        pumpActivity();
-      });
-    }
-  }
-
+  // La actividad de todos los clientes llega en una sola petición. Sin `force`, solo se
+  // pide si falta la de alguno; lo que ya se sabía se queda si la petición falla.
   function loadActivity(force) {
     const today = isoDay(new Date());
-    if (force || today !== activityDay) clientActivity.clear();
+    if (today !== activityDay) clientActivity.clear();
     activityDay = today;
-    activityQueue = listedClients.filter(client => client.status === 'active' && !clientActivity.has(client.id))
-      .map(client => client.id);
     for (const client of listedClients) if (clientActivity.has(client.id)) showActivity(client.id);
+    activityChanged();
+    const active = listedClients.filter(client => client.status === 'active');
+    if (!active.length || (!force && active.every(client => clientActivity.has(client.id)))) return;
+    const ticket = ++activityTicket;
+    request('coach/activity?' + new URLSearchParams({ today })).then(result => {
+      if (ticket !== activityTicket || today !== activityDay) return;
+      activityLoadedAt = Date.now();
+      for (const client of listedClients) {
+        if (client.status !== 'active') continue;
+        const summary = result.activity?.[client.id];
+        storeActivity(client.id, summary ? { summary, today: result.today } : { failed: true });
+      }
+      activityChanged();
+    }, error => {
+      if (ticket !== activityTicket) return;
+      if (isSessionChange(error)) {
+        lockAndReload();
+        return;
+      }
+      for (const client of active) if (!clientActivity.has(client.id)) storeActivity(client.id, { failed: true });
+      activityChanged();
+    });
+  }
+
+  // Lunes de la semana de una fecha 'AAAA-MM-DD', como número de día.
+  const weekStartOf = day => dayIndex(day) - (dayIndex(day) + 3) % 7;
+  const plural = (count, one, many) => count + ' ' + (count === 1 ? one : many);
+  function overviewTile(name, value, detail, meter) {
+    const tile = overviewTiles[name];
+    tile.querySelector('.pilot-overview-value').textContent = value;
+    tile.querySelector('.pilot-overview-detail').textContent = detail;
+    if (meter !== undefined) tile.querySelector('.pilot-overview-meter').style.setProperty('--week', String(meter));
+  }
+
+  // Resumen de todos los clientes: no depende de la búsqueda ni del filtro.
+  function renderOverview() {
+    overview.hidden = !listedClients.length;
+    if (overview.hidden) return;
+    const count = status => listedClients.filter(client => client.status === status).length;
+    const active = listedClients.filter(client => client.status === 'active');
+    const entries = active.map(client => clientActivity.get(client.id)).filter(entry => entry && !entry.failed);
+    const known = entries.length === active.length;
+    let trained = 0;
+    let done = 0;
+    let planned = 0;
+    for (const { summary, today } of entries) {
+      if (summary.lastDate && dayIndex(summary.lastDate) >= weekStartOf(today)) trained++;
+      done += summary.week.done;
+      planned += summary.week.planned;
+    }
+    const others = [count('invited') && plural(count('invited'), 'invitado', 'invitados'),
+      count('suspended') && plural(count('suspended'), 'suspendido', 'suspendidos')].filter(Boolean);
+    overviewTile('active', String(active.length), others.join(' · '));
+    overviewTile('trained', known ? trained + ' de ' + active.length : '…', 'Desde el lunes');
+    const review = [...clientList.children].filter(item => item.dataset.status === 'active' &&
+      (item.dataset.attention === 'true' || item.dataset.recovery === 'true')).length;
+    overviewTile('attention', known ? String(review) : '…', review ? 'Sin entrenar o con pedidos' : 'Todo al día');
+    overviewTiles.attention.dataset.alert = String(known && review > 0);
+    overviewTile('week', !known ? '…' : planned ? Math.round(done / planned * 100) + '%' : '—',
+      planned ? done + ' de ' + plural(planned, 'entrenamiento', 'entrenamientos') : 'Sin rutina esta semana',
+      planned ? Math.min(1, done / planned) : 0);
+    overviewTiles.week.dataset.level = !planned ? '' : done / planned >= .8 ? 'high' : done / planned >= .5 ? 'mid' : 'low';
+    for (const name of ['active', 'attention']) overviewTiles[name].setAttribute('aria-pressed', String(clientFilter === name));
+    overviewTime.textContent = activityLoadedAt
+      ? '· ' + new Date(activityLoadedAt).toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' }) : '';
+  }
+
+  // Días desde su último entrenamiento y cumplimiento de la semana, para ordenar.
+  function activityValue(client, kind) {
+    const entry = clientActivity.get(client.id);
+    if (!entry || entry.failed) return null;
+    if (kind === 'week') return entry.summary.week.planned ? entry.summary.week.done / entry.summary.week.planned : null;
+    return entry.summary.lastDate ? dayIndex(entry.today) - dayIndex(entry.summary.lastDate) : null;
+  }
+
+  function clientOrder(a, b) {
+    const byStatus = (statusOrder[a.status] ?? 3) - (statusOrder[b.status] ?? 3);
+    const byName = clientName(a).localeCompare(clientName(b), 'es', { sensitivity: 'base' });
+    if (byStatus || clientSort === 'name') return byStatus || byName;
+    const x = activityValue(a, clientSort === 'week' ? 'week' : 'since');
+    const y = activityValue(b, clientSort === 'week' ? 'week' : 'since');
+    if (x === null || y === null) {
+      if (x === y) return byName;
+      // Con «más días sin entrenar», quien nunca entrenó va primero; en los demás, al final.
+      return (x === null ? -1 : 1) * (clientSort === 'idle' ? 1 : -1);
+    }
+    return (clientSort === 'idle' ? y - x : x - y) || byName;
+  }
+
+  // Reordena las filas que ya están en la lista, sin volver a crearlas.
+  function sortClients() {
+    const items = new Map([...clientList.children].map(item => [item.dataset.client, item]));
+    const wanted = listedClients.slice().sort(clientOrder).map(client => items.get(client.id)).filter(Boolean);
+    if (wanted.every((item, index) => clientList.children[index] === item)) return;
+    const focused = document.activeElement;
+    clientList.append(...wanted);
+    if (focused?.isConnected && document.activeElement !== focused) focused.focus({ preventScroll: true });
+  }
+
+  function setClientFilter(filter) {
+    clientFilter = filterValues.includes(filter) ? filter : 'all';
+    saveListPrefs();
     filterClients();
-    pumpActivity();
+    renderOverview();
   }
 
   function filterClients() {
@@ -1414,6 +1565,14 @@
       unlocked.textContent = unlockedText(client.unlocked);
       facts.append(activity, unlocked);
       item.append(top, facts);
+      if (client.status === 'active') {
+        const week = document.createElement('span');
+        week.className = 'pilot-client-week';
+        week.setAttribute('aria-hidden', 'true');
+        week.hidden = true;
+        week.append(document.createElement('span'));
+        item.append(week);
+      }
 
       const passwordRequested = client.status === 'active' && client.passwordRequested;
       if (passwordRequested) {
@@ -1454,7 +1613,7 @@
       return item;
     });
     clientList.replaceChildren(...rows);
-    loadActivity(false);
+    loadActivity(true);
   }
 
   // Alias del cliente: solo lo ve el entrenador (panel y avisos). Vacío vuelve al nombre que eligió el cliente.
@@ -2738,6 +2897,7 @@
   const logStatus = document.getElementById('pilot-log-status');
   const logRetry = document.getElementById('pilot-log-retry');
   const logSummary = document.getElementById('pilot-log-summary');
+  const logExport = document.getElementById('pilot-log-export');
   const logAlert = document.getElementById('pilot-log-alert');
   const logSessions = document.getElementById('pilot-log-sessions');
   const logList = document.getElementById('pilot-log-list');
@@ -2936,6 +3096,7 @@
     logAlert.hidden = true;
     logSessions.hidden = true;
     logRetry.hidden = true;
+    logExport.disabled = true;
     logStatus.textContent = 'Cargando registros…';
     try {
       const params = new URLSearchParams({ clientId: logClient.id, today: isoDay(new Date()) });
@@ -2946,6 +3107,7 @@
       rememberActivity(logClient.id, log);
       renderLogSummary(log);
       logSessions.hidden = !log.sessions.length;
+      logExport.disabled = !log.sessions.some(session => session.status !== 'missed');
       showMoreSessions();
     } catch (error) {
       if (ticket !== logTicket) return;
@@ -2981,6 +3143,53 @@
   });
   document.getElementById('pilot-log-routine').addEventListener('click', () => openRoutine(logClient, logTrigger));
   logRetry.addEventListener('click', loadLog);
+
+  // Planilla de los registros (Excel, Google Sheets o Numbers): una fila por serie, separada
+  // con «;» y con BOM para que Excel en español la abra con los acentos bien.
+  function csvCell(value) {
+    let text = value === null || value === undefined ? '' : String(value);
+    // Lo que empieza como una fórmula se guarda como texto.
+    if (/^[=+@\t\r]/.test(text) || /^-(?!\d)/.test(text)) text = "'" + text;
+    return /[";\n\r]/.test(text) ? '"' + text.replace(/"/g, '""') + '"' : text;
+  }
+
+  function logCsv(log) {
+    const rows = [['Fecha', 'Mes', 'Semana', 'Día', 'Nombre del día', 'Modo', 'Estado', 'Ejercicio', 'Serie', 'Tipo',
+      'Objetivo kg', 'Objetivo reps', 'Objetivo esfuerzo', 'Kg', 'Reps', 'Esfuerzo', 'Escala', 'Hecha',
+      'RPE de la sesión', 'Sueño (h)', 'Nota del cliente']];
+    for (const session of log.sessions) {
+      const day = [session.date || '', session.month, session.week, session.day, session.title || '',
+        session.mode === 'casa' ? 'Casa' : 'Gimnasio', logStatusText[session.status] || session.status];
+      const balance = [session.effort || '', session.sleep || ''];
+      if (!session.exercises.length) {
+        rows.push([...day, ...Array(11).fill(''), ...balance, '']);
+        continue;
+      }
+      for (const exercise of session.exercises) {
+        const sets = exercise.sets.length ? exercise.sets : [null];
+        sets.forEach((set, index) => rows.push([...day, exercise.name, set ? index + 1 : '', set?.type || '',
+          set?.target?.weight || '', set?.target?.reps || '', set?.target?.effort || '',
+          set?.actual.weight || '', set?.actual.reps || '', set?.actual.effort || '',
+          effortName(exercise.scale), set ? (set.done ? 'Sí' : 'No') : '', ...balance, index === 0 ? exercise.note || '' : '']));
+      }
+    }
+    return '\ufeff' + rows.map(row => row.map(csvCell).join(';')).join('\r\n') + '\r\n';
+  }
+
+  logExport.addEventListener('click', () => {
+    if (!logData || !logClient) return;
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob([logCsv(logData)], { type: 'text/csv;charset=utf-8' }));
+    const slug = searchText(clientName(logClient)).replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'cliente';
+    link.download = 'registros-' + slug + '-' + logData.today + '.csv';
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+    const count = logData.sessions.filter(session => session.status !== 'missed').length;
+    logStatus.textContent = 'Descargaste ' + count + (count === 1 ? ' entrenamiento' : ' entrenamientos') +
+      (logData.more ? ', los más recientes.' : '.');
+  });
   logMore.addEventListener('click', () => {
     const next = logShown;
     showMoreSessions();
@@ -3741,17 +3950,48 @@
     clientSearch.focus();
   });
   for (const button of clientFilterButtons) {
-    button.addEventListener('click', () => {
-      clientFilter = button.dataset.filter;
-      filterClients();
-    });
+    button.addEventListener('click', () => setClientFilter(button.dataset.filter));
   }
   resetClientFilters.addEventListener('click', () => {
     clientSearch.value = '';
-    clientFilter = 'all';
-    filterClients();
+    setClientFilter('all');
     clientFilterButtons[0].focus();
   });
+  // Las tarjetas del resumen filtran la lista; tocar la que ya está activa vuelve a «Todos».
+  for (const name of ['active', 'attention']) {
+    overviewTiles[name].addEventListener('click', () => setClientFilter(clientFilter === name ? 'all' : name));
+  }
+  clientSortSelect.addEventListener('change', () => {
+    clientSort = sortValues.includes(clientSortSelect.value) ? clientSortSelect.value : 'name';
+    saveListPrefs();
+    sortClients();
+  });
+  // «/» lleva a la búsqueda desde cualquier parte del panel; Esc la borra. El atajo
+  // se anota en el buscador solo donde hay teclado y mouse.
+  if (matchMedia('(hover: hover) and (pointer: fine)').matches) clientSearch.placeholder += '  ( / )';
+  document.addEventListener('keydown', event => {
+    if (event.key !== '/' || event.ctrlKey || event.metaKey || event.altKey || event.defaultPrevented) return;
+    if (coach.hidden || !clientSearch.offsetParent || document.querySelector('dialog[open]')) return;
+    if (event.target.closest?.('input, textarea, select, [contenteditable]:not([contenteditable="false"])')) return;
+    event.preventDefault();
+    clientSearch.focus();
+    clientSearch.select();
+  });
+  clientSearch.addEventListener('keydown', event => {
+    if (event.key !== 'Escape' || !clientSearch.value) return;
+    event.preventDefault();
+    clientSearch.value = '';
+    filterClients();
+  });
+  // Al volver al panel (otra pestaña, el teléfono bloqueado) la actividad se pone al día,
+  // y cada 5 minutos mientras está abierto.
+  const activityMaxAge = 2 * 60 * 1000;
+  function refreshStaleActivity() {
+    if (document.visibilityState !== 'visible' || coach.hidden || user?.role !== 'coach') return;
+    if (isoDay(new Date()) !== activityDay || Date.now() - activityLoadedAt > activityMaxAge) loadActivity(true);
+  }
+  document.addEventListener('visibilitychange', refreshStaleActivity);
+  setInterval(refreshStaleActivity, 5 * 60 * 1000);
   async function copyCoachMessage(field, status) {
     try {
       await navigator.clipboard.writeText(field.value);
