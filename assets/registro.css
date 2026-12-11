@@ -97,9 +97,12 @@ body.light-mode .rest-bar {background:rgba(250,248,243,.92)}
 .lg-card.complete {border-color:rgba(201,169,110,.45)}
 .lg-card.complete-animate {animation:lgCardDone .5s cubic-bezier(.34,1.56,.64,1)}
 @keyframes lgCardDone {40% {transform:scale(1.012)}}
-.lg-head {display:grid;grid-template-columns:44px minmax(0,1fr) 40px;align-items:center;gap:12px}
-.lg-icon {display:grid;place-items:center;width:44px;height:44px;padding:0;border:1px solid var(--border-hover);border-radius:50%;background:var(--card-alt);color:var(--gold);cursor:pointer}
-.lg-icon svg {width:24px;height:24px}
+.lg-head {display:grid;grid-template-columns:56px minmax(0,1fr) 40px;align-items:center;gap:12px}
+.lg-icon {display:grid;place-items:center;width:56px;height:56px;padding:0;overflow:hidden;border:2px solid var(--border-hover);border-radius:50%;background:var(--card-alt);color:var(--gold);cursor:pointer;transition:transform .2s ease,border-color .3s ease}
+.lg-icon.has-photo {background:#fff}
+.lg-icon img {display:block;width:100%;height:100%;object-fit:cover}
+.lg-icon:not(:disabled):active {transform:scale(.95)}
+.lg-icon svg {width:26px;height:26px}
 .lg-icon:disabled {color:var(--text-dim);cursor:default}
 .lg-card.complete .lg-icon {border-color:var(--gold)}
 .lg-name {position:relative;min-width:0}
@@ -148,6 +151,15 @@ body.light-mode .lg-effort.has-effort {color:var(--effort-ink)}
 .lg-check {display:grid;place-items:center;justify-self:end;width:36px;height:36px;padding:0;border:1.5px solid var(--border-hover);border-radius:50%;background:transparent;color:transparent;cursor:pointer;transition:background-color .25s ease,border-color .25s ease,color .25s ease}
 .lg-check:hover {color:var(--text-dim)}
 .lg-check[aria-pressed="true"] {border-color:var(--gold);background:var(--gold);color:#1b140a}
+.lg-aim {padding:2px 0 4px;color:var(--gold);font:600 12.5px/1.3 var(--font-body);font-variant-numeric:tabular-nums}
+.lg-aim > span {overflow:hidden;text-align:center;text-overflow:ellipsis;white-space:nowrap}
+.lg-aim > .lg-aim-label {grid-column:span 2;color:var(--text-dim);font:600 10px/1.3 var(--font-body);letter-spacing:.06em;text-align:left;text-transform:uppercase}
+.lg-aim > .is-empty {color:var(--text-dim);font-weight:500}
+.lg-aim small {color:var(--text-mid);font-size:10px;font-weight:500}
+.lg-aim > .lg-aim-effort {justify-self:center;min-width:30px;padding:1px 7px;border-radius:999px}
+.lg-aim-effort.has-effort {background:var(--effort-soft);color:var(--effort-text)}
+body.light-mode .lg-aim {color:#765823}
+body.light-mode .lg-aim-effort.has-effort {color:var(--effort-ink)}
 .lg-set-extra {display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 0 6px 38px}
 .lg-set-extra[hidden] {display:none}
 .lg-set-aim {flex:1 1 100%;margin:0;color:var(--text-mid);font:500 12px var(--font-body)}
@@ -169,13 +181,11 @@ body.light-mode .lg-effort.has-effort {color:var(--effort-ink)}
   .rest-bar-btn {min-width:38px}
 }
 
-/* Balance de la sesión, plegado. */
-#view-registro .session-card {margin:14px 0 24px;padding:0 16px;border:1px solid var(--border);border-radius:18px;background:var(--card)}
-#view-registro .session-card > summary {display:flex;align-items:center;justify-content:space-between;min-height:52px;cursor:pointer;list-style:none}
-#view-registro .session-card > summary::-webkit-details-marker {display:none}
-#view-registro .session-card > summary strong {font:600 14px var(--font-body)}
-#view-registro .session-card > summary span {color:var(--text-dim);font:500 12px var(--font-body)}
-#view-registro .session-card[open] > summary {border-bottom:1px solid var(--border)}
+/* Balance de la sesión, siempre visible al final del día. */
+#view-registro .session-card {margin:14px 0 24px;padding:0 16px 6px;border:1px solid var(--border-hover);border-radius:18px;background:var(--card)}
+#view-registro .session-card .session-review-head {padding:16px 0 12px;border-bottom:1px solid var(--border)}
+#view-registro .session-card .session-review-head h3 {margin:0;color:var(--text);font:700 16px var(--font-body);letter-spacing:-.01em;text-transform:none}
+#view-registro .session-card .session-review-head p {margin:4px 0 0;color:var(--text-mid);font:500 12.5px var(--font-body)}
 
 /* Menú ⋮ del ejercicio: lista simple. */
 .exercise-action-start {gap:6px}

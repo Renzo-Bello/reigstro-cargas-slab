@@ -293,31 +293,41 @@ test('a set row shows its number and type, the last time, kg, reps, effort and c
   vm.runInContext(section('      function buildSerieRow(', '      function rebuildSeriesRows('), c);
   const top = {assigned: true, coachType: 'Top set', targetReps: '6', targetPeso: '', rpe: '1', peso: '', reps: ''};
   const row = c.buildSerieRow(top, 0);
-  const [line, extra] = row.children;
+  const [aim, line, extra] = row.children;
+  // Encima de lo que anota el cliente, el objetivo del coach: el RIR 1 se ve como RPE 9.
+  assert.equal(aim.className, 'lg-row lg-aim');
+  assert.deepEqual(aim.children.map(n => n.textContent), ['Objetivo del coach: 6 reps, RPE 9', 'Objetivo', '—', '6', '9']);
   const [num, prev, weight, reps, effort, check] = line.children;
   assert.equal(num.className, 'lg-num is-top');
   assert.deepEqual(num.children.map(n => n.textContent), ['1', 'TOP']);
-  // Lo de la vez anterior se ve y un toque lo copia; en una serie asignada no se copia solo.
+  // Lo de la vez anterior se ve y un toque lo copia; en una serie asignada no se copia solo
+  // y, con el objetivo a la vista, las casillas quedan vacías.
   assert.equal(prev.textContent, '100×6');
-  assert.equal(weight.placeholder, '100');
+  assert.equal(weight.placeholder, '—');
   assert.equal(top.peso, '');
-  assert.equal(reps.placeholder, '6');
+  assert.equal(reps.placeholder, '—');
   prev.onclick();
   assert.deepEqual([top.peso, top.reps], ['100', '6']);
-  // El RIR 1 del entrenador se ve como RPE 9, la escala en que anota el cliente.
   assert.equal(effort.className, 'lg-box lg-effort');
-  assert.equal(effort.children[0].textContent, '9');
+  assert.equal(effort.children[0].textContent, '—');
   assert.equal(check.className, 'lg-check');
   assert.equal(extra.hidden, true);
-  assert.equal(extra.children[0].textContent, 'Meta: 6 reps · RPE 9 · Top set');
-  const backOff = c.buildSerieRow({assigned: true, coachType: 'Back off', targetReps: '10/lado', rpe: '2'}, 1);
-  const backLine = backOff.children[0].children;
+  assert.equal(extra.children[0].textContent, 'Top set');
+  const backOff = c.buildSerieRow({assigned: true, coachType: 'Back off', targetReps: '10/lado', targetPeso: '42.5', rpe: '2'}, 1);
+  const [backAim, backRow] = backOff.children;
+  assert.equal(backAim.children[0].textContent, 'Objetivo del coach: 42,5 kg, 10 reps por lado, RPE 8');
+  assert.deepEqual(backAim.children.slice(2).map(n => n.textContent), ['42,5', '10', '8']);
+  assert.equal(backAim.children[3].children[0].textContent, '/lado');
+  const backLine = backRow.children;
   assert.equal(backLine[0].className, 'lg-num');
   assert.equal(backLine[0].children[1].textContent, 'BACK');
-  assert.equal(backLine[3].placeholder, '10');
-  assert.equal(backOff.children[1].children[0].textContent, 'Meta: 10 reps por lado · RPE 8 · Back off');
-  // Sin pauta del entrenador, la casilla de esfuerzo queda vacía.
-  const own = c.buildSerieRow({peso: '', reps: '', rpe: ''}, 2);
+  assert.equal(backLine[3].placeholder, '—');
+  // Sin pauta del entrenador no hay fila de objetivo: lo anterior queda de guía en gris.
+  const ownSet = {peso: '', reps: '', rpe: ''};
+  c.ex.assigned = false;
+  const own = c.buildSerieRow(ownSet, 0);
+  assert.equal(own.children[0].className, 'lg-row');
+  assert.equal(own.children[0].children[2].value, '100'); // sin pauta, se parte de lo anterior
   assert.equal(own.children[0].children[4].children[0].textContent, '—');
 });
 test('effort cells open the colored scale, start at the coach target and save the chosen value', () => {
@@ -334,11 +344,14 @@ test('effort cells open the colored scale, start at the coach target and save th
     confirm: () => false, navigator: {}, openSetOptions: null });
   vm.runInContext(section('      function buildSerieRow(', '      function rebuildSeriesRows('), c);
   const set = {assigned: true, targetReps: '5', rpe: '8', peso: '', reps: '', rpeReal: ''};
-  const effort = c.buildSerieRow(set, 0).children[0].children[4];
-  // Sin registrar, la casilla muestra la meta del entrenador en gris.
+  const [aim, line] = c.buildSerieRow(set, 0).children;
+  const effort = line.children[4];
+  // El objetivo del coach se pinta con su color encima; la casilla del cliente queda vacía.
+  assert.deepEqual(painted[0], ['lg-aim-effort', 'rpe', '8']);
+  assert.equal(aim.children[4].textContent, '8');
   assert.equal(effort.className, 'lg-box lg-effort');
-  assert.equal(effort.textContent, '8');
-  assert.deepEqual(painted[0], ['lg-box lg-effort', 'rpe', '']);
+  assert.equal(effort.textContent, '—');
+  assert.deepEqual(painted[1], ['lg-box lg-effort', 'rpe', '']);
   effort.onclick();
   assert.equal(picks[0].kind, 'rpe');
   assert.equal(picks[0].suggest, '8');

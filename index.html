@@ -3041,7 +3041,7 @@ nav.tabs button:focus-visible {outline:2px solid var(--gold);outline-offset:-3px
 <link rel="stylesheet" href="assets/progress-overview.css?v=dinamica-1">
 <link rel="stylesheet" href="assets/menu.css?v=dinamica-1">
 <link rel="stylesheet" href="assets/effort.css?v=escala-1">
-<link rel="stylesheet" href="assets/registro.css?v=dias-2">
+<link rel="stylesheet" href="assets/registro.css?v=dias-3">
 <link rel="stylesheet" href="assets/exercise-detail.css?v=dias-2">
 </head>
 <body>
@@ -5660,8 +5660,23 @@ nav.tabs button:focus-visible {outline:2px solid var(--gold);outline-offset:-3px
     var entry = findExercise(name);
     var icon = card.querySelector('.lg-icon');
     var named = !!(name || '').trim();
-    icon.innerHTML = entry && entry.svg ? entry.svg : EXERCISE_ICON;
-    icon.classList.toggle('is-library', !!(entry && entry.svg));
+    var fallback = entry && entry.svg ? entry.svg : EXERCISE_ICON;
+    // La foto del ejercicio en la biblioteca; si no hay o no carga, su ícono.
+    var url = named ? getExerciseImgUrl(name) : '';
+    if (icon.dataset.photo !== (url || fallback)) {
+      icon.dataset.photo = url || fallback;
+      if (url) {
+        var img = document.createElement('img');
+        img.alt = ''; img.decoding = 'async'; img.loading = 'lazy';
+        img.width = 56; img.height = 56;
+        img.onerror = function() { icon.classList.remove('has-photo'); icon.innerHTML = fallback; };
+        img.src = url;
+        icon.replaceChildren(img);
+      } else {
+        icon.innerHTML = fallback;
+      }
+      icon.classList.toggle('has-photo', !!url);
+    }
     icon.disabled = !named;
     icon.setAttribute('aria-label', named ? 'Ver ficha de ' + name.trim() : 'Ejercicio sin elegir');
     renderExerciseChips(card);
@@ -6230,6 +6245,42 @@ nav.tabs button:focus-visible {outline:2px solid var(--gold);outline-offset:-3px
         row.className = 'lg-set' + (isWarmup ? ' is-warmup' : '');
         row.setAttribute('role', 'group');
         row.setAttribute('aria-label', 'Serie ' + number + (typeText ? ', ' + typeText : ''));
+        // Lo que pautó el coach (kg, reps y esfuerzo), justo encima de lo que anota el cliente.
+        var aims = [];
+        if (serie.targetPeso) aims.push(String(serie.targetPeso).replace('.', ',') + ' kg');
+        if (serie.targetReps) aims.push(String(serie.targetReps).replace(/\/lado$/, '') + ' reps' + (/\/lado$/.test(serie.targetReps) ? ' por lado' : ''));
+        if (aimEffort) aims.push(realScale + ' ' + aimEffort);
+        // Con el objetivo a la vista, las casillas quedan vacías: se nota qué falta anotar.
+        var showsAim = !!(serie.assigned && aims.length);
+        if (showsAim) {
+          var aimRow = document.createElement('div');
+          aimRow.className = 'lg-row lg-aim';
+          var aimSpoken = document.createElement('span');
+          aimSpoken.className = 'sr-only';
+          aimSpoken.textContent = 'Objetivo del coach: ' + aims.join(', ');
+          var aimLabel = document.createElement('span');
+          aimLabel.className = 'lg-aim-label';
+          aimLabel.textContent = 'Objetivo';
+          var aimWeight = document.createElement('span');
+          aimWeight.textContent = serie.targetPeso ? String(serie.targetPeso).replace('.', ',') : '—';
+          var aimReps = document.createElement('span');
+          aimReps.textContent = String(serie.targetReps || '—').replace(/\/lado$/, '');
+          if (/\/lado$/.test(serie.targetReps || '')) {
+            var perSide = document.createElement('small');
+            perSide.textContent = '/lado';
+            aimReps.appendChild(perSide);
+          }
+          var aimScale = document.createElement('span');
+          aimScale.className = 'lg-aim-effort';
+          aimScale.textContent = aimEffort || '—';
+          if (aimEffort && typeof SLABEffort !== 'undefined') SLABEffort.paint(aimScale, ex.rirMode ? 'rir' : 'rpe', aimEffort);
+          [aimLabel, aimWeight, aimReps, aimScale].forEach(function(cell) {
+            cell.setAttribute('aria-hidden', 'true');
+            if (cell !== aimLabel && cell.textContent === '—') cell.classList.add('is-empty');
+          });
+          [aimSpoken, aimLabel, aimWeight, aimReps, aimScale].forEach(function(cell) { aimRow.appendChild(cell); });
+          row.appendChild(aimRow);
+        }
         var line = document.createElement('div');
         line.className = 'lg-row';
         row.appendChild(line);
@@ -6272,7 +6323,7 @@ nav.tabs button:focus-visible {outline:2px solid var(--gold);outline-offset:-3px
           inp.value = serie[key] || '';
           // La meta del entrenador (o lo de la vez anterior) queda de guía en gris.
           var goal = isPeso ? serie.targetPeso : String(serie.targetReps || '').replace('/lado', '');
-          inp.placeholder = goal || (prevS && prevS[key] ? String(prevS[key]).replace('.', ',') : '') || '—';
+          inp.placeholder = showsAim ? '—' : goal || (prevS && prevS[key] ? String(prevS[key]).replace('.', ',') : '') || '—';
           inp.setAttribute('aria-label', (isPeso ? 'Peso en kg' : 'Repeticiones') + ' de la serie ' + number);
           if (goal) inp.setAttribute('aria-description', 'Objetivo: ' + goal + (isPeso ? ' kg' : ' reps') +
             (!isPeso && /\/lado$/.test(serie.targetReps || '') ? ' por lado' : ''));
@@ -6311,8 +6362,9 @@ nav.tabs button:focus-visible {outline:2px solid var(--gold);outline-offset:-3px
           btn.className = 'lg-box lg-effort';
           function paintEffort(bump) {
             var value = serie.rpeReal || '';
-            btn.textContent = value || aimEffort || '—';
-            btn.classList.toggle('is-aim', !value && !!aimEffort);
+            var hint = showsAim ? '' : aimEffort;
+            btn.textContent = value || hint || '—';
+            btn.classList.toggle('is-aim', !value && !!hint);
             btn.setAttribute('aria-label', realScale + ' de la serie ' + number + ': ' +
               (value ? value + ', ' + SLABEffort.describe(kind, value).title : 'sin registrar' + (aimEffort ? ', meta ' + aimEffort : '')) + '. Toca para elegir.');
             SLABEffort.paint(btn, kind, value);
@@ -6342,7 +6394,7 @@ nav.tabs button:focus-visible {outline:2px solid var(--gold);outline-offset:-3px
           sel.className = 'lg-box lg-effort';
           sel.setAttribute('aria-label', realScale + ' de la serie ' + number);
           var blank = document.createElement('option');
-          blank.value = ''; blank.textContent = aimEffort || '—'; sel.appendChild(blank);
+          blank.value = ''; blank.textContent = (showsAim ? '' : aimEffort) || '—'; sel.appendChild(blank);
           var values = ex.rirMode ? [4, 3, 2, 1, 0] : [5, 5.5, 6, 6.5, 7, 7.5, 8, 8.5, 9, 9.5, 10];
           values.forEach(function(v) {
             var o = document.createElement('option');
@@ -6371,16 +6423,11 @@ nav.tabs button:focus-visible {outline:2px solid var(--gold);outline-offset:-3px
           openSetOptions = extra.hidden ? null : serie;
           numBtn.setAttribute('aria-expanded', String(!extra.hidden));
         };
-        var aims = [];
-        if (serie.targetPeso) aims.push(String(serie.targetPeso).replace('.', ',') + ' kg');
-        if (serie.targetReps) aims.push(String(serie.targetReps).replace(/\/lado$/, '') + ' reps' + (/\/lado$/.test(serie.targetReps) ? ' por lado' : ''));
-        if (aimEffort) aims.push(realScale + ' ' + aimEffort);
-        if (typeText && !isWarmup) aims.push(typeText);
-        if (aims.length) {
-          var aimText = document.createElement('p');
-          aimText.className = 'lg-set-aim';
-          aimText.textContent = 'Meta: ' + aims.join(' · ');
-          extra.appendChild(aimText);
+        if (typeText && !isWarmup) {
+          var typeNote = document.createElement('p');
+          typeNote.className = 'lg-set-aim';
+          typeNote.textContent = typeText;
+          extra.appendChild(typeNote);
         }
         var typeButton = document.createElement('button');
         typeButton.type = 'button';
@@ -6530,11 +6577,11 @@ nav.tabs button:focus-visible {outline:2px solid var(--gold);outline-offset:-3px
       last.scrollIntoView({behavior: slabMotionAllowed() ? 'smooth' : 'auto', block: 'start'});
     };
     var session = ensureSession(STATE.month, STATE.week, STATE.day);
-    // Balance de la sesión: plegado y opcional; se abre solo si ya tiene datos.
-    var sessionCard = document.createElement('details'); sessionCard.className = 'session-card';
-    sessionCard.open = !!(session.rpeSesion || session.sueno);
-    var sessionHead = document.createElement('summary'); sessionHead.className = 'session-review-head';
-    sessionHead.innerHTML = '<strong id="sessionReviewTitle">Balance de la sesión</strong><span>Opcional</span>';
+    // Balance de la sesión: siempre a la vista al final del día.
+    var sessionCard = document.createElement('section'); sessionCard.className = 'session-card';
+    sessionCard.setAttribute('aria-labelledby', 'sessionReviewTitle');
+    var sessionHead = document.createElement('div'); sessionHead.className = 'session-review-head';
+    sessionHead.innerHTML = '<h3 id="sessionReviewTitle">Balance de la sesión</h3><p>Cuéntale a tu coach cómo te fue hoy.</p>';
     sessionCard.appendChild(sessionHead);
     function sessionRow(id, title, hint, icon, key, options) {
       var row = document.createElement('div'); row.className = 'session-review-row';
@@ -6559,7 +6606,7 @@ nav.tabs button:focus-visible {outline:2px solid var(--gold);outline-offset:-3px
 
     var review = document.getElementById('sessionReview');
     review.replaceChildren();
-    if (arr.length || session.rpeSesion || session.sueno) review.appendChild(sessionCard);
+    review.appendChild(sessionCard);
     Array.from(el.querySelectorAll('.lg-card')).slice(0, 5).forEach(function(item, index) { slabReveal(item, index * 35); });
 
     updateSessionJourney();
