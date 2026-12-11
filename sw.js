@@ -1,4 +1,4 @@
-const CACHE_NAME = 'strengthlab-pilot-shell-v31';
+const CACHE_NAME = 'strengthlab-pilot-shell-v32';
 const APP_SHELL = [
   './',
   './index.html',
@@ -7,7 +7,7 @@ const APP_SHELL = [
   './pilot/rutina-doc.js?v=documento-1',
   './pilot/browser.js?v=registrar-1',
   './pilot/progression.mjs?v=progresion-1',
-  './assets/app-enhancements.css?v=registrar-1',
+  './assets/app-enhancements.css?v=dias-2',
   './assets/app-enhancements.js?v=interfaz-1',
   './assets/progress.css?v=20261125-progress-tabs',
   './assets/progress.js?v=dinamica-1',
@@ -18,11 +18,12 @@ const APP_SHELL = [
   './assets/menu.css?v=dinamica-1',
   './assets/effort.js?v=escala-1',
   './assets/effort.css?v=escala-1',
-  './assets/registro.css?v=dias-1',
-  './assets/exercise-detail.css?v=registrar-1',
+  './assets/registro.css?v=dias-2',
+  './assets/exercise-detail.css?v=dias-2',
   './assets/muscle-atlas-data.js?v=20261125-atlas',
   './assets/exercise-muscles.js',
-  './assets/exercise-detail.js?v=registrar-1',
+  './assets/exercise-detail.js?v=dias-2',
+  './assets/registro-dia.js?v=dias-2',
   './assets/home-content.js',
   './favicon-32.png',
   './app-icon.svg',

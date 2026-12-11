@@ -1,0 +1,51 @@
+// Run: node --test tests/registro-dia-regression.cjs
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+function load() {
+  const context = vm.createContext({});
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '../assets/registro-dia.js'), 'utf8'), context);
+  return context.SLABRegistro;
+}
+
+test('the day focus names the muscle group that repeats the most', () => {
+  const { dayFocus } = load();
+  assert.equal(dayFocus(['Pecho', 'Pecho', 'Tríceps', 'Hombros']), 'Foco en pecho');
+  assert.equal(dayFocus(['Pierna', 'Glúteos', 'Pierna']), 'Foco en piernas');
+  // Empate: los dos grupos, en el orden en que aparecen en el día.
+  assert.equal(dayFocus(['Espalda', 'Pecho', 'Pecho', 'Espalda', 'Bíceps']), 'Foco en espalda y pecho');
+  // Ejercicios fuera de la biblioteca no cuentan.
+  assert.equal(dayFocus(['', undefined, 'Core']), 'Foco en core');
+  assert.equal(dayFocus([]), '');
+  assert.equal(dayFocus(null), '');
+});
+
+test('rest times show as a clock and come from the client, then the coach, then 2:00', () => {
+  const { clock, restFor } = load();
+  assert.equal(clock(120), '2:00');
+  assert.equal(clock(95), '1:35');
+  assert.equal(clock(5), '0:05');
+  assert.equal(clock(-3), '0:00');
+  assert.equal(restFor(90, 180, 120), 90);
+  assert.equal(restFor(NaN, 180, 120), 180);
+  assert.equal(restFor(undefined, 0, 120), 120);
+  // Valores fuera de 0:15–10:00 o con decimales se ignoran.
+  assert.equal(restFor(5, 900, 120), 120);
+  assert.equal(restFor(90.5, 150, 120), 150);
+  assert.equal(restFor(NaN, NaN, NaN), 120);
+});
+
+test('the rest is adjusted in 15 second steps between 0:15 and 10:00', () => {
+  const { stepRest } = load();
+  assert.equal(stepRest(120, 1), 135);
+  assert.equal(stepRest(120, -1), 105);
+  // Un descanso del entrenador fuera de la cuadrícula se alinea al primer toque.
+  assert.equal(stepRest(100, 1), 105);
+  assert.equal(stepRest(100, -1), 90);
+  assert.equal(stepRest(15, -1), 15);
+  assert.equal(stepRest(600, 1), 600);
+  assert.equal(stepRest(undefined, 1), 135);
+});

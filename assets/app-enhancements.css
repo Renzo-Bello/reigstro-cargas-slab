@@ -99,25 +99,9 @@ html,body {width:100%;min-width:0;overflow-x:hidden;overflow-x:clip}
 .serie-hevy-num .num-inner {width:25px;height:25px}
 .serie-hevy-row.serie-first-work .num-inner {width:27px;height:27px;background:rgba(201,169,110,.15);color:var(--gold);border:1px solid rgba(201,169,110,.45);border-radius:50%}
 .serie-hevy-row.serie-first-work .num-inner svg {width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
-.focus-serie-row {padding:7px 9px!important;gap:7px!important}
-.focus-inp {font-size:18px!important;padding:6px 4px!important}
-.focus-serie-num {width:29px!important;height:29px!important}
 
 /* Rest timer docks above the navigation instead of covering the whole workout */
-#restTimerOverlay {align-items:flex-end!important;justify-content:center!important;padding:0 0 calc(82px + env(safe-area-inset-bottom))!important;background:linear-gradient(transparent 35%,rgba(0,0,0,.38))!important}
-#restTimerBox {width:min(560px,calc(100vw - 24px))!important;max-width:none!important;padding:18px 20px 16px!important;border-radius:20px!important;box-sizing:border-box;animation:restDockIn .24s cubic-bezier(.22,1,.36,1)}
-#restTimerCount {font-size:clamp(52px,9vw,68px)!important}
-#restTimerExercise {margin-bottom:12px!important}
-#restTimerProgress {margin-bottom:14px!important}
-.rest-timer-presets {margin-top:10px!important}
 @keyframes restDockIn {from{transform:translateY(18px);opacity:.6}to{transform:translateY(0);opacity:1}}
-@media(max-width:520px) {
-  #restTimerOverlay {padding-bottom:calc(82px + env(safe-area-inset-bottom))!important}
-  #restTimerBox {padding:16px 14px 14px!important}
-  .rest-timer-btns {gap:7px}
-  .rest-timer-btn {padding:9px 12px}
-}
-@media(prefers-reduced-motion:reduce) {#restTimerBox {animation:none}}
 
 /* Install prompt and clearer in-session feedback */
 .install-nudge {position:fixed;z-index:899;left:50%;bottom:calc(88px + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(460px,calc(100vw - 28px));box-sizing:border-box;display:flex;align-items:center;gap:12px;padding:12px 12px 12px 16px;border:1px solid rgba(201,169,110,.28);border-radius:15px;background:rgba(24,24,24,.97);box-shadow:0 12px 34px rgba(0,0,0,.4);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);animation:installNudgeIn .22s ease-out}
@@ -184,17 +168,8 @@ html,body {background-color:var(--dark);background-image:radial-gradient(ellipse
 #view-registro .nav-selector {padding:5px!important;border:1px solid rgba(255,255,255,.08)!important;border-radius:15px!important;background:linear-gradient(135deg,rgba(255,255,255,.035),rgba(255,255,255,.012))!important;box-shadow:0 8px 24px rgba(0,0,0,.12)}
 #view-registro .nav-segment {border-radius:10px;transition:background .18s,color .18s,transform .18s}
 #view-registro .nav-segment:hover {background:rgba(210,180,119,.09);color:var(--gold)}
-#view-registro .day-strip {background:rgba(255,255,255,.018)!important;border-color:rgba(255,255,255,.08)!important}
-#view-registro .day-btn {transition:transform .18s,background .18s,border-color .18s,box-shadow .18s!important}
-#view-registro .day-btn.day-active {background:linear-gradient(145deg,#e0c58d,#c7a66b)!important;box-shadow:0 6px 16px rgba(210,180,119,.18)!important}
-#view-registro .session-journey,#view-registro #sessionJourney {border-color:rgba(210,180,119,.2)!important;background:linear-gradient(120deg,rgba(210,180,119,.055),rgba(255,255,255,.015))!important;box-shadow:var(--shadow-card)}
-#view-registro .exercise-card {border-color:rgba(255,255,255,.09)!important;border-radius:19px!important;background:linear-gradient(155deg,rgba(255,255,255,.026),transparent 45%),var(--card)!important;box-shadow:0 12px 32px rgba(0,0,0,.2)!important}
-#view-registro .exercise-card:hover {border-color:rgba(210,180,119,.22)!important;box-shadow:0 16px 38px rgba(0,0,0,.24)!important}
-#view-registro .ex-head {background:linear-gradient(115deg,rgba(210,180,119,.045),transparent 70%),var(--card)!important}
-#view-registro .ex-head-img {transition:transform .2s,box-shadow .2s,border-color .2s!important}
-#view-registro .ex-head-img:hover {transform:translateY(-2px);border-color:var(--gold)!important;box-shadow:0 8px 20px rgba(0,0,0,.24)!important}
-#view-registro .serie-hevy-input,#view-registro .focus-inp {transition:border-color .18s,box-shadow .18s,background .18s}
-#view-registro .serie-hevy-input:focus,#view-registro .focus-inp:focus {border-color:var(--gold-dim)!important;box-shadow:0 0 0 3px rgba(210,180,119,.1)!important;outline:none}
+#view-registro .serie-hevy-input {transition:border-color .18s,box-shadow .18s,background .18s}
+#view-registro .serie-hevy-input:focus {border-color:var(--gold-dim)!important;box-shadow:0 0 0 3px rgba(210,180,119,.1)!important;outline:none}
 #view-progreso .progress-intro h2 {font-size:clamp(34px,5vw,52px)!important;letter-spacing:-1.5px!important}
 #view-progreso .progress-intro p {font-size:13px!important;max-width:520px!important}
 #view-progreso .month-pills button {transition:transform .18s,box-shadow .18s,background .18s}
@@ -220,7 +195,6 @@ nav.tabs button.active {background:linear-gradient(145deg,rgba(210,180,119,.17),
 @media(prefers-reduced-motion:reduce) {
   #app > .panel,.home .home-primary,.home .home-day,#view-tecnica .tecnica-row {animation:none!important;transition:none!important}
 }
-
 
 /* WhatsApp support entry in the navigation drawer */
 .drawer-help-link {
@@ -259,9 +233,6 @@ nav.tabs button.active {background:linear-gradient(145deg,rgba(210,180,119,.17),
 .drawer-help-copy strong { font-size: 12px; font-weight: 700; letter-spacing: 0.01em; }
 .drawer-help-copy span { color: var(--text-mid); font-size: 11px; line-height: 1.35; }
 .drawer-help-arrow { margin-left: auto; color: #25D366; font-size: 17px; }
-
-
-
 
 /* Practical RIR guidance */
 .rir-practical { margin: 24px 0; }
@@ -328,71 +299,9 @@ nav.tabs button.active {background:linear-gradient(145deg,rgba(210,180,119,.17),
   .rir-distinction h3 { font-size:23px; }
 }
 
-
 /* Rest countdown as a compact, non-modal dock above the bottom navigation */
-#restTimerOverlay {
-  position: fixed !important;
-  inset: auto 12px calc(88px + env(safe-area-inset-bottom)) !important;
-  z-index: 8800 !important;
-  display: none;
-  align-items: center !important;
-  justify-content: center !important;
-  flex-direction: column !important;
-  padding: 0 !important;
-  background: transparent !important;
-  -webkit-backdrop-filter: none !important;
-  backdrop-filter: none !important;
-  pointer-events: none !important;
-}
-#restTimerOverlay.open { display: flex !important; }
-#restTimerBox {
-  width: min(560px, 100%) !important;
-  max-width: none !important;
-  box-sizing: border-box !important;
-  display: grid !important;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 7px 14px;
-  padding: 13px 16px 11px !important;
-  border-radius: 18px !important;
-  text-align: left !important;
-  pointer-events: auto !important;
-}
-#restTimerLabel { grid-column: 1; margin: 0 !important; align-self: end; }
-#restTimerCount {
-  grid-column: 2;
-  grid-row: 1 / span 2;
-  align-self: center;
-  margin: 0 !important;
-  font-size: clamp(42px, 11vw, 56px) !important;
-}
-#restTimerExercise {
-  grid-column: 1;
-  grid-row: 2;
-  max-width: 100%;
-  margin: 0 !important;
-}
-#restTimerProgress { grid-column: 1 / -1; margin: 0 !important; }
-.rest-timer-btns { grid-column: 1 / -1; gap: 8px; }
-.rest-timer-presets {
-  grid-column: 1 / -1;
-  display: flex;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin: 2px 0 0 !important;
-}
-@media(max-width:520px) {
-  #restTimerOverlay { inset-inline: 10px !important; }
-  #restTimerBox { padding: 12px 13px 10px !important; gap: 6px 10px; }
-  #restTimerCount { font-size: clamp(40px, 12vw, 50px) !important; }
-  .rest-timer-btns { gap: 6px; }
-  .rest-timer-btn { padding: 9px 11px; }
-}
 
 /* Selector de acciones del ejercicio y cambio de variante */
-.ex-options-btn {width:32px;height:32px;display:grid;place-items:center;border:1px solid var(--border-hover);border-radius:9px;background:var(--dark-2);color:var(--gold);font-size:20px;line-height:1;cursor:pointer}
-.ex-options-btn:hover,.ex-options-btn:focus-visible {border-color:var(--gold);outline:none}
 .exercise-action-modal {position:fixed;inset:0;z-index:1200;display:none;align-items:flex-end;justify-content:center;padding:16px;background:rgba(0,0,0,.68);backdrop-filter:blur(5px)}
 .exercise-action-modal.open {display:flex}
 .exercise-action-sheet {position:relative;width:min(100%,560px);max-height:min(86dvh,760px);overflow:auto;padding:26px 22px calc(22px + env(safe-area-inset-bottom));border:1px solid var(--border-hover);border-radius:24px;background:var(--card);box-shadow:0 24px 80px rgba(0,0,0,.4);color:var(--text)}
@@ -501,9 +410,7 @@ body.light-mode .exercise-action-sheet {background:var(--card);color:var(--text)
 }
 
 /* Registro de entrenamiento */
-.register-intro { margin: 4px 0 22px; }
-.register-intro h1 { margin: 0; font: 600 clamp(25px, 4vw, 42px)/1.15 var(--font-display); }
-.register-exercises-heading p, .session-review-head p {
+.session-review-head p {
   margin: 0;
   color: var(--text-mid);
   font: 400 13px/1.5 var(--font-body);
@@ -533,101 +440,11 @@ body.light-mode .exercise-action-sheet {background:var(--card);color:var(--text)
 #view-registro .nav-seg-label { font-size: 12px; }
 #view-registro .nav-seg-value, #trainingModeSelect { font: 600 14px var(--font-body); }
 #view-registro .ctx-sep { color: var(--text-dim); }
-#view-registro .day-strip {
-  grid-column: 1 / -1;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  background: none !important;
-  gap: 6px;
-}
-#view-registro .day-btn { min-height: 48px; gap: 2px; border: 1px solid var(--border); background: var(--dark-2); }
-#view-registro .day-n { font: 600 13px/1.2 var(--font-body); white-space: nowrap; }
-#view-registro .day-sub { font: 400 10px/1 var(--font-body); }
-#view-registro .day-active .day-sub { color: #302619; }
 #view-registro .seg-dropdown { overflow-y: auto; overscroll-behavior: contain; }
-#view-registro .journey-heading h2, .register-exercises-heading h2 { margin: 0; font: 600 19px/1.25 var(--font-display); color: var(--text); }
 #journeyTitle { overflow-wrap: anywhere; }
 #journeyLabel { display: block; margin-top: 4px; }
-#view-registro #journeyNext {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 12px;
-  min-height: 44px;
-  background: var(--gold);
-  color: #21190e;
-  border: 1px solid var(--gold);
-  border-radius: 10px;
-  font: 650 13px/1.35 var(--font-body);
-  padding: 9px 13px;
-  cursor: pointer;
-}
-#journeyNextLabel { display: block; font-weight: 700; }
-#journeyNextDetail:not([hidden]) { display: block; margin-top: 2px; font-size: 12px; font-weight: 500; overflow-wrap: anywhere; }
-#journeyNext svg { transition: transform .18s ease; }
-@media (hover: hover) {
-  #journeyNext:hover svg { transform: translateX(3px); }
-}
-#view-registro #sessionIndex button {
-  display: grid;
-  grid-template-columns: 26px minmax(0, 1fr) auto;
-  gap: 9px;
-  border-radius: 8px;
-}
-#sessionIndex button strong { font-size: 13px; overflow-wrap: anywhere; }
-#sessionIndex button .session-index-marker {
-  display: grid;
-  place-items: center;
-  width: 24px;
-  height: 24px;
-  border: 1px solid var(--border-hover);
-  border-radius: 6px;
-  font: 600 11px var(--font-body);
-}
-#sessionIndex button .session-index-status { font-size: 11px; font-variant-numeric: tabular-nums; }
-#sessionIndex button.is-complete .session-index-marker { border-color: var(--gold); background: var(--gold); color: #21190e; }
-#view-registro .register-series-advance, #focusNextSet {
-  min-height: 44px;
-  padding: 8px 12px;
-  border: 1px solid var(--border-hover);
-  border-radius: 9px;
-  background: var(--dark-2);
-  color: var(--text);
-  font: 600 12px/1.3 var(--font-body);
-  cursor: pointer;
-  transition: background-color .18s ease, border-color .18s ease;
-}
-#view-registro .register-series-advance {
-  width: 100%;
-  margin: 0 0 7px;
-  border-color: var(--gold-dim);
-  background: var(--gold-glow);
-  text-align: left;
-}
-.register-series-advance::after { content: '→' / ''; float: right; font-size: 16px; }
-#view-registro .register-series-advance:hover, #focusNextSet:hover { border-color: var(--gold); }
-.focus-series-progress {
-  width: min(100%, 360px);
-  min-height: 44px;
-  margin-bottom: 6px;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px 12px;
-  color: var(--text-mid);
-  font: 600 12px var(--font-body);
-}
-#focusNextSet[hidden] { display: none; }
-:is(#focusNextSet, .focus-check-btn):focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
-@media (prefers-reduced-motion: reduce) {
-  #journeyNext svg, #view-registro .register-series-advance, #focusNextSet { transition: none; }
-}
-#view-registro #journeyNext:hover, #registerAddExercise:hover { filter: brightness(1.08); }
-#view-registro .journey-complete #journeyNext { background: var(--card); border-color: var(--border-hover); color: var(--text); }
-.register-exercises-heading { margin: 24px 0 12px; }
-.register-exercises-heading p { margin-top: 3px; font-size: 11px; }
+
+#registerAddExercise:hover { filter: brightness(1.08); }
 #view-registro .registro-empty { border: 1px dashed var(--border-hover); border-radius: 16px; margin: 0 0 14px; }
 .register-workout-footer { padding-top: 12px; border-top: 1px solid var(--border); }
 #view-registro #registerAddExercise {
@@ -650,102 +467,12 @@ body.light-mode .exercise-action-sheet {background:var(--card);color:var(--text)
 #view-registro #registerAddExercise.is-next { background: var(--gold); color: #21190e; border-color: var(--gold); }
 #view-registro #registerAddExercise.is-next svg { color: inherit; }
 #view-registro #registerAddExercise:active { transform: translateY(1px); }
-body:has(#restTimerOverlay.open) #view-registro { padding-bottom: 190px; }
 
-#view-registro .exercise-card { border: 1px solid var(--border-hover) !important; margin-bottom: 16px; overflow: hidden; scroll-margin-top: 18px; }
-#view-registro .ex-head-top {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) clamp(86px, 16vw, 118px);
-  gap: 12px;
-  align-items: center;
-  padding: 15px 16px 12px;
-}
-#view-registro .ex-head-top:has(.no-img) { grid-template-columns: minmax(0, 1fr); }
 #view-registro .ex-head-wrap { display: block; width: 100%; min-width: 0; }
-#view-registro .ex-num {
-  display: inline;
-  width: auto;
-  height: auto;
-  border: 0;
-  color: var(--text-mid);
-  background: none;
-  font: 500 11px/1.3 var(--font-body);
-}
 #view-registro .ex-name-input { width: 100%; min-height: 44px; padding: 4px 0; font: 600 clamp(16px, 3vw, 20px)/1.2 var(--font-body); }
-#view-registro .ex-head-img {
-  display: grid;
-  grid-template-rows: minmax(0, 1fr) auto;
-  width: 100%;
-  height: auto;
-  aspect-ratio: 1;
-  margin: 0;
-  padding: 0;
-  min-width: 0;
-  border: 1px solid var(--border-hover);
-  border-radius: 11px !important;
-  background: #fff;
-  box-shadow: none;
-  overflow: hidden;
-  cursor: zoom-in;
-}
-#view-registro .ex-head-img.no-img { display: none; }
-#view-registro .ex-head-img img { width: 100%; height: 100%; object-fit: contain; }
-#view-registro .ex-head-img::after {
-  content: 'Ver técnica';
-  padding: 5px 3px;
-  background: #eeece6;
-  color: #2e2a21;
-  font: 600 10px/1.2 var(--font-body);
-}
-#view-registro .ex-head-actions { flex-wrap: wrap; align-items: center; gap: 6px; padding: 0 16px 12px; }
-#view-registro .ex-head-actions :is(.ex-video-btn, .ex-rpe-btn, .ex-options-btn, .record-delete-btn) {
-  position: static;
-  display: inline-flex;
-  width: auto;
-  height: auto;
-  min-height: 40px;
-  padding: 0 10px;
-  justify-content: center;
-  gap: 4px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  color: var(--text);
-  background: var(--card);
-  font: 500 11px/1.2 var(--font-body);
-  text-decoration: none;
-  white-space: nowrap;
-}
-#view-registro .ex-head-actions .ex-video-btn[hidden] { display: none; }
-#view-registro .ex-head-actions .record-delete-btn { margin-left: auto; color: var(--text-mid); background: none; border-color: transparent; }
-#view-registro .ex-head-actions .record-delete-btn:hover { color: var(--red, #e77368); }
 #view-registro .exercise-replacements { margin-top: 6px; background: transparent; border: 0; }
 #view-registro .exercise-replacements summary { padding: 6px 0; font-size: 11px; }
 
-#view-registro .register-series-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 16px 0; }
-.register-series-heading h3 { margin: 0; font: 650 15px var(--font-body); }
-.register-series-status {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 3px 16px 6px;
-  color: var(--text-mid);
-  font: 500 12px/1.3 var(--font-body);
-  font-variant-numeric: tabular-nums;
-}
-.register-series-status.is-complete { color: var(--text); }
-.register-series-status progress {
-  appearance: none;
-  width: 72px;
-  height: 4px;
-  border: 0;
-  border-radius: 99px;
-  overflow: hidden;
-  background: var(--border);
-  accent-color: var(--gold-dim);
-}
-.register-series-status progress::-webkit-progress-bar { background: var(--border); }
-.register-series-status progress::-webkit-progress-value { background: var(--gold-dim); }
-.register-series-status progress::-moz-progress-bar { background: var(--gold-dim); }
 .register-intensity-control { display: inline-flex; gap: 2px; padding: 3px; border: 1px solid var(--border); border-radius: 10px; }
 .register-intensity-control button {
   min-width: 43px;
@@ -820,10 +547,6 @@ body:has(#restTimerOverlay.open) #view-registro { padding-bottom: 190px; }
 #view-registro .register-set-type:hover, #view-registro .serie-hevy-del-btn:hover, #view-registro .serie-hevy-check:hover { border-color: var(--gold-dim); }
 #view-registro .register-set-type[aria-pressed="true"] { border-color: var(--gold-dim); color: var(--text); background: var(--card); }
 #view-registro .serie-hevy-add { min-height: 44px; }
-#view-registro .register-note { margin: 0 16px 8px; border-top: 1px solid var(--border); }
-#view-registro .register-note summary { padding: 12px 0; color: var(--text-mid); font: 500 12px var(--font-body); cursor: pointer; }
-#view-registro .register-note .note-field { padding: 0 0 8px; }
-#view-registro .done-toggle { min-height: 46px; font-size: 13px; }
 #view-registro .session-review-head p { margin-top: 4px; font-size: 12px; }
 #view-registro :is(button, input, select, a, summary):focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 
@@ -834,8 +557,6 @@ body:has(#restTimerOverlay.open) #view-registro { padding-bottom: 190px; }
 .exercise-muscles .muscle-support::before { background: var(--text-dim); }
 .exercise-muscles ul { display: flex; flex-wrap: wrap; gap: 4px; list-style: none; margin: 5px 0 8px; padding: 0; }
 .exercise-muscles li { border: 1px solid var(--border); padding: 3px 7px; border-radius: 6px; color: var(--text); font: 500 11px/1.3 var(--font-body); background: var(--dark-2); }
-#focusMuscles { margin: 6px 0 12px; }
-#focusPrevData:empty { display: none; }
 
 #tecnicaList .tecnica-row { display: grid; grid-template-columns: 76px minmax(0, 1fr) 18px; gap: 12px; padding: 8px 0; align-items: center; }
 #tecnicaList .tecnica-row-img { width: 76px; height: 64px; flex-shrink: 0; background: #fff; border-radius: 8px !important; }
@@ -855,9 +576,6 @@ body:has(#restTimerOverlay.open) #view-registro { padding-bottom: 190px; }
   .register-schedule { grid-template-columns: 1fr; gap: 8px; padding: 9px; }
   #view-registro .register-schedule .quarter-bar { grid-column: 1; grid-row: auto; }
   #view-registro .register-schedule .nav-selector { grid-row: auto; }
-  #view-registro :is(.ex-head-top, .register-series-heading) { padding-inline: 12px; }
-  .register-series-status { padding-inline: 12px; }
-  #view-registro .ex-head-actions { padding-inline: 12px; }
   #view-registro .series-hevy-wrap { padding-inline: 8px; }
   #view-registro .serie-hevy-row { gap: 8px 6px; padding: 9px; }
   #view-registro :is(.register-weight, .register-target) { grid-column: 1 / 3; }
@@ -868,21 +586,7 @@ body:has(#restTimerOverlay.open) #view-registro { padding-bottom: 190px; }
 .tecnica-detail-modal { z-index: 9050; }
 body:has(.tecnica-detail-modal.open) { overflow: hidden; }
 #tecnicaList .tecnica-row-action { width: 18px; color: var(--text-mid); }
-#view-registro .day-btn .day-n { order: 0; }
-#view-registro .day-btn .day-sub { order: 1; }
-#view-registro .day-active .day-n { color: #21190e; }
-#view-registro .ex-head-actions .record-delete-btn, #view-registro .serie-hevy-del-btn { opacity: 1; }
-#focusTechnique {
-  margin: 0 0 12px;
-  min-height: 44px;
-  padding-inline: 12px;
-  border: 1px solid var(--border-hover);
-  border-radius: 8px;
-  color: var(--text);
-  background: var(--card);
-  font: 600 12px var(--font-body);
-  cursor: pointer;
-}
+#view-registro .serie-hevy-del-btn { opacity: 1; }
 
 #app > #view-registro { animation-name: registerPanelIn; }
 @keyframes registerPanelIn {
@@ -914,18 +618,13 @@ body:has(.tecnica-detail-modal.open) { overflow: hidden; }
 #view-registro .registro-repeat-note { margin: 12px 0 0; font-size: 12px; line-height: 1.5; color: var(--text-dim); }
 
 /* ── Tarjeta del ejercicio en bloques: ejercicio · indicaciones del coach · series · cierre ── */
-#view-registro .ex-head-actions { display: flex; flex-wrap: nowrap; gap: 8px; padding: 0 16px 12px; }
-#view-registro .ex-head-actions :is(.ex-video-btn, .ex-rpe-btn, .ex-options-btn) { flex: 1 1 0; min-height: 42px; border-radius: 10px; font-size: 12px; }
-#view-registro .exercise-card > .register-series-heading { margin-top: 4px; padding-top: 14px; border-top: 1px solid var(--border); }
-#view-registro .register-series-heading h3,
-:is(#view-registro, #pilot-preview-screen, #tecnicaDetailModal) .coach-brief-title {
+:is(#view-registro, #pilot-preview-screen) .coach-brief-title {
   margin: 0;
   color: var(--text-mid);
   font: 500 11px/1.3 var(--font-mono);
   letter-spacing: .1em;
   text-transform: uppercase;
 }
-#view-registro .register-note { margin: 4px 16px 10px; }
 #view-registro .ex-card-footer { display: flex; justify-content: flex-end; padding: 0 16px 12px; }
 #view-registro .ex-card-footer .record-delete-btn {
   width: auto;
@@ -942,7 +641,7 @@ body:has(.tecnica-detail-modal.open) { overflow: hidden; }
 #view-registro .ex-card-footer .record-delete-btn:hover { color: var(--red, #e77368); background: none; }
 
 /* ── Indicaciones del coach: título y datos sueltos ── */
-:is(#view-registro, #pilot-preview-screen, #tecnicaDetailModal) .coach-brief {
+:is(#view-registro, #pilot-preview-screen) .coach-brief {
   display: grid;
   gap: 8px;
   margin: 0 16px 14px;
@@ -951,8 +650,8 @@ body:has(.tecnica-detail-modal.open) { overflow: hidden; }
   border-radius: 12px;
   background: var(--gold-glow);
 }
-:is(#view-registro, #pilot-preview-screen, #tecnicaDetailModal) .coach-brief-title { color: var(--gold); }
-:is(#view-registro, #pilot-preview-screen, #tecnicaDetailModal) .coach-brief-facts {
+:is(#view-registro, #pilot-preview-screen) .coach-brief-title { color: var(--gold); }
+:is(#view-registro, #pilot-preview-screen) .coach-brief-facts {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
@@ -960,7 +659,7 @@ body:has(.tecnica-detail-modal.open) { overflow: hidden; }
   padding: 0;
   list-style: none;
 }
-:is(#view-registro, #pilot-preview-screen, #tecnicaDetailModal) .coach-brief-facts li {
+:is(#view-registro, #pilot-preview-screen) .coach-brief-facts li {
   padding: 5px 9px;
   border: 1px solid var(--border-hover);
   border-radius: 8px;
@@ -968,7 +667,7 @@ body:has(.tecnica-detail-modal.open) { overflow: hidden; }
   color: var(--text);
   font: 500 12px/1.3 var(--font-mono);
 }
-:is(#view-registro, #pilot-preview-screen, #tecnicaDetailModal) .coach-brief-note { margin: 0; font-size: 13px; line-height: 1.5; color: var(--text); }
+:is(#view-registro, #pilot-preview-screen) .coach-brief-note { margin: 0; font-size: 13px; line-height: 1.5; color: var(--text); }
 
 /* ── Series: «Serie 1 · Top set» y una tabla con lo pautado (Objetivo) sobre lo hecho (Tu serie).
    Las usa el registro del cliente y la vista del cliente del panel del entrenador. ── */
@@ -1105,27 +804,10 @@ body:has(.tecnica-detail-modal.open) { overflow: hidden; }
 .set-sheet-select.set-sheet-aim-select { height: 40px; min-height: 40px; line-height: 38px; border-color: rgba(201,169,110,.3); background-color: var(--gold-glow); color: var(--gold); }
 .set-sheet.is-done .set-sheet-num { color: var(--gold); }
 .set-sheet.is-done .set-sheet-box { border-color: rgba(201,169,110,.35); }
-.set-sheet-extra { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.set-sheet-extra[hidden] { display: none; }
-.set-sheet-prev { flex-basis: 100%; margin: 0; color: var(--text-mid); font: 400 12px/1.4 var(--font-body); }
-#view-registro .set-sheet-extra button {
-  min-height: 40px;
-  padding: 0 12px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--card);
-  color: var(--text);
-  font: 600 12px var(--font-body);
-  cursor: pointer;
-}
-#view-registro .set-sheet-extra .register-set-type[aria-pressed="true"] { border-color: var(--amber); color: var(--amber); }
 @media (max-width: 600px) {
   #view-registro .series-hevy-wrap.set-sheet-list { padding-inline: 12px; }
-  #view-registro .ex-head-actions,
   #view-registro .ex-card-footer { padding-inline: 12px; }
-  #view-registro .ex-head > .exercise-replacements,
-  #view-registro .register-note,
-  :is(#view-registro, #pilot-preview-screen, #tecnicaDetailModal) .coach-brief { margin-inline: 12px; }
+  :is(#view-registro, #pilot-preview-screen) .coach-brief { margin-inline: 12px; }
   .set-sheet-table { gap: 7px; }
   .set-sheet-check { width: 48px; height: 48px; }
   .set-sheet-more { width: 28px; height: 48px; }
@@ -1135,47 +817,9 @@ body:has(.tecnica-detail-modal.open) { overflow: hidden; }
 }
 /* En modo claro el dorado se oscurece para leerse sobre fondo blanco. */
 body.light-mode :is(.set-sheet-aim, .set-sheet-type.is-top, .set-sheet-icon, .set-sheet-select.set-sheet-aim-select, .set-sheet.is-done .set-sheet-num),
-body.light-mode :is(#view-registro, #pilot-preview-screen, #tecnicaDetailModal) .coach-brief-title { color: #765823; }
+body.light-mode :is(#view-registro, #pilot-preview-screen) .coach-brief-title { color: #765823; }
 
 /* ── Cambiar de ejercicio si la máquina está ocupada: visible en cada tarjeta ── */
-:is(#view-registro, #pilot-preview-screen) .exercise-swap {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  margin: 12px 16px;
-  padding: 7px 7px 7px 12px;
-  border: 1px dashed rgba(201,169,110,.5);
-  border-radius: 12px;
-  background: var(--dark-2);
-}
-.exercise-swap[hidden] { display: none !important; }
-:is(#view-registro, #pilot-preview-screen) .exercise-swap.is-swapped {
-  flex-wrap: wrap;
-  padding: 10px 12px;
-  border-style: solid;
-  background: var(--gold-glow);
-}
-.exercise-swap.is-swapped .exercise-swap-text { flex: 1 1 100%; }
-.exercise-swap-text { margin: 0; min-width: 0; color: var(--text-mid); font: 400 12px/1.45 var(--font-body); overflow-wrap: anywhere; }
-.exercise-swap-text strong { color: var(--text); font-weight: 600; }
-.exercise-swap-actions { display: flex; flex-wrap: wrap; gap: 6px; flex-shrink: 0; }
-.exercise-swap-btn,
-.exercise-swap-undo {
-  min-height: 40px;
-  padding: 0 14px;
-  border-radius: 10px;
-  font: 600 12px var(--font-body);
-  white-space: nowrap;
-  cursor: pointer;
-}
-.exercise-swap-btn { border: 1px solid var(--gold); background: transparent; color: var(--gold); }
-.exercise-swap-btn span { font-size: 15px; line-height: 1; }
-.exercise-swap-undo { max-width: 100%; overflow: hidden; text-overflow: ellipsis; border: 1px solid var(--border-hover); background: var(--dark-2); color: var(--text); }
-.exercise-swap-btn:hover, .exercise-swap-btn:focus-visible { background: var(--gold); color: #17140e; outline: none; }
-.exercise-swap-undo:hover, .exercise-swap-undo:focus-visible { border-color: var(--gold); outline: none; }
-:is(#view-registro, #pilot-preview-screen) .exercise-card.complete .exercise-swap:not(.is-swapped),
-:is(#view-registro, #pilot-preview-screen) .exercise-card.complete .exercise-swap-actions { display: none; }
 
 /* Hoja para elegir la alternativa: encima del modo entrenamiento. */
 .exercise-action-modal { z-index: 9000; }
@@ -1248,24 +892,8 @@ body.light-mode :is(#view-registro, #pilot-preview-screen, #tecnicaDetailModal) 
 .exercise-variant-panel .exercise-variant-confirm { flex: 1 1 auto; min-width: 0; white-space: normal; line-height: 1.25; }
 
 /* Modo entrenamiento: técnica y cambio, uno al lado del otro. */
-.focus-ref-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
-.focus-ref-actions:not(:has(button:not([hidden]))) { display: none; }
-.focus-ref-actions #focusTechnique { margin: 0; }
-#focusSwap {
-  min-height: 44px;
-  padding-inline: 12px;
-  border: 1px solid var(--gold);
-  border-radius: 8px;
-  background: transparent;
-  color: var(--gold);
-  font: 600 12px var(--font-body);
-  cursor: pointer;
-}
-body.light-mode :is(.exercise-swap-btn, #focusSwap, .swap-option-photo) { color: #765823; border-color: #A8895A; }
-body.light-mode .exercise-swap-btn:is(:hover, :focus-visible) { color: #17140e; }
 
 /* Un aviso largo se parte en líneas en vez de cortarse en el teléfono. */
 #toast { width: max-content; white-space: normal; }
 
 /* Modo entrenamiento: si solo una columna trae meta del coach, las casillas quedan a la misma altura. */
-.focus-serie-row .focus-serie-inp-wrap { align-self: stretch; justify-content: flex-end; }

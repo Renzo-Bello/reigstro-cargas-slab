@@ -62,7 +62,8 @@ test('blocked localStorage does not prevent initialization migration from return
 test('progress refresh preserves the day list used by add/delete controls', () => {
   const c = vm.createContext({ STATE: {data: {}, month: 1, week: 1, day: 1},
     trainingDays: [1, 2, 3, 4, 5], WEEKDAY_NAMES_LONG: ['', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes'],
-    document: {getElementById: () => element()} });
+    document: {getElementById: () => element()}, findExercise: () => ({musculo: 'Pierna'}),
+    SLABRegistro: {dayFocus: groups => groups.length ? 'Foco en piernas' : ''}, refreshRestBar() {} });
   vm.runInContext(section('  function dayKey(', '  function ensureRecords(') +
     section('  function sessionProgressState(', '  function renderExercises('), c);
   vm.runInContext(`
@@ -88,8 +89,8 @@ test('series deletion cancels safely and stale/repeated clicks cannot remove ano
     workSetsDone: () => false, syncAutoDone() {}, appendAssignedTarget() {},
     confirm: () => approve, navigator: {}, openSetOptions: null, setTimeout() { throw Error('Delayed deletion'); } });
   vm.runInContext(section('      function buildSerieRow(', '      function rebuildSeriesRows('), c);
-  // El botón «Eliminar serie» vive en las opciones de la serie (⋯).
-  const deleteButton = node => node.className === 'set-sheet-del' ? node :
+  // El botón «Eliminar serie» vive en las opciones de la serie (al tocar su número).
+  const deleteButton = node => node.className === 'lg-set-del' ? node :
     node.children.map(deleteButton).find(Boolean);
   const row = c.buildSerieRow(b, 1);
   const del = deleteButton(row);
@@ -270,61 +271,54 @@ test('months the coach has not unlocked show a lock and cannot be opened', () =>
   assert.equal(c.quarterUnlockedMonths(1), 3);
   assert.equal(c.isMonthUnlocked(2, 2), false);
 });
-test('the coach brief lists the coach targets as separate facts', () => {
-  function node() { return { children: [], textContent: '', appendChild(child) { this.children.push(child); }, setAttribute() {} }; }
-  const c = vm.createContext({ document: { createElement: node } });
+test('the coach line lists the coach targets as separate facts', () => {
+  const c = vm.createContext({});
   vm.runInContext(section('  function formatRest(', '  /* ── Repetir semana anterior'), c);
   const set = (reps, rpe) => ({ targetReps: reps, rpe });
-  const facts = ex => {
-    const box = c.buildCoachBrief(ex);
-    return box && box.children[1].children.map(item => item.textContent);
-  };
-  assert.equal(c.buildCoachBrief({ series: [set('10', '7'), set('8', '8'), set('6', '9')] }).children[0].textContent,
-    'Indicaciones del coach');
+  const facts = ex => JSON.parse(JSON.stringify(c.coachBriefFacts(ex)));
   assert.deepEqual(facts({ series: [set('10', '7'), set('8', '8'), set('6', '9')] }), ['3 series', 'Objetivo distinto en cada serie']);
   assert.deepEqual(facts({ coachRest: 180, series: [set('8', ''), set('8', '9')] }),
     ['2 series', '8 reps', 'Descanso 3 min', 'Objetivo distinto en cada serie']);
   assert.deepEqual(facts({ series: [set('8–10', '8'), set('8–10', '8')] }), ['2 series', '8–10 reps', 'RPE 8']);
   assert.deepEqual(facts({ coachEffort: 'rir', coachRest: 120, series: [set('12/lado', '2'), set('12/lado', '2')] }),
     ['2 series', '12 reps por lado', 'RIR 2', 'Descanso 2 min']);
-  assert.equal(c.buildCoachBrief({ series: [{ peso: '80', reps: '8' }] }), null);
-  const note = c.buildCoachBrief({ coachNote: 'Baja lento', series: [{}] });
-  assert.equal(note.children.length, 2);
-  assert.equal(note.children[1].textContent, 'Baja lento');
+  assert.deepEqual(facts({ series: [{ peso: '80', reps: '8' }] }), []);
 });
-test('a set shows its type, then the coach targets above the fields the client fills in', () => {
+test('a set row shows its number and type, the last time, kg, reps, effort and check', () => {
   const c = vm.createContext({ex: {nombre: 'Sentadilla', rirMode: false, coachEffort: 'rir', assigned: true, series: []},
-    document: {createElement: element}, getPrevSeriesData: () => [{peso: '100', reps: '6'}],
+    document: {createElement: () => Object.assign(element(), {focus() {}})}, getPrevSeriesData: () => [{peso: '100', reps: '6'}],
+    SET_TYPE_SHORT: {'Top set': 'TOP', 'Back off': 'BACK', 'Calentamiento': 'CAL'},
     scheduleSave() {}, rebuildSeriesRows() {}, showToast() {}, workSetsDone: () => false, syncAutoDone() {},
     confirm: () => false, navigator: {}, openSetOptions: null });
   vm.runInContext(section('      function buildSerieRow(', '      function rebuildSeriesRows('), c);
   const top = {assigned: true, coachType: 'Top set', targetReps: '6', targetPeso: '', rpe: '1', peso: '', reps: ''};
   const row = c.buildSerieRow(top, 0);
-  const [head, table, extra] = row.children;
-  const [title] = head.children;
-  assert.deepEqual(title.children.map(n => n.textContent), ['Serie 1', 'Top set']);
-  assert.equal(title.children[1].className, 'set-sheet-type is-top');
-  const cells = table.children;
-  // Columnas: KG (con mancuerna), Reps y la escala en que anota el cliente.
-  assert.match(cells[1].innerHTML, /<svg[^>]*set-sheet-icon/);
-  assert.match(cells[1].innerHTML, />KG</);
-  assert.deepEqual([cells[2].textContent, cells[3].textContent], ['Reps', 'RPE']);
-  // Fila Objetivo: el RIR 1 del entrenador se ve como RPE 9.
-  assert.deepEqual(cells.slice(4, 8).map(n => n.textContent), ['Objetivo', '—', '6', '9']);
-  assert.equal(cells[5].className, 'set-sheet-aim is-empty');
-  // Fila Tu serie: lo anterior queda de guía en gris y no se copia en una serie asignada.
-  assert.equal(cells[8].textContent, 'Tu serie');
-  assert.equal(cells[9].placeholder, '100');
-  assert.equal(cells[11].className, 'set-sheet-box set-sheet-select');
+  const [line, extra] = row.children;
+  const [num, prev, weight, reps, effort, check] = line.children;
+  assert.equal(num.className, 'lg-num is-top');
+  assert.deepEqual(num.children.map(n => n.textContent), ['1', 'TOP']);
+  // Lo de la vez anterior se ve y un toque lo copia; en una serie asignada no se copia solo.
+  assert.equal(prev.textContent, '100×6');
+  assert.equal(weight.placeholder, '100');
   assert.equal(top.peso, '');
+  assert.equal(reps.placeholder, '6');
+  prev.onclick();
+  assert.deepEqual([top.peso, top.reps], ['100', '6']);
+  // El RIR 1 del entrenador se ve como RPE 9, la escala en que anota el cliente.
+  assert.equal(effort.className, 'lg-box lg-effort');
+  assert.equal(effort.children[0].textContent, '9');
+  assert.equal(check.className, 'lg-check');
   assert.equal(extra.hidden, true);
+  assert.equal(extra.children[0].textContent, 'Meta: 6 reps · RPE 9 · Top set');
   const backOff = c.buildSerieRow({assigned: true, coachType: 'Back off', targetReps: '10/lado', rpe: '2'}, 1);
-  assert.equal(backOff.children[0].children[0].children[1].className, 'set-sheet-type');
-  assert.equal(backOff.children[1].children[6].textContent, '10');
-  assert.equal(backOff.children[1].children[6].children[0].textContent, '/lado');
-  // Sin pauta del entrenador, el cliente elige su propio esfuerzo objetivo.
+  const backLine = backOff.children[0].children;
+  assert.equal(backLine[0].className, 'lg-num');
+  assert.equal(backLine[0].children[1].textContent, 'BACK');
+  assert.equal(backLine[3].placeholder, '10');
+  assert.equal(backOff.children[1].children[0].textContent, 'Meta: 10 reps por lado · RPE 8 · Back off');
+  // Sin pauta del entrenador, la casilla de esfuerzo queda vacía.
   const own = c.buildSerieRow({peso: '', reps: '', rpe: ''}, 2);
-  assert.equal(own.children[1].children[7].className, 'set-sheet-box set-sheet-select set-sheet-aim-select');
+  assert.equal(own.children[0].children[4].children[0].textContent, '—');
 });
 test('effort cells open the colored scale, start at the coach target and save the chosen value', () => {
   const picks = [], painted = [];
@@ -340,12 +334,11 @@ test('effort cells open the colored scale, start at the coach target and save th
     confirm: () => false, navigator: {}, openSetOptions: null });
   vm.runInContext(section('      function buildSerieRow(', '      function rebuildSeriesRows('), c);
   const set = {assigned: true, targetReps: '5', rpe: '8', peso: '', reps: '', rpeReal: ''};
-  const cells = c.buildSerieRow(set, 0).children[1].children;
-  // El objetivo del entrenador se pinta con su color; la casilla del cliente es un botón.
-  assert.deepEqual(painted[0], ['set-sheet-aim', 'rpe', '8']);
-  const effort = cells[11];
-  assert.equal(effort.className, 'set-sheet-box set-sheet-effort');
-  assert.equal(effort.textContent, '—');
+  const effort = c.buildSerieRow(set, 0).children[0].children[4];
+  // Sin registrar, la casilla muestra la meta del entrenador en gris.
+  assert.equal(effort.className, 'lg-box lg-effort');
+  assert.equal(effort.textContent, '8');
+  assert.deepEqual(painted[0], ['lg-box lg-effort', 'rpe', '']);
   effort.onclick();
   assert.equal(picks[0].kind, 'rpe');
   assert.equal(picks[0].suggest, '8');
@@ -358,7 +351,7 @@ test('effort cells open the colored scale, start at the coach target and save th
   assert.equal(saves, 1);
   // En modo RIR la escala se abre en RIR.
   c.ex.rirMode = true;
-  c.buildSerieRow({peso: '', reps: '', rpe: '', rpeReal: ''}, 1).children[1].children[11].onclick();
+  c.buildSerieRow({peso: '', reps: '', rpe: '', rpeReal: ''}, 1).children[0].children[4].onclick();
   assert.equal(picks[1].kind, 'rir');
 });
 test('swapping a busy machine keeps the coach targets, drops the weights, and can be undone', () => {

@@ -101,32 +101,3 @@ test('equipment comes from the exercise and is never guessed when the name says 
   assert.ok(names.length > 60);
   assert.deepEqual(names.filter(name => !D.equipmentFor(name).length), []);
 });
-
-test('stepValue steps from the typed value, or from last time when empty, with comma decimals', () => {
-  const D = load();
-  assert.equal(D.stepValue('60', 2.5), '62,5');
-  assert.equal(D.stepValue('62,5', 2.5), '65');
-  assert.equal(D.stepValue('20.0', 2.5), '22.5'); // quien escribió con punto lo conserva
-  assert.equal(D.stepValue('8', -1), '7');
-  assert.equal(D.stepValue('', 2.5, '60'), '62,5'); // vacío: parte de lo de la vez anterior
-  assert.equal(D.stepValue('', 1, '12-15'), '13'); // o de la meta del entrenador
-  assert.equal(D.stepValue('', -1, ''), '0');
-  assert.equal(D.stepValue('1', -2.5), '0'); // nunca negativo
-});
-
-test('fillFromPrevious copies last time into empty fields of unfinished sets only', () => {
-  const D = load();
-  const series = [
-    { peso: '', reps: '', done: false },
-    { peso: '70', reps: '', done: false },
-    { peso: '', reps: '', done: true },
-    { peso: '', reps: '', done: false },
-  ];
-  const previous = [{ peso: '65', reps: '7' }, { peso: '65', reps: '6' }, { peso: '62.5', reps: '8' }];
-  const before = JSON.stringify(series);
-  assert.equal(D.fillFromPrevious(series, previous, true), 3);
-  assert.equal(JSON.stringify(series), before, 'dryRun no cambia nada');
-  assert.equal(D.fillFromPrevious(series, previous), 3);
-  assert.deepEqual(series.map(s => [s.peso, s.reps]), [['65', '7'], ['70', '6'], ['', ''], ['', '']]);
-  assert.equal(D.fillFromPrevious(series, []), 0);
-});

@@ -1,17 +1,10 @@
-/* Registro: «Serie 1» en letra normal, filas terminadas con fondo dorado suave
-   y barra de la sesión que avanza con suavidad. */
-#view-registro .set-sheet {margin:0 -10px;padding:16px 10px;border-radius:16px;transition:background-color .4s ease}
-#view-registro .set-sheet.is-done {background:rgba(201,169,110,.07)}
-body.light-mode #view-registro .set-sheet.is-done {background:rgba(168,137,90,.09)}
+/* Series del entrenador en la vista previa del coach («Serie 1» en letra normal). */
 .set-sheet-num {font:700 16px/1.2 var(--font-body);letter-spacing:-.01em;text-transform:none}
 .set-sheet-type {font:600 11.5px/1.2 var(--font-body);letter-spacing:0;text-transform:none}
 .set-sheet-col,.set-sheet-rowlabel {font:500 clamp(11px,3.4cqi,12.5px)/1.2 var(--font-body);letter-spacing:0;text-transform:none}
 .set-sheet-aim {font:600 18px/1 var(--font-body);font-variant-numeric:tabular-nums}
 .set-sheet-box {font-family:var(--font-body);font-weight:600;font-variant-numeric:tabular-nums}
 .set-sheet-check {transition:background-color .25s ease,border-color .25s ease,color .25s ease}
-#journeyFill {transition:width .7s cubic-bezier(.22,1,.36,1)}
-#journeyPercent {font-variant-numeric:tabular-nums}
-#view-registro .register-series-heading h3 {font:700 16px var(--font-body);letter-spacing:-.01em;text-transform:none}
 
 /* Inicio: barra de la semana y días que aparecen con rebote. */
 .home-week-bar {height:6px;margin:4px 0 14px;overflow:hidden;border-radius:6px;background:var(--border)}
@@ -20,28 +13,176 @@ body.light-mode #view-registro .set-sheet.is-done {background:rgba(168,137,90,.0
 @keyframes slabTodayRing {0%,100% {outline-color:rgba(201,169,110,.95);outline-offset:2px} 50% {outline-color:rgba(201,169,110,.35);outline-offset:4px}}
 #homeTrain > span {display:inline-block;transition:transform .3s cubic-bezier(.34,1.56,.64,1)}
 #homeTrain:hover > span {transform:translate(3px,-3px)}
-@media (prefers-reduced-motion: reduce) {
-  .home .home-day.is-today {animation:none}
-  .set-sheet,#journeyFill,.home-week-bar i {transition:none}
-}
 #homeWeekCount {color:var(--text-mid);font:600 13px var(--font-body);letter-spacing:0}
 .home .home-day strong {font:700 19px var(--font-body);font-variant-numeric:tabular-nums}
 .home .home-day > span {font:500 12px var(--font-body)}
-
-/* Días sin día de la semana: «Día 1, 2, 3»; el hecho lleva un check en la esquina. */
 .home .home-day {position:relative}
 .home-day-check {position:absolute;top:7px;right:9px;color:var(--gold);font:700 12px var(--font-body);font-style:normal}
-#dayStrip .day-sub {max-width:100%;overflow:hidden;font:500 11px/1.2 var(--font-body);letter-spacing:0;text-transform:none;text-overflow:ellipsis;white-space:nowrap}
 
-/* Cabecera del ejercicio: foto redonda a la izquierda y el nombre a su lado. */
-#view-registro .ex-head-top {grid-template-columns:auto minmax(0,1fr);gap:14px;padding:16px 16px 12px}
-#view-registro .ex-head-top:has(.no-img) {grid-template-columns:minmax(0,1fr)}
-#view-registro .ex-head-img {grid-template-rows:none;width:clamp(64px,18vw,84px);aspect-ratio:1;border-radius:50%!important;border:2px solid var(--border-hover)}
-#view-registro .ex-head-img::after {content:none}
-#view-registro .ex-head-img img {border-radius:50%}
-#view-registro .ex-head-img:hover {transform:scale(1.04)}
-#view-registro .ex-head-img:focus-visible {outline:2px solid var(--gold);outline-offset:3px}
-#view-registro .ex-head-top .ex-name-input {font:700 clamp(18px,4.6vw,21px)/1.2 var(--font-body)}
-@media (max-width:420px) {
-  #view-registro .ex-head-top {gap:12px;padding-inline:12px}
+/* ═══ Registro: la semana a pantalla completa y, al tocar un día, sus ejercicios ═══ */
+.sr-only {position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+#view-registro {padding-top:10px}
+#view-registro button {-webkit-tap-highlight-color:transparent}
+#registerWeek,#registerDay {max-width:680px;margin-inline:auto}
+#view-registro :is(.register-week-nav,.register-day-back,.week-day,.lg-icon,.lg-more,.lg-chip,.lg-num,.lg-prev,.lg-check,.lg-add-set,.rest-bar-btn,.register-settings-toggle):focus-visible {outline:2px solid var(--gold);outline-offset:2px}
+
+/* Semana */
+.register-week-head {display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;gap:8px;margin:2px 0 16px}
+.register-week-nav,.register-day-back {display:grid;place-items:center;width:44px;height:44px;padding:0;border:1px solid var(--border);border-radius:50%;background:transparent;color:var(--text);cursor:pointer;transition:border-color .2s,opacity .2s}
+.register-week-nav:hover,.register-day-back:hover {border-color:var(--gold-dim)}
+.register-week-nav:disabled {opacity:.25;cursor:default}
+.register-week-nav.is-locked {color:var(--text-dim)}
+.register-week-heading {min-width:0;text-align:center}
+#registerWeekTitle {margin:0;font:700 25px/1.15 var(--font-body);letter-spacing:-.02em;color:var(--text);font-variant-numeric:tabular-nums}
+.register-settings-toggle {display:inline-flex;align-items:center;gap:4px;min-height:30px;margin-top:2px;padding:0 10px;border:0;border-radius:999px;background:transparent;color:var(--text-mid);font:500 12.5px var(--font-body);cursor:pointer}
+.register-settings-toggle svg {transition:transform .2s ease}
+.register-settings-toggle[aria-expanded="true"] svg {transform:rotate(180deg)}
+#registerSettings {margin:0 0 16px}
+#registerSettings[hidden] {display:none}
+
+.week-days {display:grid;gap:10px;margin:0;padding:0;list-style:none;touch-action:pan-y}
+.week-day {display:grid;grid-template-columns:52px minmax(0,1fr) auto;align-items:center;gap:14px;width:100%;min-height:78px;padding:12px 12px 12px 13px;border:1px solid var(--border);border-radius:18px;background:var(--card);color:var(--text);text-align:left;cursor:pointer;transition:border-color .2s ease,transform .15s ease}
+.week-day:hover {border-color:var(--border-hover)}
+.week-day:active {transform:scale(.985)}
+.week-day-icon {display:grid;place-items:center;width:52px;height:52px;border-radius:15px;background:var(--gold-glow);color:var(--gold)}
+.week-day-icon svg {width:26px;height:26px}
+.week-day-text {display:grid;gap:2px;min-width:0}
+.week-day-text small {overflow:hidden;color:var(--text-dim);text-overflow:ellipsis;white-space:nowrap;font:600 10.5px/1.2 var(--font-body);letter-spacing:.07em;text-transform:uppercase}
+.week-day-text strong {overflow:hidden;font:700 17px/1.25 var(--font-body);letter-spacing:-.01em;text-overflow:ellipsis;white-space:nowrap}
+.week-day-text > span {overflow:hidden;color:var(--gold);font:500 13px/1.3 var(--font-body);text-overflow:ellipsis;white-space:nowrap}
+.week-day-state {display:flex;align-items:center;gap:4px;color:var(--text-dim)}
+.week-day-state em {padding:4px 9px;border-radius:999px;background:var(--card-alt);color:var(--text-mid);font:600 12px var(--font-body);font-style:normal;font-variant-numeric:tabular-nums}
+.week-day.is-next {border-color:rgba(201,169,110,.5)}
+.week-day.is-next .week-day-state em {background:var(--gold);color:#1b140a}
+.week-day.is-started:not(.is-next) .week-day-state em {color:var(--gold)}
+.week-day.is-done .week-day-icon {background:var(--gold);color:#1b140a}
+.week-day.is-done .week-day-state em {padding-inline:0;background:transparent;color:var(--gold)}
+
+/* Día */
+.register-day-head {display:grid;grid-template-columns:44px minmax(0,1fr) auto;align-items:center;gap:12px;margin:2px 0 12px}
+.register-day-heading {min-width:0}
+#registerDayEyebrow {margin:0;color:var(--text-dim);font:600 10.5px/1.2 var(--font-body);letter-spacing:.07em;text-transform:uppercase}
+#journeyTitle {margin:3px 0 0;overflow-wrap:anywhere;color:var(--text);font:700 22px/1.15 var(--font-body);letter-spacing:-.02em}
+#journeyTitle:focus {outline:none}
+#registerDayFocus {margin:3px 0 0;color:var(--gold);font:500 13px/1.3 var(--font-body)}
+#registerDayFocus[hidden] {display:none}
+body.light-mode :is(#registerDayFocus,.week-day-text > span) {color:#765823}
+#view-registro #journeyPercent {color:var(--gold);font:700 15px var(--font-body);font-variant-numeric:tabular-nums}
+body.light-mode #view-registro #journeyPercent {color:#765823}
+#registerDay .journey-track {height:3px;margin:0 0 7px;border-radius:3px}
+#registerDay .journey-track[hidden] {display:none}
+#journeyFill {width:100%;transform:scaleX(0);transform-origin:left;transition:transform .6s cubic-bezier(.22,1,.36,1)}
+.register-day-progress {margin:0 0 12px;color:var(--text-mid);font:500 12px var(--font-body);font-variant-numeric:tabular-nums}
+.register-day-progress:empty {display:none}
+
+/* Barra de descanso: fija bajo la cabecera mientras se baja por los ejercicios. */
+.rest-bar {position:sticky;top:var(--slab-topbar-h,0px);z-index:15;display:flex;align-items:center;gap:6px;margin:0 0 14px;padding:7px 7px 7px 12px;overflow:hidden;isolation:isolate;border:1px solid var(--border-hover);border-radius:16px;background:rgba(20,20,20,.9);-webkit-backdrop-filter:blur(14px) saturate(1.4);backdrop-filter:blur(14px) saturate(1.4)}
+.rest-bar[hidden] {display:none}
+body.light-mode .rest-bar {background:rgba(250,248,243,.92)}
+.rest-bar-fill {position:absolute;inset:0;z-index:-1;background:var(--gold-glow);transform:scaleX(0);transform-origin:left;transition:transform .25s linear}
+.rest-bar-icon {flex:0 0 auto;color:var(--gold)}
+.rest-bar-copy {display:grid;flex:1;min-width:0;line-height:1.15}
+.rest-bar-label {overflow:hidden;color:var(--text-mid);font:500 11.5px var(--font-body);text-overflow:ellipsis;white-space:nowrap}
+.rest-bar-time {color:var(--text);font:700 20px var(--font-body);font-variant-numeric:tabular-nums}
+.rest-bar.is-running .rest-bar-time {color:var(--gold)}
+.rest-bar.is-paused .rest-bar-time {opacity:.55}
+.rest-bar.is-urgent .rest-bar-time {color:#E06060}
+.rest-bar-btn {display:grid;flex:0 0 auto;place-items:center;min-width:42px;height:40px;padding:0 6px;border:1px solid var(--border-hover);border-radius:12px;background:transparent;color:var(--text);font:600 12.5px var(--font-body);font-variant-numeric:tabular-nums;cursor:pointer}
+.rest-bar-btn[hidden] {display:none}
+.rest-bar-btn:active {transform:scale(.94)}
+.rest-bar-main {min-width:44px;border-color:var(--gold);background:var(--gold);color:#1b140a}
+
+/* Ejercicio */
+.lg-card {position:relative;margin:0 0 12px;padding:14px 14px 8px;border:1px solid var(--border);border-radius:18px;background:var(--card);scroll-margin-top:calc(var(--slab-topbar-h,0px) + 76px);transition:border-color .3s ease}
+.lg-card.complete {border-color:rgba(201,169,110,.45)}
+.lg-card.complete-animate {animation:lgCardDone .5s cubic-bezier(.34,1.56,.64,1)}
+@keyframes lgCardDone {40% {transform:scale(1.012)}}
+.lg-head {display:grid;grid-template-columns:44px minmax(0,1fr) 40px;align-items:center;gap:12px}
+.lg-icon {display:grid;place-items:center;width:44px;height:44px;padding:0;border:1px solid var(--border-hover);border-radius:50%;background:var(--card-alt);color:var(--gold);cursor:pointer}
+.lg-icon svg {width:24px;height:24px}
+.lg-icon:disabled {color:var(--text-dim);cursor:default}
+.lg-card.complete .lg-icon {border-color:var(--gold)}
+.lg-name {position:relative;min-width:0}
+#view-registro .lg-name .ex-name-input {width:100%;min-height:40px;padding:0;color:var(--text);font-family:var(--font-body);font-weight:700;letter-spacing:-.01em;text-overflow:ellipsis}
+#view-registro .ex-name-input[readonly] {cursor:pointer;caret-color:transparent}
+.lg-more {display:grid;place-items:center;width:40px;height:40px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--text-mid);cursor:pointer}
+.lg-more:hover {color:var(--text)}
+.lg-chips {display:flex;gap:6px;margin:10px -14px 0;padding:0 14px 2px;overflow-x:auto;scrollbar-width:none}
+.lg-chips::-webkit-scrollbar {display:none}
+.lg-chips[hidden] {display:none}
+.lg-chip {display:inline-flex;flex:0 0 auto;align-items:center;gap:5px;min-height:30px;padding:0 11px;border:1px solid var(--border-hover);border-radius:999px;background:transparent;color:var(--text-mid);font:500 12px var(--font-body);white-space:nowrap;cursor:pointer}
+.lg-chip svg {color:var(--gold)}
+.lg-chip:hover {border-color:var(--gold-dim);color:var(--text)}
+.lg-chip-cambiar span {max-width:46vw;overflow:hidden;text-overflow:ellipsis}
+.lg-coach {margin:10px 0 0;color:var(--text-mid);font:500 12.5px/1.45 var(--font-body)}
+.lg-coach-note {display:block;margin-top:2px;color:var(--text)}
+.lg-note {margin-top:10px}
+.lg-note[hidden] {display:none}
+.lg-note .note-field {padding:0}
+
+/* Series: Serie · Previa · KG · Reps · RPE · ✓ */
+.lg-table {margin-top:12px}
+.lg-row {display:grid;grid-template-columns:32px minmax(40px,.85fr) minmax(50px,1.1fr) minmax(50px,1.1fr) minmax(42px,.85fr) 38px;align-items:center;gap:6px}
+.lg-row-head {padding:0 0 6px;color:var(--text-dim);font:600 10.5px var(--font-body);letter-spacing:.06em;text-transform:uppercase}
+.lg-row-head span {text-align:center}
+.lg-row-head span:first-child {text-align:left}
+.lg-set {margin:0 -8px;padding:4px 8px;border-radius:12px;transition:background-color .35s ease}
+.lg-set.is-done {background:rgba(201,169,110,.1)}
+body.light-mode .lg-set.is-done {background:rgba(168,137,90,.12)}
+.lg-num {position:relative;display:grid;place-items:center;width:30px;height:30px;padding:0;border:0;border-radius:9px;background:var(--card-alt);color:var(--text);font:700 13px/1 var(--font-body);cursor:pointer}
+.lg-num small {position:absolute;bottom:-6px;left:50%;padding:0 2px;border-radius:3px;background:var(--card);color:var(--gold);font:700 7.5px/1.3 var(--font-body);letter-spacing:.03em;transform:translateX(-50%)}
+.lg-num.is-top {box-shadow:inset 0 0 0 1px var(--gold)}
+.lg-num.is-warmup {color:var(--amber)}
+.lg-num[aria-expanded="true"] {background:var(--gold-glow)}
+.lg-prev {min-height:36px;padding:0;overflow:hidden;border:0;background:transparent;color:var(--text-dim);font:500 12.5px var(--font-body);font-variant-numeric:tabular-nums;text-overflow:ellipsis;white-space:nowrap;cursor:pointer}
+.lg-prev:disabled {cursor:default}
+.lg-prev:not(:disabled):hover {color:var(--text)}
+.lg-box {width:100%;min-width:0;height:38px;padding:0 4px;border:1px solid var(--border-hover);border-radius:10px;background:var(--card-alt);color:var(--text);font:600 15px var(--font-body);font-variant-numeric:tabular-nums;text-align:center;transition:border-color .2s,background-color .2s}
+.lg-box:focus {border-color:var(--gold);outline:none;box-shadow:0 0 0 3px var(--gold-glow)}
+.lg-box::placeholder {color:var(--text-dim);font-size:13px;font-weight:500;opacity:1}
+.lg-effort {cursor:pointer}
+.lg-effort.is-aim,.lg-effort:not(.has-effort) {color:var(--text-dim);font-weight:500}
+.lg-effort.has-effort {border-color:var(--effort-line);background:var(--effort-soft);color:var(--effort-text)}
+body.light-mode .lg-effort.has-effort {color:var(--effort-ink)}
+.lg-set.is-done .lg-box:not(:focus):not(.has-effort) {border-color:transparent;background:transparent}
+.lg-check {display:grid;place-items:center;justify-self:end;width:36px;height:36px;padding:0;border:1.5px solid var(--border-hover);border-radius:50%;background:transparent;color:transparent;cursor:pointer;transition:background-color .25s ease,border-color .25s ease,color .25s ease}
+.lg-check:hover {color:var(--text-dim)}
+.lg-check[aria-pressed="true"] {border-color:var(--gold);background:var(--gold);color:#1b140a}
+.lg-set-extra {display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 0 6px 38px}
+.lg-set-extra[hidden] {display:none}
+.lg-set-aim {flex:1 1 100%;margin:0;color:var(--text-mid);font:500 12px var(--font-body)}
+.lg-set-actions {display:flex;gap:8px}
+#view-registro .lg-set-actions button {min-height:32px;padding:0 12px;border:1px solid var(--border-hover);border-radius:999px;background:transparent;color:var(--text-mid);font:500 12px var(--font-body);cursor:pointer}
+#view-registro .lg-set-actions .register-set-type[aria-pressed="true"] {border-color:var(--amber);color:var(--amber)}
+#view-registro .lg-set-actions .lg-set-del {color:#E06060}
+.lg-add-set {display:block;width:100%;min-height:40px;margin:8px 0 6px;border:0;border-radius:12px;background:var(--card-alt);color:var(--text-mid);font:600 13px var(--font-body);cursor:pointer}
+.lg-add-set:hover {color:var(--text)}
+
+/* Pantallas angostas: menos aire entre columnas. */
+@media (max-width:360px) {
+  .lg-card {padding-inline:10px}
+  .lg-chips {margin-inline:-10px;padding-inline:10px}
+  .lg-row {grid-template-columns:28px minmax(34px,.8fr) minmax(44px,1.1fr) minmax(44px,1.1fr) minmax(36px,.8fr) 34px;gap:4px}
+  .lg-check {width:32px;height:32px}
+  .week-day {gap:12px;grid-template-columns:46px minmax(0,1fr) auto}
+  .week-day-icon {width:46px;height:46px}
+  .rest-bar-btn {min-width:38px}
+}
+
+/* Balance de la sesión, plegado. */
+#view-registro .session-card {margin:14px 0 24px;padding:0 16px;border:1px solid var(--border);border-radius:18px;background:var(--card)}
+#view-registro .session-card > summary {display:flex;align-items:center;justify-content:space-between;min-height:52px;cursor:pointer;list-style:none}
+#view-registro .session-card > summary::-webkit-details-marker {display:none}
+#view-registro .session-card > summary strong {font:600 14px var(--font-body)}
+#view-registro .session-card > summary span {color:var(--text-dim);font:500 12px var(--font-body)}
+#view-registro .session-card[open] > summary {border-bottom:1px solid var(--border)}
+
+/* Menú ⋮ del ejercicio: lista simple. */
+.exercise-action-start {gap:6px}
+.exercise-action-start button {grid-template-columns:1fr;padding:13px 16px}
+.exercise-action-start button.is-danger strong {color:#E06060}
+
+@media (prefers-reduced-motion: reduce) {
+  .home .home-day.is-today,.lg-card.complete-animate {animation:none}
+  #journeyFill,.home-week-bar i,.rest-bar-fill,.lg-set,.lg-check,.week-day {transition:none}
 }
