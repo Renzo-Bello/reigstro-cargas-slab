@@ -88,6 +88,7 @@ test('series deletion cancels safely and stale/repeated clicks cannot remove ano
     scheduleSave: () => saves++, rebuildSeriesRows() {}, showToast() {},
     workSetsDone: () => false, syncAutoDone() {}, appendAssignedTarget() {},
     confirm: () => approve, navigator: {}, openSetOptions: null, setTimeout() { throw Error('Delayed deletion'); } });
+  vm.runInContext(section('  function workSetsDone(', '  // Migración:').replace('function workSetsDone(', 'function realWorkSetsDone('), c);
   vm.runInContext(section('      function buildSerieRow(', '      function rebuildSeriesRows('), c);
   // El botón «Eliminar serie» vive en las opciones de la serie (al tocar su número).
   const deleteButton = node => node.className === 'lg-set-del' ? node :
@@ -192,6 +193,26 @@ test('an exercise completes itself when its work sets are done, and reopens when
   assert.equal(c.autoExerciseDone(manual, false), null);
   assert.equal(c.workSetsDone({series:[{warmup:true, done:true}]}), true);
   assert.equal(c.workSetsDone({series:[]}), false);
+  // Una serie extra que el cliente añadió en una rutina del coach y dejó vacía no cuenta;
+  // con datos, sí. En un ejercicio propio, todas cuentan.
+  const extra = {peso: '', reps: '', rpeReal: '', done: false};
+  assert.equal(c.workSetsDone({series:[{assigned:true, done:true}, extra]}), true);
+  extra.peso = '60';
+  assert.equal(c.workSetsDone({series:[{assigned:true, done:true}, extra]}), false);
+  assert.equal(c.workSetsDone({series:[{done:true}, {peso:'', reps:'', done:false}]}), false);
+});
+test('weights and reps are cleaned while typing and tidied when leaving the box', () => {
+  const c = vm.createContext({});
+  vm.runInContext(section('  function workSetsDone(', '  // Migración:'), c);
+  assert.equal(c.cleanSetValue('97,55kg', true), '97,55');
+  assert.equal(c.cleanSetValue('1000', true), '100');
+  assert.equal(c.cleanSetValue('62.5.5', true), '62.55');
+  assert.equal(c.cleanSetValue('8 reps', false), '8');
+  assert.equal(c.cleanSetValue('1234', false), '123');
+  assert.equal(c.tidySetValue('97,', true), '97');
+  assert.equal(c.tidySetValue('080', true), '80');
+  assert.equal(c.tidySetValue(',5', true), '0,5');
+  assert.equal(c.tidySetValue('0', true), '0');
 });
 test('repeat copies the latest earlier week into empty days only, with sets left to do', () => {
   const plan = {
@@ -288,8 +309,10 @@ test('a set row shows its number and type, the last time, kg, reps, effort and c
   const c = vm.createContext({ex: {nombre: 'Sentadilla', rirMode: false, coachEffort: 'rir', assigned: true, series: []},
     document: {createElement: () => Object.assign(element(), {focus() {}})}, getPrevSeriesData: () => [{peso: '100', reps: '6'}],
     SET_TYPE_SHORT: {'Top set': 'TOP', 'Back off': 'BACK', 'Calentamiento': 'CAL'},
-    scheduleSave() {}, rebuildSeriesRows() {}, showToast() {}, workSetsDone: () => false, syncAutoDone() {},
-    confirm: () => false, navigator: {}, openSetOptions: null });
+    scheduleSave() {}, rebuildSeriesRows() {}, refreshSetHints() {}, showToast() {}, syncAutoDone() {},
+    updateSessionJourney() {}, offerWorkoutNotice() {}, dayComplete: () => false, startRestTimer() {}, calcOrm1RM: () => 0,
+    STATE: {month: 1, week: 1, day: 1}, confirm: () => false, navigator: {}, openSetOptions: null });
+  vm.runInContext(section('  function workSetsDone(', '  // Migración:'), c);
   vm.runInContext(section('      function buildSerieRow(', '      function rebuildSeriesRows('), c);
   const top = {assigned: true, coachType: 'Top set', targetReps: '6', targetPeso: '', rpe: '1', peso: '', reps: ''};
   const row = c.buildSerieRow(top, 0);
@@ -300,12 +323,12 @@ test('a set row shows its number and type, the last time, kg, reps, effort and c
   const [num, prev, weight, reps, effort, check] = line.children;
   assert.equal(num.className, 'lg-num is-top');
   assert.deepEqual(num.children.map(n => n.textContent), ['1', 'TOP']);
-  // Lo de la vez anterior se ve y un toque lo copia; en una serie asignada no se copia solo
-  // y, con el objetivo a la vista, las casillas quedan vacías.
+  // Nada se anota solo: en gris, la carga de la vez anterior y la meta exacta del coach.
+  // Lo de la vez anterior se ve y un toque lo copia.
   assert.equal(prev.textContent, '100×6');
-  assert.equal(weight.placeholder, '—');
+  assert.equal(weight.placeholder, '100');
   assert.equal(top.peso, '');
-  assert.equal(reps.placeholder, '—');
+  assert.equal(reps.placeholder, '6');
   prev.onclick();
   assert.deepEqual([top.peso, top.reps], ['100', '6']);
   assert.equal(effort.className, 'lg-box lg-effort');
@@ -321,14 +344,33 @@ test('a set row shows its number and type, the last time, kg, reps, effort and c
   const backLine = backRow.children;
   assert.equal(backLine[0].className, 'lg-num');
   assert.equal(backLine[0].children[1].textContent, 'BACK');
-  assert.equal(backLine[3].placeholder, '—');
-  // Sin pauta del entrenador no hay fila de objetivo: lo anterior queda de guía en gris.
+  assert.equal(backLine[2].placeholder, '42,5');
+  assert.equal(backLine[3].placeholder, '10');
+  // Sin pauta del entrenador no hay fila de objetivo, y lo anterior tampoco se copia solo.
   const ownSet = {peso: '', reps: '', rpe: ''};
   c.ex.assigned = false;
+  c.ex.series = [ownSet];
   const own = c.buildSerieRow(ownSet, 0);
+  const ownLine = own.children[0].children;
   assert.equal(own.children[0].className, 'lg-row');
-  assert.equal(own.children[0].children[2].value, '100'); // sin pauta, se parte de lo anterior
-  assert.equal(own.children[0].children[4].children[0].textContent, '—');
+  assert.equal(ownLine[2].value, '');
+  assert.equal(ownSet.peso, '');
+  assert.equal(ownLine[2].placeholder, '100');
+  assert.equal(ownLine[4].children[0].textContent, '—');
+  // Lo que escribe se limpia: solo números en reps.
+  ownLine[3].value = '8 x';
+  ownLine[3].oninput.call(ownLine[3]);
+  assert.equal(ownSet.reps, '8');
+  // El ✓ confirma lo que se ve en gris en las casillas vacías; lo escrito se respeta.
+  ownLine[5].onclick();
+  assert.deepEqual([ownSet.peso, ownSet.reps, ownSet.done], ['100', '8', true]);
+  // La serie siguiente sugiere lo que usó en la anterior de hoy.
+  const nextSet = {peso: '', reps: '', rpe: ''};
+  c.ex.series.push(nextSet);
+  ownSet.peso = '102.5';
+  const next = c.buildSerieRow(nextSet, 1).children[0].children;
+  assert.equal(next[2].placeholder, '102,5');
+  assert.equal(next[3].placeholder, '8');
 });
 test('effort cells open the colored scale, start at the coach target and save the chosen value', () => {
   const picks = [], painted = [];
@@ -340,8 +382,9 @@ test('effort cells open the colored scale, start at the coach target and save th
   };
   const c = vm.createContext({ex: {nombre: 'Sentadilla', rirMode: false, coachEffort: 'rpe', assigned: true, series: []},
     document: {createElement: element}, getPrevSeriesData: () => [], SLABEffort,
-    scheduleSave: () => saves++, rebuildSeriesRows() {}, showToast() {}, workSetsDone: () => false, syncAutoDone() {},
+    scheduleSave: () => saves++, rebuildSeriesRows() {}, refreshSetHints() {}, showToast() {}, workSetsDone: () => false, syncAutoDone() {},
     confirm: () => false, navigator: {}, openSetOptions: null });
+  vm.runInContext(section('  function workSetsDone(', '  // Migración:').replace('function workSetsDone(', 'function realWorkSetsDone('), c);
   vm.runInContext(section('      function buildSerieRow(', '      function rebuildSeriesRows('), c);
   const set = {assigned: true, targetReps: '5', rpe: '8', peso: '', reps: '', rpeReal: ''};
   const [aim, line] = c.buildSerieRow(set, 0).children;

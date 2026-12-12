@@ -123,3 +123,22 @@ test('locked months and days without a date never count as missed', async () => 
   assert.deepEqual(undated.sessions.map(session => [session.date, session.status]), [[null, 'complete']]);
   assert.equal(undated.summary.lastDate, null);
 });
+
+test('an extra set the client added and left empty does not show in the coach file', async () => {
+  const { clientLogView } = await load();
+  const state = {
+    'slab-start-date': '2026-11-02',
+    'slab-training-days': JSON.stringify([1, 3, 5, null, null]),
+    'slab-registro-plan': JSON.stringify({
+      m1w1d1: [{
+        nombre: 'Sentadilla', assigned: true, hecho: true, series: [
+          assignedSet({ reps: '5', weight: '100', rpe: '8' }, { peso: '100', reps: '5', rpeReal: '8', done: true }),
+          { peso: '', reps: '', rpeReal: '', done: false },
+          { peso: '80', reps: '8', rpeReal: '', done: true },
+        ],
+      }],
+    }),
+  };
+  const [session] = clientLogView(state, '2026-11-04').sessions;
+  assert.deepEqual(session.exercises[0].sets.map(set => set.actual.weight), ['100', '80']);
+});

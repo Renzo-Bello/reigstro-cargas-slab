@@ -3041,7 +3041,7 @@ nav.tabs button:focus-visible {outline:2px solid var(--gold);outline-offset:-3px
 <link rel="stylesheet" href="assets/progress-overview.css?v=dinamica-1">
 <link rel="stylesheet" href="assets/menu.css?v=dinamica-1">
 <link rel="stylesheet" href="assets/effort.css?v=escala-1">
-<link rel="stylesheet" href="assets/registro.css?v=dias-3">
+<link rel="stylesheet" href="assets/registro.css?v=dias-4">
 <link rel="stylesheet" href="assets/exercise-detail.css?v=guias-1">
 </head>
 <body>
@@ -3950,6 +3950,27 @@ nav.tabs button:focus-visible {outline:2px solid var(--gold);outline-offset:-3px
      TOAST
   ══════════════════════════════════════ */
   var toastTimer = null;
+  // Aviso con un botón «Deshacer». `onUndo` devuelve false si ya no se puede deshacer.
+  var undoTimer = null;
+  function showUndo(message, onUndo) {
+    var bar = document.getElementById('undoToast');
+    if (!bar) {
+      bar = document.createElement('div');
+      bar.id = 'undoToast';
+      bar.setAttribute('role', 'status');
+      bar.innerHTML = '<span></span><button type="button">Deshacer</button>';
+      document.body.appendChild(bar);
+    }
+    bar.querySelector('span').textContent = message;
+    bar.querySelector('button').onclick = function() {
+      clearTimeout(undoTimer);
+      bar.classList.remove('show');
+      if (onUndo() === false) showToast('Esa serie ya tiene datos: bórrala tocando su número', 'warn', 3200);
+    };
+    bar.classList.add('show');
+    clearTimeout(undoTimer);
+    undoTimer = setTimeout(function() { bar.classList.remove('show'); }, 5000);
+  }
   function showToast(msg, type, duration) {
     var el = document.getElementById('toast');
     el.textContent = msg;
@@ -4212,7 +4233,9 @@ nav.tabs button:focus-visible {outline:2px solid var(--gold);outline-offset:-3px
   // (los calentamientos no cuentan, salvo que solo haya calentamientos).
   function workSetsDone(ex) {
     var sets = ex.series || [];
-    var work = sets.filter(function(s) { return !s.warmup; });
+    var coached = sets.some(function(s) { return s.assigned; });
+    // En una rutina del coach, una serie extra que el cliente añadió y dejó vacía no cuenta.
+    var work = sets.filter(function(s) { return !s.warmup && !(coached && !s.assigned && blankSet(s)); });
     if (!work.length) work = sets;
     return work.length > 0 && work.every(function(s) { return s.done; });
   }
@@ -4223,6 +4246,40 @@ nav.tabs button:focus-visible {outline:2px solid var(--gold);outline-offset:-3px
     if (allDone && !ex.hecho) return true;
     if (wasAllDone && !allDone && ex.hecho) return false;
     return null;
+  }
+  // Una serie sin nada anotado ni marcada como hecha.
+  function blankSet(s) {
+    return !s.done && ['peso', 'reps', 'rpeReal'].every(function(key) { return !String(s[key] || '').trim(); });
+  }
+  // Sugerencia en gris para una casilla vacía; el ✓ la confirma. '' si no hay ninguna.
+  // kg: lo que usó en la serie anterior de hoy, la carga que pautó el coach o la de la vez anterior.
+  // reps: la meta exacta del coach, las de esa serie la vez anterior o las de la serie anterior de hoy.
+  function setSuggestion(ex, serie, previous, key) {
+    var sets = ex.series || [];
+    var today = '';
+    for (var i = sets.indexOf(serie) - 1; i >= 0; i--) {
+      var other = sets[i];
+      if (!other || !!other.warmup !== !!serie.warmup) continue;
+      if (String(other[key] || '').trim()) { today = String(other[key]).trim(); break; }
+    }
+    var last = previous && previous[key] ? String(previous[key]).trim() : '';
+    if (key === 'peso') return today || String(serie.targetPeso || '').trim() || last;
+    var exact = /^(\d{1,3})(?:\/lado)?$/.exec(String(serie.targetReps || '').trim());
+    return (exact ? exact[1] : '') || last || today;
+  }
+  // Mientras escribe: kg con hasta 3 cifras y 2 decimales (coma o punto); reps, hasta 3 cifras.
+  function cleanSetValue(value, decimal) {
+    var text = String(value || '').replace(/\s+/g, '');
+    if (!decimal) return text.replace(/\D+/g, '').slice(0, 3);
+    text = text.replace(/[^\d.,]+/g, '');
+    var mark = text.search(/[.,]/);
+    if (mark < 0) return text.slice(0, 3);
+    return text.slice(0, mark).slice(0, 3) + text.charAt(mark) + text.slice(mark + 1).replace(/[.,]/g, '').slice(0, 2);
+  }
+  // Al salir de la casilla: «97,» → «97», «080» → «80», «,5» → «0,5».
+  function tidySetValue(value, decimal) {
+    var text = cleanSetValue(value, decimal).replace(/[.,]$/, '').replace(/^0+(?=\d)/, '');
+    return /^[.,]/.test(text) ? '0' + text : text;
   }
 
   // Migración: convierte ejercicios viejos (sets/reps/peso/rpe/rpeReal) al nuevo formato con array de series
@@ -6330,23 +6387,52 @@ nav.tabs button:focus-visible {outline:2px solid var(--gold);outline-offset:-3px
         line.appendChild(prevBtn);
 
         var inputs = {};
-        function makeInp(key, isPeso) {
-          // Una serie asignada debe registrar únicamente lo que anota el cliente.
-          if (!ex.assigned && !serie.assigned && !serie[key] && prevS && prevS[key]) {
-            serie[key] = prevS[key];
-            scheduleSave();
+        // Nada se anota solo: la sugerencia queda en gris y el ✓ la confirma.
+        function paintHint(key) {
+          var hint = setSuggestion(ex, serie, prevS, key);
+          inputs[key].placeholder = hint ? hint.replace('.', ',') : '—';
+          return hint;
+        }
+        row._paintHints = function() { paintHint('peso'); paintHint('reps'); };
+        // Un kg muy lejos de la referencia (600 en vez de 60) suele ser un error de tipeo.
+        function warnUnlikely(value, isPeso) {
+          var amount = Number(String(value).replace(',', '.'));
+          if (!amount) return;
+          if (!isPeso) {
+            if (amount >= 100) showToast('Revisa las repeticiones: ' + value, 'warn', 3500);
+            return;
           }
+          var refText = String((prevS && prevS.peso) || serie.targetPeso || '').trim();
+          var ref = Number(refText.replace(',', '.'));
+          if (ref && amount >= ref * 2 && amount - ref >= 20) {
+            showToast('Revisa el peso: ' + value + ' kg (la vez anterior ' + refText.replace('.', ',') + ' kg)', 'warn', 3500);
+          }
+        }
+        function makeInp(key, isPeso) {
           var inp = document.createElement('input');
           inp.type = 'text'; inp.inputMode = isPeso ? 'decimal' : 'numeric';
           inp.className = 'lg-box ' + (isPeso ? 'inp-peso' : 'inp-reps');
+          inp.autocomplete = 'off';
           inp.value = serie[key] || '';
-          // La meta del entrenador (o lo de la vez anterior) queda de guía en gris.
+          inputs[key] = inp;
+          paintHint(key);
           var goal = isPeso ? serie.targetPeso : String(serie.targetReps || '').replace('/lado', '');
-          inp.placeholder = showsAim ? '—' : goal || (prevS && prevS[key] ? String(prevS[key]).replace('.', ',') : '') || '—';
           inp.setAttribute('aria-label', (isPeso ? 'Peso en kg' : 'Repeticiones') + ' de la serie ' + number);
           if (goal) inp.setAttribute('aria-description', 'Objetivo: ' + goal + (isPeso ? ' kg' : ' reps') +
             (!isPeso && /\/lado$/.test(serie.targetReps || '') ? ' por lado' : ''));
-          inp.oninput = function() { serie[key] = this.value; scheduleSave(); };
+          inp.oninput = function() {
+            var clean = cleanSetValue(this.value, isPeso);
+            if (clean !== this.value) this.value = clean;
+            if ((serie[key] || '') === clean) return;
+            serie[key] = clean; scheduleSave();
+            refreshSetHints();
+          };
+          inp.onchange = function() {
+            var tidy = tidySetValue(this.value, isPeso);
+            if (tidy !== this.value) this.value = tidy;
+            if ((serie[key] || '') !== tidy) { serie[key] = tidy; scheduleSave(); refreshSetHints(); }
+            warnUnlikely(tidy, isPeso);
+          };
           inp.onfocus = function() { this.select(); };
           // «Siguiente» del teclado: kg → reps → kg de la serie siguiente, sin cerrar el teclado.
           inp.enterKeyHint = 'next';
@@ -6355,7 +6441,6 @@ nav.tabs button:focus-visible {outline:2px solid var(--gold);outline-offset:-3px
             event.preventDefault();
             focusNextSetField(seriesContainer, this);
           };
-          inputs[key] = inp;
           return inp;
         }
         line.appendChild(makeInp('peso', true));
@@ -6369,7 +6454,7 @@ nav.tabs button:focus-visible {outline:2px solid var(--gold);outline-offset:-3px
             inputs[key].value = serie[key];
             changed = true;
           });
-          if (changed) scheduleSave();
+          if (changed) { scheduleSave(); refreshSetHints(); }
           (inputs.reps.value ? inputs.reps : inputs.peso).focus({preventScroll: true});
         };
 
@@ -6492,7 +6577,19 @@ nav.tabs button:focus-visible {outline:2px solid var(--gold);outline-offset:-3px
         paintSetCompletion();
         chk.onclick = function() {
           var wasAllDone = workSetsDone(ex);
+          var filled = false;
+          if (!serie.done) {
+            ['peso', 'reps'].forEach(function(key) {
+              if (String(serie[key] || '').trim()) return;
+              var hint = setSuggestion(ex, serie, prevS, key);
+              if (!hint) return;
+              serie[key] = hint;
+              inputs[key].value = hint.replace('.', ',');
+              filled = true;
+            });
+          }
           serie.done = !serie.done;
+          if (filled) refreshSetHints();
           if (navigator.vibrate && serie.done) navigator.vibrate(25);
           scheduleSave();
           paintSetCompletion();
@@ -6533,19 +6630,34 @@ nav.tabs button:focus-visible {outline:2px solid var(--gold);outline-offset:-3px
         });
       }
 
+      // Las sugerencias de las series siguientes cambian con lo que se anota en las anteriores.
+      function refreshSetHints() {
+        Array.prototype.forEach.call(seriesContainer.children, function(row) { if (row._paintHints) row._paintHints(); });
+      }
+
+      // Añadir serie: la nueva llega vacía (con la sugerencia en gris) y sin abrir el teclado;
+      // un doble toque no suma dos, y «Deshacer» la quita mientras siga vacía.
+      var lastSetAddedAt = 0;
       addSetBtn.onclick = function() {
-        var prev = ex.series[ex.series.length - 1];
+        if (Date.now() - lastSetAddedAt < 700) return;
+        lastSetAddedAt = Date.now();
         var newSerie = emptySerie();
-        if (prev && !ex.assigned && !prev.assigned) {
-          newSerie.peso = prev.peso || '';
-          newSerie.rpe = prev.rpe || '';
-        }
         var wasAllDone = workSetsDone(ex);
         ex.series.push(newSerie); scheduleSave(); rebuildSeriesRows(true);
         syncAutoDone(wasAllDone);
-        var weight = seriesContainer.children[ex.series.length - 1].querySelector('.inp-peso');
-        weight.focus({preventScroll: true});
-        weight.scrollIntoView({behavior: slabMotionAllowed() ? 'smooth' : 'auto', block: 'center'});
+        var added = seriesContainer.children[ex.series.length - 1];
+        added.scrollIntoView({behavior: slabMotionAllowed() ? 'smooth' : 'auto', block: 'nearest'});
+        if (slabMotionAllowed()) added.animate([{opacity: 0, transform: 'translateY(-6px)'}, {opacity: 1, transform: 'none'}], {duration: 260, easing: 'ease-out'});
+        showUndo('Serie ' + ex.series.length + ' añadida', function() {
+          var at = ex.series.indexOf(newSerie);
+          if (at < 0) return true;
+          if (!blankSet(newSerie)) return false;
+          var before = workSetsDone(ex);
+          ex.series.splice(at, 1); scheduleSave(); rebuildSeriesRows(true);
+          syncAutoDone(before);
+          addSetBtn.focus({preventScroll: true});
+          return true;
+        });
       };
 
       // Ejercicio completado: solo al terminar sus series, o a mano desde ⋮.

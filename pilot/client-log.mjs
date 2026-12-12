@@ -102,10 +102,16 @@ function exerciseSets(exercise) {
     ? [{ peso: exercise.peso, reps: exercise.reps, rpeReal: exercise.rpeReal }] : [];
 }
 
+// Una serie sin nada anotado ni marcada como hecha.
+const blankSet = set => !set.done && ![set.peso, set.reps, set.rpeReal].some(has);
+
 function exerciseView(exercise) {
   const assigned = Boolean(exercise.assigned);
   const scale = assigned ? (exercise.coachEffort === 'rir' ? 'rir' : 'rpe') : (exercise.rirMode ? 'rir' : 'rpe');
-  const sets = exerciseSets(exercise).map(set => setView(set, assigned, scale));
+  const all = exerciseSets(exercise);
+  const coached = all.some(set => set.assigned);
+  // Una serie extra que el cliente añadió y dejó vacía no aparece en la ficha del entrenador.
+  const sets = all.filter(set => !(coached && !set.assigned && blankSet(set))).map(set => setView(set, assigned, scale));
   const view = { name: text(exercise.nombre, 100), done: Boolean(exercise.hecho), scale, sets };
   if (has(exercise.nota)) view.note = text(exercise.nota);
   const change = exercise.cambioVariante;

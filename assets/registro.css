@@ -167,8 +167,21 @@ body.light-mode .lg-aim-effort.has-effort {color:var(--effort-ink)}
 #view-registro .lg-set-actions button {min-height:32px;padding:0 12px;border:1px solid var(--border-hover);border-radius:999px;background:transparent;color:var(--text-mid);font:500 12px var(--font-body);cursor:pointer}
 #view-registro .lg-set-actions .register-set-type[aria-pressed="true"] {border-color:var(--amber);color:var(--amber)}
 #view-registro .lg-set-actions .lg-set-del {color:#E06060}
-.lg-add-set {display:block;width:100%;min-height:40px;margin:8px 0 6px;border:0;border-radius:12px;background:var(--card-alt);color:var(--text-mid);font:600 13px var(--font-body);cursor:pointer}
-.lg-add-set:hover {color:var(--text)}
+/* Separado de la última serie y discreto, para no tocarlo sin querer al marcar ✓. */
+.lg-add-set {display:block;width:100%;min-height:40px;margin:14px 0 4px;border:1px dashed var(--border-hover);border-radius:12px;background:transparent;color:var(--text-mid);font:600 13px var(--font-body);cursor:pointer;touch-action:manipulation}
+.lg-add-set:hover {color:var(--text);border-color:var(--text-dim)}
+.lg-box,.lg-check,.lg-prev,.lg-num {touch-action:manipulation}
+
+/* Aviso «Serie añadida · Deshacer», sobre la barra de abajo. */
+#undoToast {position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom,0px));z-index:9600;display:flex;align-items:center;gap:14px;max-width:calc(100vw - 32px);padding:8px 8px 8px 16px;border:1px solid var(--border-hover);border-radius:14px;background:rgba(23,23,23,.96);box-shadow:0 8px 28px rgba(0,0,0,.45);color:var(--text);font:600 13px var(--font-body);opacity:0;pointer-events:none;transform:translate(-50%,12px);transition:opacity .2s ease,transform .2s ease}
+#undoToast.show {opacity:1;pointer-events:auto;transform:translate(-50%,0)}
+#undoToast span {white-space:nowrap}
+/* Al llevar una serie a la vista, que no quede bajo la barra de descanso, la de abajo ni el aviso «Deshacer». */
+#view-registro .lg-set {scroll-margin:150px 0 200px}
+#undoToast button {min-height:40px;padding:6px 14px;border:0;border-radius:10px;background:var(--gold-glow,rgba(201,169,110,.15));color:var(--gold);font:700 13px var(--font-body);cursor:pointer}
+body.light-mode #undoToast {background:rgba(250,248,244,.97);color:#1d1a15}
+body.light-mode #undoToast button {color:#765823}
+@media (prefers-reduced-motion: reduce) {#undoToast {transition:none}}
 
 /* Pantallas angostas: menos aire entre columnas. */
 @media (max-width:360px) {
