@@ -302,6 +302,9 @@
   border-radius: 14px;
   background: var(--card-alt);
 }
+#tecnicaDetailModal .exd-muscle-figure {
+  background: #151619;
+}
 #tecnicaDetailModal .exd-muscle-art {
   display: block;
   width: 100%;
@@ -310,6 +313,12 @@
   background: #151619;
 }
 #tecnicaDetailModal .exd-muscle-dot { fill: var(--gold); }
+#tecnicaDetailModal .exd-orientation {
+  display: block;
+  padding: 0 12px 8px;
+  color: #ddd9d1;
+  font: 500 11px/1.3 var(--font-body);
+}
 #tecnicaDetailModal .exd-muscle-card figcaption {
   display: grid;
   gap: 3px;
@@ -332,10 +341,25 @@
   color: var(--gold);
 }
 #tecnicaDetailModal .exd-equipment-art {
+  position: relative;
   display: grid;
   place-items: center;
   aspect-ratio: 4 / 3;
   background: radial-gradient(circle at 50% 45%, rgba(201, 169, 110, .16), transparent 62%), #151619;
+}
+#tecnicaDetailModal .exd-equipment-card.has-photo:only-child {
+  grid-column: 1 / -1;
+  width: min(100%, 300px);
+}
+#tecnicaDetailModal .has-photo .exd-equipment-art { aspect-ratio: 1; }
+#tecnicaDetailModal .exd-equipment-photo {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #151619;
 }
 #tecnicaDetailModal .exd-equipment-icon {
   width: 62%;

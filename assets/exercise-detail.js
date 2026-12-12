@@ -96,8 +96,8 @@
     return set.reps + (set.reps === 1 ? ' rep' : ' reps');
   }
 
-  /* ── Músculos: cada zona usa una figura del sprite anatómico (1200 × 600, 4 × 2 figuras de 300 px)
-     recortada y ampliada. Isquiotibiales, pantorrillas y aductores no tienen figura propia: se marcan
+  /* ── Músculos: cada zona usa una figura del atlas anatómico (1200 × 600, 4 × 2 figuras de 300 px)
+     recortada y ampliada. Cuando una zona no tiene figura propia, se marca
      sobre una figura sin esa zona resaltada. ── */
   var ART_RATIO = 0.75;
   // Vientre muscular: dos puntas y ancho máximo `half` (coordenadas de la figura, 300 × 300).
@@ -106,24 +106,29 @@
     return 'M' + cx + ' ' + top + 'C' + (cx + c) + ' ' + (top + h * 0.2) + ' ' + (cx + c + bend) + ' ' + (bottom - h * 0.3) + ' ' + (cx + bend) + ' ' + bottom +
       'C' + (cx - c + bend) + ' ' + (bottom - h * 0.3) + ' ' + (cx - c) + ' ' + (top + h * 0.2) + ' ' + cx + ' ' + top + 'Z';
   }
-  // La misma forma en la otra pierna (el cuerpo está centrado en x = 150).
+  // La misma forma al otro lado del cuerpo, centrado en x = 150.
   function both(make) { return [make(1), make(-1)]; }
   var side = function (sign, x) { return 150 + sign * (x - 150); };
   var REGIONS = {
-    espalda:    { tile: [0, 0], crop: [150, 78, 135] },
+    espalda:    { tile: [0, 0], crop: [150, 78, 135], posterior: true },
     pecho:      { tile: [1, 0], crop: [150, 66, 115] },
     cuadriceps: { tile: [2, 0], crop: [150, 168, 125] },
-    gluteos:    { tile: [3, 0], crop: [150, 132, 105] },
-    triceps:    { tile: [0, 1], crop: [150, 84, 140] },
+    gluteos:    { tile: [3, 0], crop: [150, 132, 105], posterior: true },
+    triceps:    { tile: [0, 1], crop: [150, 84, 140], posterior: true },
     biceps:     { tile: [1, 1], crop: [150, 84, 140] },
     hombros:    { tile: [2, 1], crop: [150, 62, 135] },
     abdomen:    { tile: [3, 1], crop: [150, 98, 115] },
+    // La región posterior del deltoides se ve desde atrás, por encima del tríceps.
+    'hombros-posteriores': { tile: [3, 0], crop: [150, 65, 118], posterior: true, marks: both(function (s) {
+      var x = function (value) { return side(s, value); };
+      return 'M' + x(130) + ' 46C' + x(121) + ' 46 ' + x(114) + ' 49 ' + x(111) + ' 56C' + x(108) + ' 61 ' + x(109) + ' 67 ' + x(112) + ' 72C' + x(119) + ' 68 ' + x(126) + ' 58 ' + x(130) + ' 46Z';
+    }) },
     // Isquiotibiales: bíceps femoral (afuera) y semitendinoso/semimembranoso (adentro), vista posterior.
-    isquios:    { tile: [0, 1], crop: [150, 172, 100], marks: [].concat(
+    isquios:    { tile: [0, 1], crop: [150, 172, 100], posterior: true, marks: [].concat(
       both(function (s) { return spindle(side(s, 124.5), 148, 196, 5.6, -s); }),
       both(function (s) { return spindle(side(s, 135), 146, 194, 5.2, s); })) },
     // Gemelos: cabeza lateral (más alta) y medial (más baja), vista posterior.
-    pantorrillas: { tile: [0, 1], crop: [150, 224, 95], marks: [].concat(
+    pantorrillas: { tile: [0, 1], crop: [150, 224, 95], posterior: true, marks: [].concat(
       both(function (s) { return spindle(side(s, 119.5), 203, 238, 4.4, 0); }),
       both(function (s) { return spindle(side(s, 128.5), 205, 244, 5.2, 0); })) },
     // Aductores: abanico en la cara interna del muslo, vista frontal.
@@ -139,6 +144,7 @@
     [/gluteo|tensor de la fascia/, 'gluteos'],
     [/cuadriceps|flexores de cadera/, 'cuadriceps'],
     [/pectoral/, 'pecho'],
+    [/deltoides posterior/, 'hombros-posteriores'],
     [/deltoides|supraespinoso|rotadores/, 'hombros'],
     [/triceps/, 'triceps'],
     [/biceps|braquial|braquiorradial|antebrazo/, 'biceps'],
@@ -175,20 +181,20 @@
   var artId = 0;
   function muscleArt(region) {
     var spec = REGIONS[region];
-    var art = svgEl('svg', { class: 'exd-muscle-art', 'aria-hidden': 'true', focusable: 'false', preserveAspectRatio: 'xMidYMid slice' });
-    if (!spec) {
+    var art = svgEl('svg', { class: 'exd-muscle-art', focusable: 'false', preserveAspectRatio: 'xMidYMid slice' });
+    if (!spec || !root.SLAB_MUSCLE_ATLAS) {
+      art.setAttribute('aria-hidden', 'true');
       art.setAttribute('viewBox', '0 0 40 30');
       art.appendChild(svgEl('circle', { cx: 20, cy: 15, r: 7, class: 'exd-muscle-dot' }));
       return art;
     }
+    art.setAttribute('role', 'img');
+    art.setAttribute('aria-label', 'Ilustración anatómica, vista ' + (spec.posterior ? 'posterior' : 'frontal'));
     var x0 = spec.tile[0] * 300, y0 = spec.tile[1] * 300;
     var width = spec.crop[2], height = width * ART_RATIO;
     art.setAttribute('viewBox', [x0 + spec.crop[0] - width / 2, y0 + spec.crop[1] - height / 2, width, height].join(' '));
-    if (root.SLAB_MUSCLE_ATLAS) {
-      var image = svgEl('image', { width: 1200, height: 600, preserveAspectRatio: 'none' });
-      image.setAttribute('href', root.SLAB_MUSCLE_ATLAS);
-      art.appendChild(image);
-    }
+    var image = svgEl('image', { width: 1200, height: 600, preserveAspectRatio: 'none', href: root.SLAB_MUSCLE_ATLAS });
+    art.appendChild(image);
     if (spec.marks) {
       var id = 'exd-mark-' + (++artId);
       var defs = svgEl('defs');
@@ -219,6 +225,7 @@
     banco: '<rect x="8" y="14" width="44" height="6" rx="3"/><path d="M15 20v14M45 20v14M10 34h10M40 34h10"/>',
     'banco-inclinado': '<path d="M10 24h18"/><path d="M28 24 46 8"/><path d="M14 24v10M32 24v10M9 34h28"/><path d="M42 12l-2 22"/>',
     dominadas: '<path d="M4 8h56"/><path d="M12 8v28M52 8v28M6 36h12M46 36h12"/><path d="M24 8v6M40 8v6"/>',
+    'dominadas-asistidas': '<rect x="7" y="8" width="13" height="28" rx="2"/><path d="M7 18h13M7 23h13M7 28h13M20 9h11V4h24M47 4v6h8M31 4v32h22M31 28h13"/><rect x="28" y="18" width="20" height="5" rx="2"/>',
     paralelas: '<path d="M6 14h22M36 14h22"/><path d="M10 14v22M24 14v22M40 14v22M54 14v22"/>',
     liga: '<path d="M8 20c0-7 11-11 24-11s24 4 24 11-11 11-24 11S8 27 8 20z"/><path d="M14 20c0-4 8-6 18-6s18 2 18 6"/>',
     corporal: '<circle cx="32" cy="7" r="4"/><path d="M32 12v13M22 16l10 3 10-3M32 25l-7 11M32 25l7 11"/>',
@@ -231,6 +238,7 @@
     barra: 'Barra y discos', mancuernas: 'Mancuernas', polea: 'Polea', maquina: 'Máquina', smith: 'Máquina Smith',
     banco: 'Banco', 'banco-inclinado': 'Banco inclinado', dominadas: 'Barra de dominadas', paralelas: 'Paralelas',
     liga: 'Banda elástica', corporal: 'Peso corporal', escalon: 'Escalón', rack: 'Rack', colchoneta: 'Colchoneta', cajon: 'Cajón',
+    'barra-baja': 'Barra baja en rack o Smith', 'dominadas-asistidas': 'Máquina de dominadas asistidas',
   };
   var item = function (icon, label) { return [icon, label || LABELS[icon]]; };
   var EQUIPMENT = {
@@ -262,7 +270,9 @@
     'dominadas': [item('dominadas')],
     'dominadas supinas': [item('dominadas')],
     'mantencion isometrica de dominadas': [item('dominadas')],
-    'dominadas australianas': [item('rack', 'Barra baja en rack o Smith')],
+    'dominadas australianas': [item('barra-baja')],
+    'mantencion isometrica de dominadas australianas': [item('barra-baja')],
+    'negativa de dominadas asistida': [item('dominadas-asistidas')],
     'dominadas contra liga': [item('dominadas'), item('liga', 'Banda elástica y cinturón')],
     'dominadas pin': [item('rack', 'Rack con barra'), item('cajon')],
     'muscle up': [item('dominadas')],
@@ -329,8 +339,45 @@
   }
   function equipmentIcon(icon) {
     var art = svgEl('svg', { viewBox: '0 0 64 40', class: 'exd-equipment-icon', 'aria-hidden': 'true', focusable: 'false' });
-    art.innerHTML = ICONS[icon] || ICONS.corporal;
+    art.innerHTML = ICONS[icon === 'barra-baja' ? 'rack' : icon] || ICONS.corporal;
     return art;
+  }
+
+  var EQUIPMENT_PHOTOS = {
+    'barra-baja': ['barra-baja-gimnasio', 'Barra a baja altura, fijada al rack'],
+    'dominadas-asistidas': ['maquina-dominadas-asistidas', 'Máquina con agarres altos, apoyo para las rodillas y contrapeso'],
+    barra: ['barra-y-discos', 'Barra recta con discos'],
+    mancuernas: ['mancuernas', 'Par de mancuernas'],
+    polea: ['estacion-de-poleas', 'Estación de poleas con torre de pesas'],
+    smith: ['maquina-smith', 'Barra de la máquina Smith sobre guías verticales'],
+    banco: ['banco-ajustable', 'Banco con respaldo ajustable'],
+    'banco-inclinado': ['banco-ajustable', 'Banco con el respaldo inclinado'],
+  };
+
+  function equipmentCard(entry) {
+    var card = el('figure', 'exd-equipment-card');
+    var frame = el('div', 'exd-equipment-art');
+    var icon = entry[0], label = entry[1];
+    frame.appendChild(equipmentIcon(icon));
+    card.append(frame, el('figcaption', null, label));
+    // La foto se usa si corresponde al tipo de barra o banco indicado en la ficha.
+    if ((icon === 'barra' && label !== LABELS.barra && label !== 'Barra') ||
+        (icon === 'banco' && label !== LABELS.banco && label !== 'Banco con respaldo')) return card;
+    var photo = EQUIPMENT_PHOTOS[icon];
+    if (photo) {
+      var image = el('img', 'exd-equipment-photo');
+      image.alt = photo[1];
+      image.loading = 'lazy';
+      image.decoding = 'async';
+      image.addEventListener('error', function () {
+        image.remove();
+        card.classList.remove('has-photo');
+      }, { once: true });
+      card.classList.add('has-photo');
+      frame.appendChild(image);
+      image.src = 'assets/equipment/' + photo[0] + '.webp';
+    }
+    return card;
   }
 
   /* ── Pestaña Resumen ── */
@@ -473,11 +520,19 @@
       var grid = el('div', 'exd-cards');
       cards.forEach(function (card) {
         var figure = el('figure', 'exd-muscle-card' + (card.primary ? ' primary' : ''));
+        var art = el('div', 'exd-muscle-figure');
+        art.appendChild(muscleArt(card.region));
+        var region = REGIONS[card.region];
+        if (region && root.SLAB_MUSCLE_ATLAS) {
+          var orientation = el('span', 'exd-orientation', region.posterior ? 'Vista posterior' : 'Vista frontal');
+          orientation.setAttribute('aria-hidden', 'true');
+          art.appendChild(orientation);
+        }
         var caption = el('figcaption');
         caption.append(el('strong', null, card.muscles.join(' · ')),
           el('span', 'exd-role', card.primary ? 'Foco principal' : 'Foco secundario'));
         if (card.support.length) caption.appendChild(el('span', 'exd-also', 'También de apoyo: ' + card.support.join(', ').toLowerCase()));
-        figure.append(muscleArt(card.region), caption);
+        figure.append(art, caption);
         grid.appendChild(figure);
       });
       muscles.appendChild(grid);
@@ -488,13 +543,7 @@
       var gear = el('section', 'exd-section');
       gear.appendChild(el('h3', 'exd-title', 'Equipamiento'));
       var row = el('div', 'exd-cards');
-      equipment.forEach(function (entry) {
-        var card = el('figure', 'exd-equipment-card');
-        var frame = el('span', 'exd-equipment-art');
-        frame.appendChild(equipmentIcon(entry[0]));
-        card.append(frame, el('figcaption', null, entry[1]));
-        row.appendChild(card);
-      });
+      equipment.forEach(function (entry) { row.appendChild(equipmentCard(entry)); });
       gear.appendChild(row);
       host.appendChild(gear);
     }

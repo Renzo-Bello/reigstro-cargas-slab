@@ -18,10 +18,11 @@ const inlineAssets = Object.fromEntries(await Promise.all(localFiles.map(async k
   key, await readFile(new URL(key, root), 'utf8'),
 ])));
 
-const photoFolder = 'assets/exercise-photos/';
 const mediaFiles = ['favicon-32.png', 'favicon.png', 'og-image.png'];
-for (const entry of await readdir(new URL(photoFolder, root), { withFileTypes: true })) {
-  if (entry.isFile() && entry.name.endsWith('.webp')) mediaFiles.push(photoFolder + entry.name);
+for (const photoFolder of ['assets/exercise-photos/', 'assets/equipment/']) {
+  for (const entry of await readdir(new URL(photoFolder, root), { withFileTypes: true })) {
+    if (entry.isFile() && entry.name.endsWith('.webp')) mediaFiles.push(photoFolder + entry.name);
+  }
 }
 const publicFolder = new URL('dist/public/', root);
 await rm(publicFolder, { recursive: true, force: true });

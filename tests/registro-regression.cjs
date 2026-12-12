@@ -163,7 +163,7 @@ test('each catalog exercise has a unique local photo and at least one primary mu
     assert.ok(fs.existsSync(path.join(__dirname, '..', photo)), photo);
     photos.add(photo);
   }
-  assert.equal(photos.size, 78);
+  assert.equal(photos.size, 80);
 });
 
 test('previous loads come from the nearest earlier day with recorded values', () => {

@@ -16,6 +16,7 @@ window.SLAB_EXERCISE_MUSCLES = {
   verticalPull:       [['Dorsal ancho'], ['Bíceps', 'Braquial', 'Trapecio inferior']],
   underhandPull:      [['Dorsal ancho', 'Bíceps'], ['Braquial', 'Trapecio inferior']],
   row:                [['Dorsal ancho', 'Romboides', 'Trapecio medio'], ['Deltoides posterior', 'Bíceps']],
+  isometricInvertedRow: [['Dorsal ancho', 'Romboides', 'Trapecio medio'], ['Deltoides posterior', 'Bíceps', 'Core']],
   pullover:           [['Dorsal ancho'], ['Redondo mayor', 'Tríceps (cabeza larga)']],
   muscleUp:           [['Dorsal ancho', 'Pectoral mayor', 'Tríceps'], ['Deltoides anterior', 'Bíceps']],
   facePull:           [['Deltoides posterior', 'Trapecio medio'], ['Romboides', 'Rotadores externos del hombro']],

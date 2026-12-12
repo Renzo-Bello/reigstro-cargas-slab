@@ -77,6 +77,8 @@ test('every muscle in the library has a body zone, and support muscles in a prim
   assert.equal(D.regionFor('Bíceps braquial'), 'biceps');
   assert.equal(D.regionFor('Aductor mayor'), 'aductores');
   assert.equal(D.regionFor('Bíceps femoral'), 'isquios');
+  assert.equal(D.regionFor('Deltoides posterior'), 'hombros-posteriores');
+  assert.equal(D.regionFor('Deltoides anterior'), 'hombros');
 
   const cards = D.muscleCards(profiles.verticalPull);
   assert.deepEqual(cards, [
@@ -89,6 +91,8 @@ test('equipment comes from the exercise and is never guessed when the name says 
   const D = load();
   const labels = name => D.equipmentFor(name).map(entry => entry[1]);
   assert.deepEqual(labels('Dominadas'), ['Barra de dominadas']);
+  assert.deepEqual(labels('Mantención isométrica de dominadas australianas'), ['Barra baja en rack o Smith']);
+  assert.deepEqual(labels('Negativa de dominadas asistida'), ['Máquina de dominadas asistidas']);
   assert.deepEqual(labels('Press banca'), ['Barra y discos', 'Banco con soportes']);
   assert.deepEqual(labels('Sentadilla'), ['Peso corporal']);
   assert.deepEqual(labels('Elevación de talones'), ['Mancuernas', 'Escalón']);
