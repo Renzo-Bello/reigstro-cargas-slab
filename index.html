@@ -39,6 +39,8 @@
 <script src="assets/motion.js?v=dinamica-1"></script>
 <script src="assets/progress-overview.js?v=dinamica-1"></script>
 <script src="assets/effort.js?v=escala-1"></script>
+<script src="assets/set-keypad.js?v=teclado-1"></script>
+<link rel="stylesheet" href="assets/set-keypad.css?v=teclado-1">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
@@ -6433,7 +6435,29 @@ nav.tabs button:focus-visible {outline:2px solid var(--gold);outline-offset:-3px
             if ((serie[key] || '') !== tidy) { serie[key] = tidy; scheduleSave(); refreshSetHints(); }
             warnUnlikely(tidy, isPeso);
           };
-          inp.onfocus = function() { this.select(); };
+          // En el celular, el teclado propio (assets/set-keypad.js): números grandes, −/+, RPE y «Siguiente».
+          var onKeypad = typeof SLABKeypad !== 'undefined' && SLABKeypad.attach(inp, {
+            decimal: isPeso,
+            hint: function() {
+              var detail = '';
+              var target = isPeso ? String(serie.targetPeso || '').replace('.', ',') : String(serie.targetReps || '');
+              var last = prevS && prevS[key] ? String(prevS[key]).replace('.', ',') : '';
+              if (target) {
+                detail = 'Objetivo ' + target.replace(/\/lado$/, '') + (isPeso ? ' kg' : ' reps') + (/\/lado$/.test(target) ? ' por lado' : '');
+              } else if (isPeso && last === '0') {
+                detail = 'La vez anterior sin peso extra';
+              } else if (last) {
+                detail = 'La vez anterior ' + last + (isPeso ? ' kg' : ' reps');
+              }
+              return { title: (isWarmup ? 'Calentamiento' : 'Serie ' + number) + ' · ' + (isPeso ? 'kg' : 'reps'), detail: detail };
+            },
+            effortLabel: function() { return ex.rirMode ? 'RIR' : 'RPE'; },
+            effort: function() {
+              var effortCell = row.querySelector('button.lg-effort');
+              if (effortCell) effortCell.click();
+            }
+          });
+          if (!onKeypad) inp.onfocus = function() { this.select(); };
           // «Siguiente» del teclado: kg → reps → kg de la serie siguiente, sin cerrar el teclado.
           inp.enterKeyHint = 'next';
           inp.onkeydown = function(event) {
