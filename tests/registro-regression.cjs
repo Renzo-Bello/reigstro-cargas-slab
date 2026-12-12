@@ -164,7 +164,21 @@ test('each catalog exercise has a unique local photo and at least one primary mu
     assert.ok(fs.existsSync(path.join(__dirname, '..', photo)), photo);
     photos.add(photo);
   }
-  assert.equal(photos.size, 80);
+  assert.equal(photos.size, 81);
+});
+
+test('Step Up uses the same catalog entry for spelling variants in assigned routines', () => {
+  const datalist = { replaceChildren(...options) { this.options = options; } };
+  const c = vm.createContext({window: {}, document: {getElementById: () => datalist, createElement: element}});
+  vm.runInContext(section('  function replacementKey(', '  function getExerciseReplacements(') +
+    section('  var EXERCISE_DB = [', '  function searchExerciseDB(') +
+    section('  function findExercise(', '  function exerciseMuscles('), c);
+  const stepUp = c.findExercise('Step Up');
+  assert.ok(datalist.options.some(option => option.value === stepUp.nombre));
+  assert.equal(c.findExercise('STEP-UP'), stepUp);
+  assert.equal(c.findExercise('step‑up'), stepUp);
+  assert.equal(c.findExercise('stepup'), stepUp);
+  assert.ok(c.getTecnicaInfo(stepUp.nombre).tips.some(tip => tip.includes('por lado')));
 });
 
 test('previous loads come from the nearest earlier day with recorded values', () => {

@@ -1,6 +1,6 @@
 /* Ficha del ejercicio en dos pestañas.
    Resumen: foto, video y las marcas del cliente (mejor peso, 1RM estimado, repeticiones, progreso).
-   Guía: técnica, errores frecuentes, músculos trabajados (sobre la figura anatómica de la app) y equipamiento. */
+   Guía: técnica, errores frecuentes, mapas de los músculos trabajados y equipamiento. */
 (function (root) {
   'use strict';
 
@@ -96,47 +96,70 @@
     return set.reps + (set.reps === 1 ? ' rep' : ' reps');
   }
 
-  /* ── Músculos: cada zona usa una figura del atlas anatómico (1200 × 600, 4 × 2 figuras de 300 px)
-     recortada y ampliada. Cuando una zona no tiene figura propia, se marca
-     sobre una figura sin esa zona resaltada. ── */
-  var ART_RATIO = 0.75;
-  // Vientre muscular: dos puntas y ancho máximo `half` (coordenadas de la figura, 300 × 300).
-  function spindle(cx, top, bottom, half, bend) {
-    var c = half / 0.75, h = bottom - top;
-    return 'M' + cx + ' ' + top + 'C' + (cx + c) + ' ' + (top + h * 0.2) + ' ' + (cx + c + bend) + ' ' + (bottom - h * 0.3) + ' ' + (cx + bend) + ' ' + bottom +
-      'C' + (cx - c + bend) + ' ' + (bottom - h * 0.3) + ' ' + (cx - c) + ' ' + (top + h * 0.2) + ' ' + cx + ' ' + top + 'Z';
-  }
-  // La misma forma al otro lado del cuerpo, centrado en x = 150.
-  function both(make) { return [make(1), make(-1)]; }
-  var side = function (sign, x) { return 150 + sign * (x - 150); };
-  var REGIONS = {
-    espalda:    { tile: [0, 0], crop: [150, 78, 135], posterior: true },
-    pecho:      { tile: [1, 0], crop: [150, 66, 115] },
-    cuadriceps: { tile: [2, 0], crop: [150, 168, 125] },
-    gluteos:    { tile: [3, 0], crop: [150, 132, 105], posterior: true },
-    triceps:    { tile: [0, 1], crop: [150, 84, 140], posterior: true },
-    biceps:     { tile: [1, 1], crop: [150, 84, 140] },
-    hombros:    { tile: [2, 1], crop: [150, 62, 135] },
-    abdomen:    { tile: [3, 1], crop: [150, 98, 115] },
-    // La región posterior del deltoides se ve desde atrás, por encima del tríceps.
-    'hombros-posteriores': { tile: [3, 0], crop: [150, 65, 118], posterior: true, marks: both(function (s) {
-      var x = function (value) { return side(s, value); };
-      return 'M' + x(130) + ' 46C' + x(121) + ' 46 ' + x(114) + ' 49 ' + x(111) + ' 56C' + x(108) + ' 61 ' + x(109) + ' 67 ' + x(112) + ' 72C' + x(119) + ' 68 ' + x(126) + ' 58 ' + x(130) + ' 46Z';
-    }) },
-    // Isquiotibiales: bíceps femoral (afuera) y semitendinoso/semimembranoso (adentro), vista posterior.
-    isquios:    { tile: [0, 1], crop: [150, 172, 100], posterior: true, marks: [].concat(
-      both(function (s) { return spindle(side(s, 124.5), 148, 196, 5.6, -s); }),
-      both(function (s) { return spindle(side(s, 135), 146, 194, 5.2, s); })) },
-    // Gemelos: cabeza lateral (más alta) y medial (más baja), vista posterior.
-    pantorrillas: { tile: [0, 1], crop: [150, 224, 95], posterior: true, marks: [].concat(
-      both(function (s) { return spindle(side(s, 119.5), 203, 238, 4.4, 0); }),
-      both(function (s) { return spindle(side(s, 128.5), 205, 244, 5.2, 0); })) },
-    // Aductores: abanico en la cara interna del muslo, vista frontal.
-    aductores:  { tile: [1, 0], crop: [150, 166, 90], marks: both(function (s) {
-      var x = function (value) { return side(s, value); };
-      return 'M' + x(148) + ' 144C' + x(149) + ' 160 ' + x(146) + ' 178 ' + x(142) + ' 190C' + x(138) + ' 178 ' + x(135) + ' 162 ' + x(137) + ' 148Q' + x(142) + ' 142 ' + x(148) + ' 144Z';
-    }) },
+  /* Contornos en las coordenadas originales de las ilustraciones frontal (887 × 1774) y posterior (1024 × 1536). */
+  var FRONT = 'frontal';
+  var BACK = 'posterior';
+  var UPPER = 'upper';
+  var LOWER = 'lower';
+  var ANATOMY_REGIONS = {
+    pecho: { side: FRONT, area: UPPER, path: 'M431 325 C409 309 368 299 335 300 C320 322 305 365 274 403 C288 428 315 459 342 466 C371 477 407 461 429 443 C435 421 437 354 431 325 Z' },
+    'pecho-clavicular': { side: FRONT, area: UPPER, path: 'M430 325 C409 311 370 299 335 301 C322 317 308 347 295 371 C334 349 391 338 433 352 Z' },
+    hombros: { side: FRONT, area: UPPER, path: 'M334 303 C307 287 261 299 230 323 C201 351 185 391 200 456 C209 484 225 449 243 427 C274 404 296 373 311 339 Z' },
+    'deltoides-anterior': { side: FRONT, area: UPPER, path: 'M331 306 C302 297 276 314 256 342 C235 373 226 413 221 450 C250 416 278 395 303 358 C316 339 325 321 331 306 Z' },
+    'deltoides-lateral': { side: FRONT, area: UPPER, path: 'M281 306 C246 303 217 330 203 365 C190 396 193 446 210 466 C220 461 225 444 228 425 C231 376 252 332 281 306 Z' },
+    biceps: { side: FRONT, area: UPPER, path: 'M269 414 C258 411 233 435 215 473 C199 502 190 554 208 598 C219 610 236 581 244 560 C268 519 281 458 269 414 Z' },
+    braquial: { side: FRONT, area: UPPER, path: 'M271 475 C269 516 248 562 226 590 L222 614 C243 611 256 585 265 558 C273 530 279 501 271 475 Z' },
+    antebrazo: { side: FRONT, area: UPPER, path: 'M186 570 C177 613 149 628 137 664 C128 700 128 735 117 769 C143 742 169 697 180 660 C193 628 199 601 186 570 Z' },
+    abdomen: { side: FRONT, area: UPPER, path: 'M435 462 C420 451 392 449 381 463 C369 477 373 524 373 555 C370 607 373 674 385 726 C397 763 421 797 436 809 L435 462 Z' },
+    oblicuos: { side: FRONT, area: UPPER, path: 'M304 527 C316 542 350 556 362 579 C367 630 366 684 388 745 C354 720 312 706 302 670 C295 646 312 612 306 581 C299 557 294 542 304 527 Z' },
+    serrato: { side: FRONT, area: UPPER, path: 'M297 440 C308 454 329 462 342 471 L324 485 L344 491 L329 506 L352 518 L338 541 C315 531 304 517 299 494 C295 470 296 451 297 440 Z' },
+    cuadriceps: { side: FRONT, area: LOWER, path: 'M329 743 C303 786 288 827 274 877 C258 944 262 1016 289 1079 C297 1096 305 1108 317 1115 C333 1093 341 1045 344 1024 C358 1054 365 1118 379 1144 C407 1127 418 1052 418 1004 C416 940 381 833 329 743 Z' },
+    'flexores-cadera': { side: FRONT, area: LOWER, path: 'M323 705 C343 716 363 737 381 765 C400 792 423 800 433 814 C421 815 408 820 399 825 C379 800 367 777 354 756 C343 736 325 722 323 705 Z' },
+    tensor: { side: FRONT, area: LOWER, path: 'M299 709 C310 703 319 710 320 723 C314 751 300 778 289 802 C281 785 284 753 299 709 Z' },
+    aductores: { side: FRONT, area: LOWER, path: 'M388 772 C408 780 426 804 432 834 C445 898 437 961 416 1033 C409 998 408 974 396 941 C379 891 365 835 361 792 C369 794 378 780 388 772 Z' },
+    'hombros-posteriores': { side: BACK, area: UPPER, path: 'M410 283 C387 255 353 248 329 264 C292 289 283 333 297 371 C311 359 328 346 347 323 C367 304 391 294 410 283 Z' },
+    rotadores: { side: BACK, area: UPPER, path: 'M414 286 C395 294 373 308 354 329 C366 350 391 361 430 367 C444 345 435 306 414 286 Z' },
+    romboides: { side: BACK, area: UPPER, path: 'M493 258 C466 256 439 266 413 280 C424 298 437 317 451 326 C468 310 484 297 497 287 Z' },
+    'trapecio-superior': { side: BACK, area: UPPER, path: 'M504 151 C489 188 453 207 421 220 C397 233 385 241 373 253 C416 247 447 259 480 259 C497 245 500 203 504 151 Z' },
+    'trapecio-medio': { side: BACK, area: UPPER, path: 'M501 243 C486 241 459 245 424 260 C455 266 480 282 498 303 Z' },
+    'trapecio-inferior': { side: BACK, area: UPPER, path: 'M498 298 C480 289 456 275 433 278 C437 319 457 359 482 404 C491 425 500 449 506 473 C507 427 502 350 498 298 Z' },
+    espalda: { side: BACK, area: UPPER, path: 'M456 370 C430 383 389 390 370 379 C364 417 382 449 402 478 C421 506 445 536 459 565 C470 582 485 590 501 595 C483 559 482 532 493 492 C494 474 483 453 473 433 C465 416 461 392 456 370 Z' },
+    'redondo-mayor': { side: BACK, area: UPPER, path: 'M355 339 C383 338 403 354 414 368 L436 371 C416 387 387 389 375 382 C366 373 357 355 355 339 Z' },
+    erectores: { side: BACK, area: UPPER, path: 'M502 435 C492 463 483 496 478 531 C472 570 482 608 501 630 C499 597 498 564 504 534 Z' },
+    triceps: { side: BACK, area: UPPER, path: 'M351 345 C332 348 305 373 293 398 C283 421 280 458 287 483 C295 484 304 463 311 441 C314 461 317 486 327 493 C350 476 365 445 368 412 C370 384 361 363 351 345 Z' },
+    gluteos: { side: BACK, area: LOWER, path: 'M505 690 C495 642 475 614 447 601 C420 581 389 601 373 631 C351 674 354 725 368 777 C382 791 405 780 433 781 C478 783 503 753 505 726 Z' },
+    'gluteos-laterales': { side: BACK, area: LOWER, path: 'M400 564 C417 556 447 570 465 588 C449 592 431 588 416 593 C391 604 384 623 373 642 C366 613 378 580 400 564 Z' },
+    isquios: { side: BACK, area: LOWER, path: 'M366 796 C388 779 415 784 437 782 C462 781 481 768 501 756 C507 793 496 849 483 890 C470 939 466 973 453 1026 C443 1050 430 1063 422 1064 C411 1039 413 1006 403 970 C391 1000 380 1018 375 1036 C369 1003 380 984 376 953 C364 911 348 856 352 826 C354 813 358 803 366 796 Z' },
+    pantorrillas: { side: BACK, area: LOWER, path: 'M390 1023 C374 1055 354 1103 353 1148 C351 1185 365 1224 385 1236 C407 1230 411 1210 414 1190 C420 1213 433 1234 443 1222 C459 1205 469 1174 468 1146 C466 1098 451 1060 440 1044 C430 1053 420 1083 416 1112 C411 1071 405 1043 390 1023 Z' },
+    soleo: { side: BACK, area: LOWER, path: 'M355 1168 C351 1202 359 1251 377 1293 C389 1320 395 1358 405 1361 C398 1300 397 1262 385 1237 C368 1226 358 1196 355 1168 Z' },
   };
+
+  var ANATOMY_ALIASES = [
+    [/pectoral.*clavicular/, 'pecho-clavicular'],
+    [/deltoides anterior/, 'deltoides-anterior'],
+    [/deltoides lateral|supraespinoso/, 'deltoides-lateral'],
+    [/rotadores/, 'rotadores'],
+    [/braquiorradial|antebrazo/, 'antebrazo'],
+    [/^braquial$/, 'braquial'],
+    [/serrato/, 'serrato'],
+    [/oblicuo|transverso/, 'oblicuos'],
+    [/flexores de cadera/, 'flexores-cadera'],
+    [/tensor de la fascia/, 'tensor'],
+    [/romboides/, 'romboides'],
+    [/trapecio superior/, 'trapecio-superior'],
+    [/trapecio inferior/, 'trapecio-inferior'],
+    [/trapecio/, 'trapecio-medio'],
+    [/redondo/, 'redondo-mayor'],
+    [/erectores|lumbar/, 'erectores'],
+    [/gluteo (medio|menor)/, 'gluteos-laterales'],
+    [/soleo/, 'soleo'],
+  ];
+  function anatomyRegion(muscle) {
+    var name = fold(muscle);
+    var match = ANATOMY_ALIASES.find(function (item) { return item[0].test(name); });
+    return match ? match[1] : regionFor(muscle);
+  }
+
   var REGION_RULES = [
     [/isquio|femoral/, 'isquios'],
     [/gastrocnemio|soleo|pantorrill|gemelo/, 'pantorrillas'],
@@ -178,41 +201,101 @@
     return cards.sort(function (a, b) { return b.primary - a.primary; });
   }
 
-  var artId = 0;
-  function muscleArt(region) {
-    var spec = REGIONS[region];
-    var art = svgEl('svg', { class: 'exd-muscle-art', focusable: 'false', preserveAspectRatio: 'xMidYMid slice' });
-    if (!spec || !root.SLAB_MUSCLE_ATLAS) {
-      art.setAttribute('aria-hidden', 'true');
-      art.setAttribute('viewBox', '0 0 40 30');
-      art.appendChild(svgEl('circle', { cx: 20, cy: 15, r: 7, class: 'exd-muscle-dot' }));
-      return art;
-    }
-    art.setAttribute('role', 'img');
-    art.setAttribute('aria-label', 'Ilustración anatómica, vista ' + (spec.posterior ? 'posterior' : 'frontal'));
-    var x0 = spec.tile[0] * 300, y0 = spec.tile[1] * 300;
-    var width = spec.crop[2], height = width * ART_RATIO;
-    art.setAttribute('viewBox', [x0 + spec.crop[0] - width / 2, y0 + spec.crop[1] - height / 2, width, height].join(' '));
-    var image = svgEl('image', { width: 1200, height: 600, preserveAspectRatio: 'none', href: root.SLAB_MUSCLE_ATLAS });
-    art.appendChild(image);
-    if (spec.marks) {
-      var id = 'exd-mark-' + (++artId);
-      var defs = svgEl('defs');
-      var gradient = svgEl('radialGradient', { id: id + '-fill', cx: '40%', cy: '35%', r: '75%' });
-      gradient.appendChild(svgEl('stop', { offset: '0%', 'stop-color': '#F8CB6A' }));
-      gradient.appendChild(svgEl('stop', { offset: '60%', 'stop-color': '#E4A53B' }));
-      gradient.appendChild(svgEl('stop', { offset: '100%', 'stop-color': '#B5781E' }));
-      var blur = svgEl('filter', { id: id + '-soft', x: '-20%', y: '-20%', width: '140%', height: '140%' });
-      blur.appendChild(svgEl('feGaussianBlur', { stdDeviation: '0.35' }));
-      defs.append(gradient, blur);
-      art.appendChild(defs);
-      var group = svgEl('g', { transform: 'translate(' + x0 + ' ' + y0 + ')', filter: 'url(#' + id + '-soft)' });
-      spec.marks.forEach(function (d) {
-        group.appendChild(svgEl('path', { d: d, fill: 'url(#' + id + '-fill)', class: 'exd-muscle-mark' }));
+  var ANATOMY_VIEWS = [
+    {
+      side: FRONT, title: 'Vista frontal', source: 'assets/anatomy/musculatura-frontal.webp',
+      width: 887, height: 1774, axis: 886,
+      frames: { full: [0, 0, 887, 1774], upper: [93, 220, 700, 600], lower: [89, 680, 710, 945] },
+    },
+    {
+      side: BACK, title: 'Vista posterior', source: 'assets/anatomy/musculatura-posterior.webp',
+      width: 1024, height: 1536, axis: 1020,
+      frames: { full: [126, 0, 768, 1536], upper: [194, 166, 634, 544], lower: [187, 535, 646, 860] },
+    },
+  ];
+
+  function anatomyViews(groups) {
+    var views = [];
+    (groups || []).slice(0, 2).forEach(function (labels, role) {
+      (labels || []).forEach(function (label) {
+        var region = anatomyRegion(label);
+        var spec = ANATOMY_REGIONS[region];
+        var side = spec && spec.side;
+        var view = views.find(function (item) { return item.side === side; });
+        if (!view) {
+          view = { side: side, major: [], minor: [], marks: new Map() };
+          views.push(view);
+        }
+        var names = role === 0 ? view.major : view.minor;
+        if (!view.major.includes(label) && !names.includes(label)) names.push(label);
+        if (spec && !view.marks.has(region)) view.marks.set(region, role);
       });
-      art.appendChild(group);
-    }
-    return art;
+    });
+    return views;
+  }
+
+  function anatomyFrame(views) {
+    var areas = new Set();
+    views.forEach(function (view) {
+      view.marks.forEach(function (role, region) { areas.add(ANATOMY_REGIONS[region].area); });
+    });
+    return areas.size === 1 ? areas.values().next().value : 'full';
+  }
+
+  function anatomyCaption(view, type) {
+    var caption = el(type, 'exd-anatomy-caption');
+    [[view.major, 'Principal', 'is-major'], [view.minor, 'Apoyo', 'is-minor']].forEach(function (item) {
+      if (!item[0].length) return;
+      var row = el('div', 'exd-muscle-role ' + item[2]);
+      row.append(el('strong', 'exd-muscle-role-label', item[1]), el('p', null, item[0].join(' · ')));
+      caption.appendChild(row);
+    });
+    return caption;
+  }
+
+  function anatomyFigure(atlas, view, frame) {
+    var figure = el('figure', 'exd-muscle-card exd-anatomy-view');
+    figure.appendChild(el('h4', 'exd-orientation', atlas.title));
+    var art = svgEl('svg', {
+      class: 'exd-muscle-art', viewBox: frame.join(' '), width: frame[2], height: frame[3],
+      role: 'img', 'aria-label': 'Músculos señalados en ' + atlas.title.toLowerCase(), focusable: 'false',
+    });
+    var source = svgEl('image', { width: atlas.width, height: atlas.height, preserveAspectRatio: 'none' });
+    source.addEventListener('error', function () { art.remove(); }, { once: true });
+    source.setAttribute('href', atlas.source);
+    art.appendChild(source);
+    // Si se comparte parte del contorno, el foco principal queda delante del de apoyo.
+    [1, 0].forEach(function (role) {
+      view.marks.forEach(function (weight, region) {
+        if (weight !== role) return;
+        var shape = svgEl('g', { class: 'exd-muscle-mark ' + (role === 0 ? 'is-major' : 'is-minor'), 'data-region': region });
+        var path = ANATOMY_REGIONS[region].path;
+        shape.append(svgEl('path', { d: path }),
+          svgEl('path', { d: path, transform: 'translate(' + atlas.axis + ' 0) scale(-1 1)' }));
+        art.appendChild(shape);
+      });
+    });
+    var visual = el('div', 'exd-muscle-figure');
+    visual.appendChild(art);
+    figure.append(visual, anatomyCaption(view, 'figcaption'));
+    return figure;
+  }
+
+  function renderAnatomy(host, groups) {
+    var views = anatomyViews(groups);
+    if (!views.length) return;
+    var section = el('section', 'exd-section');
+    section.appendChild(el('h3', 'exd-title', 'Músculos trabajados'));
+    var grid = el('div', 'exd-muscle-views');
+    var frame = anatomyFrame(views);
+    ANATOMY_VIEWS.forEach(function (atlas) {
+      var view = views.find(function (item) { return item.side === atlas.side; });
+      if (view) grid.appendChild(anatomyFigure(atlas, view, atlas.frames[frame]));
+    });
+    section.appendChild(grid);
+    var uncharted = views.find(function (item) { return !item.side; });
+    if (uncharted) section.appendChild(anatomyCaption(uncharted, 'div'));
+    host.appendChild(section);
   }
 
   /* ── Equipamiento ── */
@@ -234,71 +317,107 @@
     colchoneta: '<rect x="6" y="24" width="38" height="9" rx="4.5"/><circle cx="48" cy="24" r="9"/><circle cx="48" cy="24" r="3.5"/>',
     cajon: '<rect x="16" y="12" width="32" height="24" rx="2"/><path d="M16 20h32"/>',
   };
-  var LABELS = {
-    barra: 'Barra y discos', mancuernas: 'Mancuernas', polea: 'Polea', maquina: 'Máquina', smith: 'Máquina Smith',
-    banco: 'Banco', 'banco-inclinado': 'Banco inclinado', dominadas: 'Barra de dominadas', paralelas: 'Paralelas',
-    liga: 'Banda elástica', corporal: 'Peso corporal', escalon: 'Escalón', rack: 'Rack', colchoneta: 'Colchoneta', cajon: 'Cajón',
-    'barra-baja': 'Barra baja en rack o Smith', 'dominadas-asistidas': 'Máquina de dominadas asistidas',
+  var EQUIPMENT_TYPES = {
+    barra: { label: 'Barra y discos', photo: 'barra-y-discos' },
+    'barra-z': { label: 'Barra Z', photo: 'barra-z', icon: 'barra' },
+    'barra-landmine': { label: 'Barra T o landmine', photo: 'barra-landmine', icon: 'barra' },
+    mancuernas: { label: 'Mancuernas', photo: 'mancuernas' },
+    kettlebell: { label: 'Kettlebell', photo: 'kettlebell', icon: 'mancuernas' },
+    polea: { label: 'Polea', photo: 'estacion-de-poleas' },
+    'cuerda-polea': { label: 'Cuerda para polea', photo: 'cuerda-polea', icon: 'polea' },
+    'tobillera-polea': { label: 'Tobillera para polea', photo: 'tobillera-polea', icon: 'polea' },
+    maquina: { label: 'Máquina' },
+    smith: { label: 'Máquina Smith', photo: 'maquina-smith' },
+    banco: { label: 'Banco', photo: 'banco-ajustable' },
+    'banco-inclinado': { label: 'Banco inclinado', photo: 'banco-ajustable' },
+    'banco-con-soportes': { label: 'Banco con soportes', photo: 'banco-con-soportes', icon: 'banco' },
+    'banco-inclinado-con-soportes': { label: 'Banco inclinado con soportes', photo: 'banco-inclinado-con-soportes', icon: 'banco-inclinado' },
+    'banco-hiperextensiones': { label: 'Banco de hiperextensiones', photo: 'banco-hiperextensiones', icon: 'banco-inclinado' },
+    'banco-predicador': { label: 'Banco predicador', photo: 'banco-predicador', icon: 'banco-inclinado' },
+    dominadas: { label: 'Barra de dominadas', photo: 'barra-dominadas' },
+    paralelas: { label: 'Paralelas', photo: 'barras-paralelas' },
+    liga: { label: 'Banda elástica', photo: 'banda-elastica' },
+    'cinturon-lastre': { label: 'Cinturón de lastre', photo: 'cinturon-lastre', icon: 'liga' },
+    corporal: { label: 'Peso corporal' },
+    escalon: { label: 'Escalón', photo: 'escalon-gimnasio' },
+    rack: { label: 'Rack', photo: 'rack-gimnasio' },
+    colchoneta: { label: 'Colchoneta', photo: 'colchoneta' },
+    cajon: { label: 'Cajón', photo: 'cajon-gimnasio' },
+    'barra-baja': { label: 'Barra baja en rack o Smith', photo: 'barra-baja-gimnasio', icon: 'rack' },
+    'dominadas-asistidas': { label: 'Máquina de dominadas asistidas', photo: 'maquina-dominadas-asistidas' },
+    'maquina-hack': { label: 'Máquina hack', photo: 'maquina-hack' },
+    'maquina-pendular': { label: 'Máquina pendular', photo: 'maquina-pendular' },
+    'maquina-belt-squat': { label: 'Máquina belt squat', photo: 'maquina-belt-squat' },
+    'prensa-piernas': { label: 'Prensa de piernas', photo: 'prensa-piernas', icon: 'maquina' },
+    'maquina-extension-cuadriceps': { label: 'Máquina de extensión de cuádriceps', photo: 'maquina-extension-cuadriceps' },
+    'maquina-curl-femoral': { label: 'Máquina de curl femoral', photo: 'maquina-curl-femoral' },
+    'maquina-hip-thrust': { label: 'Máquina de hip thrust', photo: 'maquina-hip-thrust' },
+    'maquina-aductores-abductores': { label: 'Máquina de aductores y abductores', photo: 'maquina-aductores-abductores' },
+    'maquina-remo': { label: 'Máquina de remo', photo: 'maquina-remo' },
+    'maquina-peck-deck': { label: 'Máquina peck deck', photo: 'maquina-peck-deck' },
+    'maquina-press-pecho': { label: 'Máquina de press de pecho', photo: 'maquina-press-pecho' },
+    'maquina-press-hombros': { label: 'Máquina de press de hombros', photo: 'maquina-press-hombros' },
   };
-  var item = function (icon, label) { return [icon, label || LABELS[icon]]; };
+  var item = function (type, label) { return [type, label || EQUIPMENT_TYPES[type].label]; };
   var EQUIPMENT = {
     'sentadilla': [item('corporal')],
     'sentadilla bulgara': [item('mancuernas'), item('banco')],
     'sentadilla bulgara con barra': [item('barra'), item('banco')],
-    'sentadilla goblet': [item('mancuernas', 'Mancuerna o kettlebell')],
-    'sentadilla hack': [item('maquina', 'Máquina hack')],
-    'sentadilla pendular': [item('maquina', 'Máquina pendular')],
+    'sentadilla goblet': [item('mancuernas', 'Mancuerna (opción)'), item('kettlebell', 'Kettlebell (opción)')],
+    'sentadilla hack': [item('maquina-hack')],
+    'sentadilla pendular': [item('maquina-pendular')],
     'sentadilla con barra': [item('barra'), item('rack')],
-    'sentadilla belt squat': [item('maquina', 'Máquina belt squat')],
+    'sentadilla belt squat': [item('maquina-belt-squat')],
     'sentadilla en smith': [item('smith')],
     'sentadilla sumo en smith': [item('smith')],
     'sentadilla sumo con mancuerna': [item('mancuernas', 'Mancuerna')],
     'peso muerto': [item('barra')],
     'peso muerto rumano': [item('barra')],
-    'hiperextensiones': [item('banco', 'Banco de hiperextensiones')],
-    'prensa de piernas': [item('maquina', 'Prensa de piernas')],
-    'extension de cuadriceps': [item('maquina', 'Máquina de extensión de cuádriceps')],
-    'curl femoral': [item('maquina', 'Máquina de curl femoral')],
+    'hiperextensiones': [item('banco-hiperextensiones')],
+    'prensa de piernas': [item('prensa-piernas')],
+    'extension de cuadriceps': [item('maquina-extension-cuadriceps')],
+    'curl femoral': [item('maquina-curl-femoral')],
     'zancadas': [item('mancuernas')],
-    'hip thrust en maquina': [item('maquina', 'Máquina de hip thrust')],
+    'step up': [item('escalon', 'Escalón de gimnasio o cajón bajo')],
+    'hip thrust en maquina': [item('maquina-hip-thrust')],
     'hip thrust en barra': [item('barra'), item('banco')],
     'elevacion de talones': [item('mancuernas'), item('escalon')],
     'elevacion de piernas en barra': [item('dominadas')],
     'elevacion de piernas en fonderas': [item('paralelas', 'Fonderas o paralelas')],
-    'aductor': [item('maquina', 'Máquina de aductores')],
-    'abductor': [item('maquina', 'Máquina de abductores')],
+    'aductor': [item('maquina-aductores-abductores', 'Máquina de aductores')],
+    'abductor': [item('maquina-aductores-abductores', 'Máquina de abductores')],
     'dominadas': [item('dominadas')],
     'dominadas supinas': [item('dominadas')],
     'mantencion isometrica de dominadas': [item('dominadas')],
     'dominadas australianas': [item('barra-baja')],
     'mantencion isometrica de dominadas australianas': [item('barra-baja')],
     'negativa de dominadas asistida': [item('dominadas-asistidas')],
-    'dominadas contra liga': [item('dominadas'), item('liga', 'Banda elástica y cinturón')],
-    'dominadas pin': [item('rack', 'Rack con barra'), item('cajon')],
+    'dominadas contra liga': [item('dominadas'), item('liga'), item('cinturon-lastre')],
+    'dominadas pin': [item('rack'), item('barra', 'Barra recta'), item('cajon')],
     'muscle up': [item('dominadas')],
     'jalon al pecho': [item('polea', 'Polea alta')],
     'jalon al pecho unilateral': [item('polea', 'Polea alta')],
     'jalon al pecho agarre supino': [item('polea', 'Polea alta')],
     'remo con barra': [item('barra')],
     'remo con mancuerna': [item('mancuernas', 'Mancuerna'), item('banco')],
-    'remo en maquina': [item('maquina', 'Máquina de remo')],
-    'remo unilateral en maquina': [item('maquina', 'Máquina de remo')],
-    'remo t': [item('barra', 'Barra T o landmine')],
+    'remo en maquina': [item('maquina-remo')],
+    'remo unilateral en maquina': [item('maquina-remo')],
+    'remo t': [item('barra-landmine')],
     'pull over': [item('polea', 'Polea alta')],
-    'face pull': [item('polea', 'Polea con cuerda')],
-    'peck deck': [item('maquina', 'Máquina peck deck')],
-    'press pecho en maquina': [item('maquina', 'Máquina de press de pecho')],
+    'face pull': [item('polea'), item('cuerda-polea')],
+    'peck deck': [item('maquina-peck-deck')],
+    'press pecho en maquina': [item('maquina-press-pecho')],
     'press inclinado en smith': [item('smith'), item('banco-inclinado')],
     'cruce de poleas': [item('polea', 'Poleas')],
-    'press banca': [item('barra'), item('banco', 'Banco con soportes')],
+    'press banca': [item('barra'), item('banco-con-soportes')],
     'press banca con mancuernas': [item('mancuernas'), item('banco')],
-    'press banca inclinado': [item('barra'), item('banco-inclinado')],
+    'press banca inclinado': [item('barra'), item('banco-inclinado-con-soportes')],
     'press banca inclinado con mancuernas': [item('mancuernas'), item('banco-inclinado')],
     'aperturas pecho': [item('mancuernas'), item('banco')],
     'fondos': [item('paralelas')],
     'fondos en paralelas': [item('paralelas')],
     'press militar': [item('barra'), item('rack')],
-    'press militar en maquina': [item('maquina', 'Máquina de press de hombros')],
+    'press militar en maquina': [item('maquina-press-hombros')],
     'press militar unilateral': [item('mancuernas', 'Mancuerna'), item('banco', 'Banco con respaldo')],
     'press militar con mancuernas': [item('mancuernas'), item('banco', 'Banco con respaldo')],
     'vuelos laterales en polea': [item('polea', 'Polea baja')],
@@ -307,16 +426,16 @@
     'curl martillo': [item('mancuernas')],
     'curl biceps banco inclinado': [item('mancuernas'), item('banco-inclinado')],
     'curl biceps en barra': [item('barra', 'Barra')],
-    'curl biceps predicador': [item('banco', 'Banco predicador'), item('barra', 'Barra Z')],
+    'curl biceps predicador': [item('banco-predicador'), item('barra-z')],
     'curl biceps bayesian': [item('polea', 'Polea baja')],
     'extension triceps': [item('polea', 'Polea alta')],
     'jm press': [item('barra'), item('banco')],
-    'katana de triceps': [item('polea', 'Polea con cuerda')],
-    'press frances': [item('barra', 'Barra Z'), item('banco')],
-    'patada de gluteo': [item('polea', 'Polea baja con tobillera')],
+    'katana de triceps': [item('polea'), item('cuerda-polea')],
+    'press frances': [item('barra-z'), item('banco')],
+    'patada de gluteo': [item('polea', 'Polea baja'), item('tobillera-polea')],
     'plancha': [item('corporal'), item('colchoneta')],
     'crunch abdominal con mancuerna': [item('mancuernas', 'Mancuerna'), item('colchoneta')],
-    'crunch abdominal en polea': [item('polea', 'Polea con cuerda')],
+    'crunch abdominal en polea': [item('polea'), item('cuerda-polea')],
     'flexiones': [item('corporal')],
     'burpees': [item('corporal')],
     'remo con banda elastica': [item('liga')],
@@ -329,53 +448,47 @@
   ];
   // Sin dato propio, se deduce del nombre; si el nombre no lo dice, no se adivina.
   function equipmentFor(name) {
-    var key = fold(name);
-    if (EQUIPMENT[key]) return EQUIPMENT[key];
+    var key = fold(name).replace(/-/g, ' ');
+    if (Object.hasOwn(EQUIPMENT, key)) return EQUIPMENT[key];
     var found = [];
     EQUIPMENT_RULES.forEach(function (rule) {
       if (rule[0].test(key) && !found.some(function (entry) { return entry[0] === rule[1]; })) found.push(item(rule[1]));
     });
     return found.slice(0, 2);
   }
-  function equipmentIcon(icon) {
+  function equipmentIcon(type) {
     var art = svgEl('svg', { viewBox: '0 0 64 40', class: 'exd-equipment-icon', 'aria-hidden': 'true', focusable: 'false' });
-    art.innerHTML = ICONS[icon === 'barra-baja' ? 'rack' : icon] || ICONS.corporal;
+    var icon = EQUIPMENT_TYPES[type].icon || type;
+    art.innerHTML = ICONS[icon] || (type.startsWith('maquina-') ? ICONS.maquina : ICONS.corporal);
     return art;
   }
 
-  var EQUIPMENT_PHOTOS = {
-    'barra-baja': ['barra-baja-gimnasio', 'Barra a baja altura, fijada al rack'],
-    'dominadas-asistidas': ['maquina-dominadas-asistidas', 'Máquina con agarres altos, apoyo para las rodillas y contrapeso'],
-    barra: ['barra-y-discos', 'Barra recta con discos'],
-    mancuernas: ['mancuernas', 'Par de mancuernas'],
-    polea: ['estacion-de-poleas', 'Estación de poleas con torre de pesas'],
-    smith: ['maquina-smith', 'Barra de la máquina Smith sobre guías verticales'],
-    banco: ['banco-ajustable', 'Banco con respaldo ajustable'],
-    'banco-inclinado': ['banco-ajustable', 'Banco con el respaldo inclinado'],
-  };
+  function equipmentPhotoPath(type) {
+    var photo = EQUIPMENT_TYPES[type]?.photo;
+    return photo ? 'assets/equipment/' + photo + '.webp' : '';
+  }
 
   function equipmentCard(entry) {
     var card = el('figure', 'exd-equipment-card');
     var frame = el('div', 'exd-equipment-art');
-    var icon = entry[0], label = entry[1];
-    frame.appendChild(equipmentIcon(icon));
+    var type = entry[0], label = entry[1];
+    frame.appendChild(equipmentIcon(type));
     card.append(frame, el('figcaption', null, label));
-    // La foto se usa si corresponde al tipo de barra o banco indicado en la ficha.
-    if ((icon === 'barra' && label !== LABELS.barra && label !== 'Barra') ||
-        (icon === 'banco' && label !== LABELS.banco && label !== 'Banco con respaldo')) return card;
-    var photo = EQUIPMENT_PHOTOS[icon];
+    var photo = equipmentPhotoPath(type);
     if (photo) {
       var image = el('img', 'exd-equipment-photo');
-      image.alt = photo[1];
+      image.alt = '';
       image.loading = 'lazy';
       image.decoding = 'async';
+      image.style.visibility = 'hidden';
+      image.addEventListener('load', function () { image.style.removeProperty('visibility'); }, { once: true });
       image.addEventListener('error', function () {
         image.remove();
         card.classList.remove('has-photo');
       }, { once: true });
       card.classList.add('has-photo');
       frame.appendChild(image);
-      image.src = 'assets/equipment/' + photo[0] + '.webp';
+      image.src = photo;
     }
     return card;
   }
@@ -513,31 +626,7 @@
       mistakes.appendChild(list);
       host.appendChild(mistakes);
     }
-    var cards = muscleCards(options.muscles);
-    if (cards.length) {
-      var muscles = el('section', 'exd-section');
-      muscles.appendChild(el('h3', 'exd-title', 'Músculos trabajados'));
-      var grid = el('div', 'exd-cards');
-      cards.forEach(function (card) {
-        var figure = el('figure', 'exd-muscle-card' + (card.primary ? ' primary' : ''));
-        var art = el('div', 'exd-muscle-figure');
-        art.appendChild(muscleArt(card.region));
-        var region = REGIONS[card.region];
-        if (region && root.SLAB_MUSCLE_ATLAS) {
-          var orientation = el('span', 'exd-orientation', region.posterior ? 'Vista posterior' : 'Vista frontal');
-          orientation.setAttribute('aria-hidden', 'true');
-          art.appendChild(orientation);
-        }
-        var caption = el('figcaption');
-        caption.append(el('strong', null, card.muscles.join(' · ')),
-          el('span', 'exd-role', card.primary ? 'Foco principal' : 'Foco secundario'));
-        if (card.support.length) caption.appendChild(el('span', 'exd-also', 'También de apoyo: ' + card.support.join(', ').toLowerCase()));
-        figure.append(art, caption);
-        grid.appendChild(figure);
-      });
-      muscles.appendChild(grid);
-      host.appendChild(muscles);
-    }
+    renderAnatomy(host, options.muscles);
     var equipment = equipmentFor(options.name);
     if (equipment.length) {
       var gear = el('section', 'exd-section');
@@ -553,7 +642,7 @@
   }
 
   root.SLABExerciseDetail = {
-    history: history, stats: stats, muscleCards: muscleCards, regionFor: regionFor, equipmentFor: equipmentFor,
+    history: history, stats: stats, muscleCards: muscleCards, regionFor: regionFor, equipmentFor: equipmentFor, equipmentPhotoPath: equipmentPhotoPath,
     renderSummary: renderSummary, renderGuide: renderGuide,
   };
 })(typeof window !== 'undefined' ? window : globalThis);

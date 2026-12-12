@@ -19,7 +19,7 @@ const inlineAssets = Object.fromEntries(await Promise.all(localFiles.map(async k
 ])));
 
 const mediaFiles = ['favicon-32.png', 'favicon.png', 'og-image.png'];
-for (const photoFolder of ['assets/exercise-photos/', 'assets/equipment/']) {
+for (const photoFolder of ['assets/exercise-photos/', 'assets/equipment/', 'assets/anatomy/']) {
   for (const entry of await readdir(new URL(photoFolder, root), { withFileTypes: true })) {
     if (entry.isFile() && entry.name.endsWith('.webp')) mediaFiles.push(photoFolder + entry.name);
   }

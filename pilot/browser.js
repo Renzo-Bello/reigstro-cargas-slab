@@ -1969,7 +1969,7 @@
 
   /* ── Tipo de día y ejercicios sugeridos del catálogo ── */
   const plainText = text => String(text || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().trim();
-  const legFront = new Set(['squat', 'splitSquat', 'sumoSquat', 'legExtension', 'hipAdduction', 'calfRaise']);
+  const legFront = new Set(['squat', 'splitSquat', 'stepUp', 'sumoSquat', 'legExtension', 'hipAdduction', 'calfRaise']);
   const legBack = new Set(['deadlift', 'romanianDeadlift', 'backExtension', 'legCurl', 'hipThrust', 'kickback', 'hipAbduction']);
   const upperGroups = ['Espalda', 'Bíceps', 'Pecho', 'Tríceps', 'Hombros'];
   const dayTypes = {

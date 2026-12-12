@@ -94,14 +94,35 @@ test('equipment comes from the exercise and is never guessed when the name says 
   assert.deepEqual(labels('Mantención isométrica de dominadas australianas'), ['Barra baja en rack o Smith']);
   assert.deepEqual(labels('Negativa de dominadas asistida'), ['Máquina de dominadas asistidas']);
   assert.deepEqual(labels('Press banca'), ['Barra y discos', 'Banco con soportes']);
+  assert.deepEqual(labels('Press banca inclinado'), ['Barra y discos', 'Banco inclinado con soportes']);
   assert.deepEqual(labels('Sentadilla'), ['Peso corporal']);
   assert.deepEqual(labels('Elevación de talones'), ['Mancuernas', 'Escalón']);
+  assert.deepEqual(labels('Step Up'), ['Escalón de gimnasio o cajón bajo']);
+  assert.deepEqual(labels('Step-up'), labels('Step Up'));
   assert.deepEqual(labels('Remo en polea baja'), ['Polea']);
+  assert.deepEqual(labels('Patada de glúteo'), ['Polea baja', 'Tobillera para polea']);
   assert.deepEqual(labels('Movilidad de cadera'), []);
-  // Todos los ejercicios de la biblioteca tienen su equipamiento.
+  assert.deepEqual(labels('constructor'), []);
+});
+
+test('every physical piece of equipment used by the catalog has its own image', () => {
+  const D = load();
   const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
   const start = html.indexOf('  var EXERCISE_DB = [');
   const names = [...html.slice(start, html.indexOf('  // Casa: ejercicios', start)).matchAll(/nombre: '([^']+)'/g)].map(m => m[1]);
-  assert.ok(names.length > 60);
+  assert.ok(names.length >= 81);
+  assert.ok(names.includes('Step Up'));
   assert.deepEqual(names.filter(name => !D.equipmentFor(name).length), []);
+  const equipment = new Set(names.flatMap(name => D.equipmentFor(name).map(entry => entry[0])));
+  equipment.delete('corporal');
+  const photos = [...equipment].map(type => ({ type, file: D.equipmentPhotoPath(type) }));
+  assert.deepEqual(photos.filter(photo => !photo.file || !fs.existsSync(path.join(root, photo.file))), []);
+  for (const file of new Set(photos.map(photo => photo.file))) {
+    const encoded = fs.readFileSync(path.join(root, file));
+    assert.equal(encoded.toString('ascii', 0, 4), 'RIFF', file);
+    assert.equal(encoded.toString('ascii', 8, 12), 'WEBP', file);
+  }
+  const photoFor = (name, label) => D.equipmentPhotoPath(D.equipmentFor(name).find(entry => entry[1] === label)?.[0]);
+  assert.equal(photoFor('Press banca', 'Banco con soportes'), 'assets/equipment/banco-con-soportes.webp');
+  assert.equal(photoFor('Step Up', 'Escalón de gimnasio o cajón bajo'), 'assets/equipment/escalon-gimnasio.webp');
 });

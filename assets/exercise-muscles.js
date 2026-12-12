@@ -2,6 +2,7 @@
 window.SLAB_EXERCISE_MUSCLES = {
   squat:              [['Cuádriceps', 'Glúteo mayor'], ['Aductores']],
   splitSquat:         [['Cuádriceps', 'Glúteo mayor'], ['Aductores', 'Glúteo medio']],
+  stepUp:             [['Cuádriceps', 'Glúteo mayor'], ['Isquiotibiales', 'Glúteo medio']],
   sumoSquat:          [['Cuádriceps', 'Glúteo mayor', 'Aductores'], ['Core']],
   deadlift:           [['Glúteo mayor', 'Cuádriceps', 'Isquiotibiales'], ['Erectores espinales', 'Trapecio']],
   romanianDeadlift:   [['Isquiotibiales', 'Glúteo mayor'], ['Erectores espinales']],

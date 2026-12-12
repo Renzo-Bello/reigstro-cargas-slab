@@ -3044,7 +3044,7 @@ nav.tabs button:focus-visible {outline:2px solid var(--gold);outline-offset:-3px
 <link rel="stylesheet" href="assets/menu.css?v=dinamica-1">
 <link rel="stylesheet" href="assets/effort.css?v=escala-1">
 <link rel="stylesheet" href="assets/registro.css?v=dias-4">
-<link rel="stylesheet" href="assets/exercise-detail.css?v=guias-1">
+<link rel="stylesheet" href="assets/exercise-detail.css?v=guias-2">
 </head>
 <body>
 <main id="pilot-auth" aria-labelledby="pilot-auth-title">
@@ -3922,12 +3922,12 @@ nav.tabs button:focus-visible {outline:2px solid var(--gold);outline-offset:-3px
 </div>
 
 <script src="assets/muscle-atlas-data.js?v=20261125-atlas"></script>
-<script src="assets/exercise-muscles.js?v=guias-1"></script>
-<script src="assets/exercise-detail.js?v=guias-1"></script>
+<script src="assets/exercise-muscles.js?v=guias-2"></script>
+<script src="assets/exercise-detail.js?v=guias-2"></script>
 <script src="assets/registro-dia.js?v=dias-2"></script>
 <script src="pilot/rutina-excel.js?v=documento-1"></script>
 <script src="pilot/rutina-doc.js?v=documento-1"></script>
-<script src="pilot/browser.js?v=coach-1"></script>
+<script src="pilot/browser.js?v=catalogo-2"></script>
 <script>
   /* ── MODAL IMAGEN EJERCICIO ── */
   window.openExImg = function(imgUrl, nombre, musculo) {
@@ -4846,6 +4846,7 @@ nav.tabs button:focus-visible {outline:2px solid var(--gold);outline-offset:-3px
   ];
 
   EXERCISE_DB.push(
+    { nombre: 'Step Up', muscleProfile: 'stepUp', imageLocal: 'assets/exercise-photos/step-up.webp', musculo: 'Pierna' },
     { nombre: 'Flexiones', muscleProfile: 'pushUp', imageLocal: 'assets/exercise-photos/flexiones.webp', homeOnly: true, videoUrl: 'https://www.youtube.com/watch?v=WDIpL0pjun0', svg: '', musculo: 'Pecho' },
     { nombre: 'Burpees', muscleProfile: 'burpee', imageLocal: 'assets/exercise-photos/burpees.webp', homeOnly: true, videoUrl: 'https://www.youtube.com/watch?v=Bn6MuQ_DLN8', svg: '', musculo: 'Cuerpo completo' },
     { nombre: 'Remo con banda elástica', muscleProfile: 'row', imageLocal: 'assets/exercise-photos/remo-con-banda-elastica.webp', musculo: 'Espalda', homeOnly: true, videoUrl: 'https://www.youtube.com/watch?v=Y3H17rshgZE', svg: '' },
@@ -4858,7 +4859,7 @@ nav.tabs button:focus-visible {outline:2px solid var(--gold);outline-offset:-3px
   // Casa: ejercicios disponibles con mancuernas, bandas, barra y peso corporal.
   var HOME_EXERCISES = [
     'Flexiones', 'Burpees',
-    'Sentadilla', 'Sentadilla con barra', 'Sentadilla búlgara con barra', 'Sentadilla búlgara', 'Sentadilla goblet', 'Sentadilla sumo con mancuerna', 'Zancadas', 'Elevación de talones',
+    'Sentadilla', 'Sentadilla con barra', 'Sentadilla búlgara con barra', 'Sentadilla búlgara', 'Sentadilla goblet', 'Sentadilla sumo con mancuerna', 'Zancadas', 'Step Up', 'Elevación de talones',
     'Peso muerto', 'Peso muerto rumano', 'Hip thrust en barra', 'Remo con barra', 'Press militar',
     'Curl bíceps en barra', 'Press francés', 'Dominadas', 'Dominadas supinas', 'Dominadas contra liga',
     'Remo con banda elástica', 'Face pull con banda elástica', 'Extensión de tríceps con banda elástica',
@@ -4922,6 +4923,19 @@ nav.tabs button:focus-visible {outline:2px solid var(--gold);outline-offset:-3px
         'Mantén el pecho arriba y la mirada al frente',
         'Reparte el peso entre el talón y el mediopié, no solo la punta',
         'Baja a un ritmo controlado y exhala al subir'
+      ]
+    },
+    step_up: {
+      errores: [
+        'Dejar parte del pie fuera de la plataforma',
+        'Tomar impulso con la pierna que está en el suelo',
+        'Dejar que la rodilla se vaya hacia adentro o caer de golpe al bajar'
+      ],
+      tips: [
+        'Elige una plataforma baja y firme que te permita apoyar todo el pie',
+        'Sube empujando con la pierna de apoyo y mantén la rodilla alineada con el pie',
+        'Baja primero el pie que estaba libre y controla el descenso con la pierna que queda arriba',
+        'Haz las repeticiones indicadas por lado y cambia de pierna'
       ]
     },
     hinge: {
@@ -5118,7 +5132,7 @@ nav.tabs button:focus-visible {outline:2px solid var(--gold);outline-offset:-3px
     'sentadilla hack': 'sentadilla', 'sentadilla pendular': 'sentadilla', 'sentadilla con barra': 'sentadilla',
     'sentadilla belt squat': 'sentadilla', 'sentadilla en smith': 'sentadilla', 'sentadilla búlgara con barra': 'sentadilla',
     'sentadilla sumo en smith': 'sentadilla', 'sentadilla sumo con mancuerna': 'sentadilla',
-    'zancadas': 'sentadilla',
+    'zancadas': 'sentadilla', 'step up': 'step_up',
     'peso muerto': 'hinge', 'peso muerto rumano': 'hinge', 'hip thrust en barra': 'hinge',
     'hip thrust en máquina': 'hinge', 'hiperextensiones': 'hinge', 'patada de glúteo': 'hinge',
     'press pecho en máquina': 'press_horizontal', 'press inclinado en smith': 'press_horizontal',
@@ -5474,7 +5488,8 @@ nav.tabs button:focus-visible {outline:2px solid var(--gold);outline-offset:-3px
   [
     "Sentadilla búlgara",
     "Sentadilla búlgara con barra",
-    "Zancadas"
+    "Zancadas",
+    "Step Up"
   ],
   [
     "Peso muerto",
@@ -5642,7 +5657,8 @@ nav.tabs button:focus-visible {outline:2px solid var(--gold);outline-offset:-3px
   ]
 ];
   function replacementKey(name) {
-    return (name || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+    var key = (name || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+    return /^step\s*[-‐‑–—]?\s*up$/.test(key) ? 'step up' : key;
   }
   function getExerciseReplacements(name) {
     var key = replacementKey(name);
@@ -9752,7 +9768,8 @@ nav.tabs button:focus-visible {outline:2px solid var(--gold);outline-offset:-3px
     var img = document.getElementById('tecnicaDetailImg');
     var imgFallback = document.getElementById('tecnicaDetailImgFallback');
     var videoBtn = document.getElementById('tecnicaDetailVideo');
-    var entry = findExercise(ex.nombre) || ex;
+    var catalogEntry = findExercise(ex.nombre);
+    var entry = catalogEntry || ex;
 
     var imgUrl = getExerciseImgUrl(ex.nombre);
     imgFallback.innerHTML = entry.svg || ex.svg || '';
@@ -9777,7 +9794,7 @@ nav.tabs button:focus-visible {outline:2px solid var(--gold);outline-offset:-3px
     var detail = window.SLABExerciseDetail;
     if (detail) {
       detail.renderGuide(document.getElementById('exdGuia'), {
-        name: ex.nombre, info: getTecnicaInfo(ex.nombre), muscles: exerciseMuscles(findExercise(ex.nombre)), videoUrl: videoUrl
+        name: entry.nombre, info: getTecnicaInfo(entry.nombre), muscles: exerciseMuscles(catalogEntry), videoUrl: videoUrl
       });
     }
     showTecnicaTab(options.tab || 'resumen');
