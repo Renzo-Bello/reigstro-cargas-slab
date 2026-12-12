@@ -164,7 +164,7 @@ test('each catalog exercise has a unique local photo and at least one primary mu
     assert.ok(fs.existsSync(path.join(__dirname, '..', photo)), photo);
     photos.add(photo);
   }
-  assert.equal(photos.size, 87);
+  assert.equal(photos.size, 88);
 });
 
 test('Step Up uses the same catalog entry for spelling variants in assigned routines', () => {
@@ -191,6 +191,29 @@ test('Step Up uses the same catalog entry for spelling variants in assigned rout
   assert.ok(c.getTecnicaInfo('Step Up en polea').tips.some(tip => tip.includes('polea baja')));
 });
 
+test('the catalog separates both JM press variations and shows the corrected pronated techniques', () => {
+  const datalist = { replaceChildren(...options) { this.options = options; } };
+  const c = vm.createContext({window: {}, trainingMode: 'gimnasio',
+    document: {getElementById: () => datalist, createElement: element}});
+  vm.runInContext(section('  function replacementKey(', '  function getExerciseReplacements(') +
+    section('  var EXERCISE_DB = [', '  function searchExerciseDB(') +
+    section('  function searchExerciseDB(', '\n  /*') +
+    section('  function findExercise(', '  function exerciseMuscles('), c);
+  const bar = c.findExercise('JM Press con barra');
+  const smith = c.findExercise('JM Press en Smith');
+  assert.equal(c.findExercise('JM Press'), bar);
+  assert.equal(c.findExercise('JM Press barra'), bar);
+  assert.equal(c.findExercise('JM Press Smith'), smith);
+  assert.notEqual(bar.imageLocal, smith.imageLocal);
+  assert.ok(!datalist.options.some(option => option.value === 'JM Press'));
+  assert.deepEqual(Array.from(c.searchExerciseDB('jm press'), exercise => exercise.nombre), ['JM Press con barra', 'JM Press en Smith']);
+  assert.match(c.getTecnicaInfo('JM Press').tips.join(' '), /agarre prono/);
+  assert.match(c.getTecnicaInfo('JM Press Smith').tips.join(' '), /topes de seguridad/);
+  assert.match(c.getTecnicaInfo('Remo T').tips.join(' '), /agarre prono.+pecho apoyado/);
+  assert.match(c.getTecnicaInfo('Curl bíceps en polea con cajón bajo').tips.join(' '), /de pie sobre un cajón bajo.+palmas hacia abajo/);
+  assert.equal(c.findExercise('Curl bíceps en polea con cajón bajo').muscleProfile, 'reverseCurl');
+});
+
 test('previous loads come from the nearest earlier day with recorded values', () => {
   const exercise = (peso) => ({nombre:'Elevación de talones', series:[{peso, reps: ''}]});
   const c = vm.createContext({STATE:{
@@ -203,6 +226,11 @@ test('previous loads come from the nearest earlier day with recorded values', ()
   assert.equal(c.getPrevSeriesData('Elevacion de talones')[0].peso, '40');
   c.STATE.data.m2w1d1 = [exercise('45')];
   assert.equal(c.getPrevSeriesData('Elevación de talones')[0].peso, '45');
+  c.STATE.day = 3;
+  c.STATE.data.m2w1d1 = [{nombre: 'JM Press', series: [{peso:'25'}]}];
+  c.STATE.data.m2w1d2 = [{nombre: 'JM Press Smith', series: [{peso:'30'}]}];
+  assert.equal(c.getPrevSeriesData('JM Press con barra')[0].peso, '25');
+  assert.equal(c.getPrevSeriesData('JM Press en Smith')[0].peso, '30');
 });
 test('an exercise completes itself when its work sets are done, and reopens when one is undone', () => {
   const c = vm.createContext({});

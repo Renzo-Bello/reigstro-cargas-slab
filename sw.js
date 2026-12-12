@@ -1,12 +1,12 @@
-const CACHE_NAME = 'strengthlab-pilot-shell-v39';
+const CACHE_NAME = 'strengthlab-pilot-shell-v40';
 const APP_SHELL = [
   './',
   './index.html',
   './pilot/browser.css?v=coach-1',
-  './pilot/rutina-excel.js?v=variantes-1',
+  './pilot/rutina-excel.js?v=correcciones-1',
   './pilot/rutina-doc.js?v=documento-1',
-  './pilot/browser.js?v=catalogo-2',
-  './pilot/progression.mjs?v=progresion-1',
+  './pilot/browser.js?v=catalogo-3',
+  './pilot/progression.mjs?v=progresion-2',
   './assets/app-enhancements.css?v=dias-2',
   './assets/app-enhancements.js?v=interfaz-1',
   './assets/progress.css?v=20261125-progress-tabs',
@@ -23,8 +23,8 @@ const APP_SHELL = [
   './assets/registro.css?v=dias-4',
   './assets/exercise-detail.css?v=guias-2',
   './assets/muscle-atlas-data.js?v=20261125-atlas',
-  './assets/exercise-muscles.js?v=variantes-1',
-  './assets/exercise-detail.js?v=variantes-1',
+  './assets/exercise-muscles.js?v=correcciones-1',
+  './assets/exercise-detail.js?v=correcciones-1',
   './assets/registro-dia.js?v=dias-2',
   './assets/home-content.js',
   './favicon-32.png',

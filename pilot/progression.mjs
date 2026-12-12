@@ -84,9 +84,12 @@ function judgeSet(done, goal) {
 
 const isWarmup = set => set?.type === 'Calentamiento';
 
-// Mismo ejercicio aunque cambien tildes, mayúsculas o espacios.
+// Mismo ejercicio aunque cambien tildes, mayúsculas, espacios o un nombre del catálogo.
 export function exerciseKey(name) {
-  return String(name ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+  const key = String(name ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+  if (key === 'jm press' || key === 'jm press barra') return 'jm press con barra';
+  if (key === 'jm press smith') return 'jm press en smith';
+  return key;
 }
 
 // Tiene alguna serie efectiva hecha con peso y repeticiones (algo con qué comparar).

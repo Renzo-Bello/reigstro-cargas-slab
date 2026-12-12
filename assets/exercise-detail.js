@@ -33,9 +33,15 @@
     return reps === 1 ? kg : kg * (1 + reps / 30);
   }
 
+  function jmPressKey(key) {
+    if (key === 'jm press' || key === 'jm press barra') return 'jm press con barra';
+    if (key === 'jm press smith') return 'jm press en smith';
+    return key;
+  }
+
   function historyKey(name) {
     var key = fold(name).replace(/^step[\s‐‑–—-]*up\b/, 'step up');
-    return key === 'step up' ? 'step up con mancuernas' : key;
+    return key === 'step up' ? 'step up con mancuernas' : jmPressKey(key);
   }
 
   function history(plans, name) {
@@ -325,7 +331,6 @@
   var EQUIPMENT_TYPES = {
     barra: { label: 'Barra y discos', photo: 'barra-y-discos' },
     'barra-z': { label: 'Barra Z', photo: 'barra-z', icon: 'barra' },
-    'barra-landmine': { label: 'Barra T o landmine', photo: 'barra-landmine', icon: 'barra' },
     mancuernas: { label: 'Mancuernas', photo: 'mancuernas' },
     kettlebell: { label: 'Kettlebell', photo: 'kettlebell', icon: 'mancuernas' },
     polea: { label: 'Polea', photo: 'estacion-de-poleas' },
@@ -336,6 +341,7 @@
     maquina: { label: 'Máquina' },
     smith: { label: 'Máquina Smith', photo: 'maquina-smith' },
     banco: { label: 'Banco', photo: 'banco-ajustable' },
+    'banco-plano': { label: 'Banco plano', photo: 'banco-plano-gimnasio', icon: 'banco' },
     'banco-inclinado': { label: 'Banco inclinado', photo: 'banco-ajustable' },
     'banco-con-soportes': { label: 'Banco con soportes', photo: 'banco-con-soportes', icon: 'banco' },
     'banco-inclinado-con-soportes': { label: 'Banco inclinado con soportes', photo: 'banco-inclinado-con-soportes', icon: 'banco-inclinado' },
@@ -350,6 +356,7 @@
     rack: { label: 'Rack', photo: 'rack-gimnasio' },
     colchoneta: { label: 'Colchoneta', photo: 'colchoneta' },
     cajon: { label: 'Cajón', photo: 'cajon-gimnasio' },
+    'cajon-bajo': { label: 'Cajón bajo', photo: 'cajon-bajo-gimnasio', icon: 'escalon' },
     'barra-baja': { label: 'Barra baja en rack o Smith', photo: 'barra-baja-gimnasio', icon: 'rack' },
     'dominadas-asistidas': { label: 'Máquina de dominadas asistidas', photo: 'maquina-dominadas-asistidas' },
     'maquina-hack': { label: 'Máquina hack', photo: 'maquina-hack' },
@@ -361,6 +368,7 @@
     'maquina-hip-thrust': { label: 'Máquina de hip thrust', photo: 'maquina-hip-thrust' },
     'maquina-aductores-abductores': { label: 'Máquina de aductores y abductores', photo: 'maquina-aductores-abductores' },
     'maquina-remo': { label: 'Máquina de remo', photo: 'maquina-remo' },
+    'maquina-remo-t-con-apoyo': { label: 'Máquina de remo T con apoyo de pecho', photo: 'maquina-remo-t-con-apoyo' },
     'maquina-peck-deck': { label: 'Máquina peck deck', photo: 'maquina-peck-deck' },
     'maquina-press-pecho': { label: 'Máquina de press de pecho', photo: 'maquina-press-pecho' },
     'maquina-press-hombros': { label: 'Máquina de press de hombros', photo: 'maquina-press-hombros' },
@@ -414,7 +422,7 @@
     'remo en maquina': [item('maquina-remo')],
     'remo unilateral en maquina': [item('maquina-remo')],
     'remo unilateral en polea': [item('polea', 'Polea baja'), item('manilla-individual-polea')],
-    'remo t': [item('barra-landmine')],
+    'remo t': [item('maquina-remo-t-con-apoyo')],
     'pull over': [item('polea', 'Polea alta')],
     'face pull': [item('polea'), item('cuerda-polea')],
     'peck deck': [item('maquina-peck-deck')],
@@ -441,9 +449,10 @@
     'curl biceps predicador': [item('banco-predicador'), item('barra-z')],
     'curl biceps predicador con mancuerna': [item('banco-predicador'), item('mancuernas', 'Mancuerna')],
     'curl biceps bayesian': [item('polea', 'Polea baja')],
-    'curl biceps en polea con cajon bajo': [item('polea', 'Polea baja'), item('barra-corta-polea'), item('cajon', 'Cajón bajo')],
+    'curl biceps en polea con cajon bajo': [item('polea', 'Polea baja'), item('barra-corta-polea'), item('cajon-bajo')],
     'extension triceps': [item('polea', 'Polea alta')],
-    'jm press': [item('barra'), item('banco-con-soportes')],
+    'jm press con barra': [item('barra'), item('banco-con-soportes')],
+    'jm press en smith': [item('smith'), item('banco-plano')],
     'katana de triceps': [item('polea'), item('cuerda-polea')],
     'press frances': [item('barra-z'), item('banco')],
     'patada de gluteo': [item('polea', 'Polea baja'), item('tobillera-polea')],
@@ -464,6 +473,7 @@
   // Sin dato propio, se deduce del nombre; si el nombre no lo dice, no se adivina.
   function equipmentFor(name) {
     var key = fold(name).replace(/[-‐‑–—]/g, ' ').replace(/\s+/g, ' ').replace(/^step\s*up(?=\s|$)/, 'step up');
+    key = jmPressKey(key);
     if (Object.hasOwn(EQUIPMENT, key)) return EQUIPMENT[key];
     var found = [];
     EQUIPMENT_RULES.forEach(function (rule) {

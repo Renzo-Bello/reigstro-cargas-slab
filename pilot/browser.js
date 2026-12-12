@@ -2361,7 +2361,7 @@
 
   function loadProgression() {
     if (progressionApi) return Promise.resolve(progressionApi);
-    progressionLoading ||= import(new URL('pilot/progression.mjs?v=progresion-1', document.baseURI).href)
+    progressionLoading ||= import(new URL('pilot/progression.mjs?v=progresion-2', document.baseURI).href)
       .then(module => (progressionApi = module))
       .catch(error => {
         progressionLoading = null;

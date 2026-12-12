@@ -29,6 +29,7 @@ window.SLAB_EXERCISE_MUSCLES = {
   shoulderPress:      [['Deltoides anterior', 'Deltoides lateral'], ['Tríceps', 'Trapecio superior']],
   lateralRaise:       [['Deltoides lateral'], ['Supraespinoso', 'Trapecio superior']],
   bicepsCurl:         [['Bíceps braquial'], ['Braquial', 'Braquiorradial']],
+  reverseCurl:        [['Braquial', 'Braquiorradial'], ['Bíceps braquial']],
   hammerCurl:         [['Braquial', 'Braquiorradial'], ['Bíceps braquial']],
   triceps:            [['Tríceps braquial'], []],
   overheadTriceps:    [['Tríceps (énfasis en la cabeza larga)'], []],

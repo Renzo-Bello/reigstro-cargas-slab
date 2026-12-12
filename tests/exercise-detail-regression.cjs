@@ -83,6 +83,25 @@ test('renamed Step Up finds saved sessions without changing their names or mixin
   assert.deepEqual(plans, original);
 });
 
+test('JM Press barbell retains legacy sessions and has a separate Smith history', () => {
+  const D = load();
+  const plans = { 1: { gimnasio: {
+    m1w1d1: [{ nombre: 'JM Press', series: [set('40', '8')] }],
+    m1w1d2: [{ nombre: 'JM Press barra', series: [set('45', '8')] }],
+    m1w1d3: [{ nombre: 'JM Press con barra', series: [set('50', '6')] }],
+    m1w1d4: [{ nombre: 'JM Press Smith', series: [set('35', '8')] }],
+    m1w1d5: [{ nombre: 'JM Press en Smith', series: [set('38', '7')] }],
+  } } };
+  const original = structuredClone(plans);
+  const barbell = D.history(plans, 'JM Press con barra');
+  const smith = D.history(plans, 'JM Press en Smith');
+  assert.deepEqual(barbell.map(session => session.sets[0].kg), [40, 45, 50]);
+  assert.deepEqual(smith.map(session => session.sets[0].kg), [35, 38]);
+  assert.deepEqual(D.history(plans, 'JM Press'), barbell);
+  assert.deepEqual(D.history(plans, 'JM Press Smith'), smith);
+  assert.deepEqual(plans, original);
+});
+
 test('every muscle in the library has a body zone, and support muscles in a primary zone are listed apart', () => {
   const D = load();
   const context = vm.createContext({ window: {} });
@@ -138,8 +157,12 @@ test('the new variations list the specific gym equipment they use', () => {
   assert.deepEqual(labels('Curl bíceps predicador con mancuerna'), ['Banco predicador', 'Mancuerna']);
   assert.deepEqual(labels('Curl bíceps en polea con cajón bajo'), ['Polea baja', shortBar, 'Cajón bajo']);
   assert.deepEqual(labels('Jalón al pecho agarre supino'), ['Polea alta', shortBar]);
-  assert.deepEqual(labels('JM Press'), ['Barra y discos', 'Banco con soportes']);
-  assert.deepEqual(labels('Remo T'), ['Barra T o landmine']);
+  assert.deepEqual(labels('JM Press con barra'), ['Barra y discos', 'Banco con soportes']);
+  assert.deepEqual(labels('JM Press'), labels('JM Press con barra'));
+  assert.deepEqual(labels('JM Press barra'), labels('JM Press con barra'));
+  assert.deepEqual(labels('JM Press en Smith'), ['Máquina Smith', 'Banco plano']);
+  assert.deepEqual(labels('JM Press Smith'), labels('JM Press en Smith'));
+  assert.deepEqual(labels('Remo T'), ['Máquina de remo T con apoyo de pecho']);
 });
 
 test('every physical piece of equipment used by the catalog has its own image', () => {
@@ -147,8 +170,11 @@ test('every physical piece of equipment used by the catalog has its own image', 
   const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
   const start = html.indexOf('  var EXERCISE_DB = [');
   const names = [...html.slice(start, html.indexOf('  // Casa: ejercicios', start)).matchAll(/nombre: '([^']+)'/g)].map(m => m[1]);
-  assert.ok(names.length >= 87);
+  assert.ok(names.length >= 88);
   assert.ok(names.includes('Step Up con mancuernas'));
+  assert.ok(names.includes('JM Press con barra'));
+  assert.ok(names.includes('JM Press en Smith'));
+  assert.ok(!names.includes('JM Press'));
   assert.deepEqual(names.filter(name => !D.equipmentFor(name).length), []);
   const equipment = new Set(names.flatMap(name => D.equipmentFor(name).map(entry => entry[0])));
   equipment.delete('corporal');
@@ -165,4 +191,9 @@ test('every physical piece of equipment used by the catalog has its own image', 
   assert.equal(photoFor('Crunch abdominal en máquina', 'Máquina de crunch abdominal'), 'assets/equipment/maquina-crunch-abdominal.webp');
   assert.equal(photoFor('Remo unilateral en polea', 'Manilla individual para polea'), 'assets/equipment/manilla-individual-polea.webp');
   assert.equal(photoFor('Curl bíceps en polea con cajón bajo', 'Barra corta recta para polea'), 'assets/equipment/barra-corta-polea.webp');
+  assert.equal(photoFor('Curl bíceps en polea con cajón bajo', 'Cajón bajo'), 'assets/equipment/cajon-bajo-gimnasio.webp');
+  assert.equal(photoFor('Remo T', 'Máquina de remo T con apoyo de pecho'), 'assets/equipment/maquina-remo-t-con-apoyo.webp');
+  assert.equal(photoFor('JM Press con barra', 'Banco con soportes'), 'assets/equipment/banco-con-soportes.webp');
+  assert.equal(photoFor('JM Press en Smith', 'Máquina Smith'), 'assets/equipment/maquina-smith.webp');
+  assert.equal(photoFor('JM Press en Smith', 'Banco plano'), 'assets/equipment/banco-plano-gimnasio.webp');
 });

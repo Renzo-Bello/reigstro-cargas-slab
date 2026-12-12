@@ -167,6 +167,22 @@ test('imports the old Step Up name with the renamed entry and keeps equipment va
   assert.ok(result.days[0].exercises.every(exercise => exercise.reps === '8/lado'));
 });
 
+test('imports the original JM Press as barbell and preserves explicit equipment', async () => {
+  const X = await excel();
+  const library = ['JM Press en Smith', 'JM Press con barra'];
+  const inputs = ['JM Press', 'JM Press barra', 'JM Press Smith', 'JM Press en Smith', 'JM Press con mancuernas'];
+  const rows = [[1, {2:'DÍA 1'}], [2, header],
+    ...inputs.map((name, index) => [index + 3, {3:name, 4:3, 5:8}])];
+  const routine = workbook([{name:'RUTINA', xml:sheet(rows)}]);
+  const result = await X.parseRoutineWorkbook(routine, { library });
+  assert.deepEqual(result.days[0].exercises.map(exercise => exercise.name),
+    ['JM Press con barra', 'JM Press con barra', 'JM Press en Smith', 'JM Press con mancuernas']);
+  assert.equal(result.days[0].exercises[0].note, 'JM Press');
+  assert.equal(result.days[0].exercises[2].sets, 6);
+  const smithOnly = await X.parseRoutineWorkbook(routine, { library: ['JM Press en Smith'] });
+  assert.equal(smithOnly.days[0].exercises[0].name, 'JM Press');
+});
+
 // Plantilla en inglés ("Day 1:", Type / Exercise / Sets…), como la de las semanas W9–W11.
 const englishHeader = {2:'Type', 3:'Exercise', 4:'Sets', 5:'Reps', 6:'RPE', 7:'RIR', 8:'Weight used', 9:'ANTIGUO', 10:'Notes'};
 const english = sheet([

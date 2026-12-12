@@ -79,6 +79,25 @@ test('the client file suggests the next load only on the last time each exercise
   assert.equal(older.exercises[0].next, undefined);
 });
 
+test('the coach sees previous loads for both JM Press variants separately', async () => {
+  const { exerciseHistory } = await load('client-log.mjs');
+  const { exerciseKey } = await load('progression.mjs');
+  const withLoad = (nombre, peso) => ({ ...squat([{ peso, reps: '8', rpeReal: '2', done: true }]), nombre });
+  const state = {
+    'slab-start-date': '2026-11-02',
+    'slab-registro-plan': JSON.stringify({
+      m1w1d1: [withLoad('JM Press', '50')],
+      m1w2d1: [withLoad('JM Press Smith', '35')],
+    }),
+  };
+  const slot = { mode: 'gimnasio', quarter: 1, month: 1, week: 3, day: 1 };
+  const entries = new Map(exerciseHistory(state, slot, '2026-11-20').map(item => [item.key, item.exercise]));
+  const barbell = entries.get(exerciseKey('JM Press con barra'));
+  const smith = entries.get(exerciseKey('JM Press en Smith'));
+  assert.deepEqual([barbell.name, barbell.sets[0].actual.weight], ['JM Press', '50']);
+  assert.deepEqual([smith.name, smith.sets[0].actual.weight], ['JM Press Smith', '35']);
+});
+
 test('opening an empty day gives the coach last week\'s routine and what the client did, to copy with new loads', async () => {
   const context = await setup();
   const invited = await invite(context, { email: 'prog@progression.test', name: 'Progreso' });

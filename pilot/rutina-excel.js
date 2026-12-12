@@ -329,6 +329,7 @@
   }
 
   const STOPWORDS = new Set(['DE', 'DEL', 'CON', 'EN', 'AL', 'A', 'LA', 'EL', 'LOS', 'LAS', 'Y', 'O', 'E', 'U']);
+  const LEGACY_EQUIPMENT = new Map([['STEP UP', 'MANCUERNAS'], ['JM PRESS', 'BARRA']]);
   function tokens(text) {
     return plain(text).replace(/^STEP[\s‐‑–—-]*UP\b/, 'STEP UP')
       .split(/[^A-Z0-9]+/).filter(word => word && !STOPWORDS.has(word));
@@ -353,11 +354,11 @@
       if (best.length && entry.words.size > best[0].words.size) best = [];
       best.push(entry);
     }
-    // El nombre anterior sin equipo apunta al ejercicio renombrado. Si hay
-    // equipo explícito, conserva la distinción entre mancuernas, máquina y polea.
-    if (words.size === 2 && words.has('STEP') && words.has('UP')) {
-      const renamed = library.find(entry => entry.words.size === 3 &&
-        entry.words.has('STEP') && entry.words.has('UP') && entry.words.has('MANCUERNAS'));
+    // El nombre anterior sin equipo apunta a su variante original en la biblioteca.
+    const defaultEquipment = words.size === 2 ? LEGACY_EQUIPMENT.get([...words].sort().join(' ')) : null;
+    if (defaultEquipment) {
+      const renamed = library.find(entry => entry.words.size === words.size + 1 &&
+        entry.words.has(defaultEquipment) && [...words].every(word => entry.words.has(word)));
       if (renamed) return { name: renamed.name, exact: false };
     }
     return best.length === 1 ? { name: best[0].name, exact: false } : null;
