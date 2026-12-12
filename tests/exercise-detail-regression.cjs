@@ -65,6 +65,24 @@ test('bodyweight exercises track repetitions instead of weight', () => {
   assert.deepEqual(D.history({}, 'Dominadas'), []);
 });
 
+test('renamed Step Up finds saved sessions without changing their names or mixing equipment', () => {
+  const D = load();
+  const plans = { 1: { gimnasio: {
+    m1w1d1: [{ nombre: 'Step Up', series: [set('', '8')] }],
+    m1w1d2: [{ nombre: 'Step‑up', series: [set('10', '8')] }],
+    m1w1d3: [{ nombre: 'Step Up con mancuernas', series: [set('14', '6')] }],
+    m1w1d4: [{ nombre: 'Step Up en máquina', series: [set('25', '8')] }],
+    m1w1d5: [{ nombre: 'Step Up en polea', series: [set('16', '8')] }],
+  } } };
+  const original = structuredClone(plans);
+  const renamed = D.history(plans, 'Step Up con mancuernas');
+  assert.deepEqual(renamed.map(session => session.sets[0].kg), [null, 10, 14]);
+  assert.deepEqual(D.history(plans, 'Step-up'), renamed);
+  assert.deepEqual(D.history(plans, 'Step‑up en maquina').map(session => session.day), [4]);
+  assert.deepEqual(D.history(plans, 'Step Up en polea').map(session => session.day), [5]);
+  assert.deepEqual(plans, original);
+});
+
 test('every muscle in the library has a body zone, and support muscles in a primary zone are listed apart', () => {
   const D = load();
   const context = vm.createContext({ window: {} });
@@ -99,10 +117,29 @@ test('equipment comes from the exercise and is never guessed when the name says 
   assert.deepEqual(labels('Elevación de talones'), ['Mancuernas', 'Escalón']);
   assert.deepEqual(labels('Step Up'), ['Escalón de gimnasio o cajón bajo']);
   assert.deepEqual(labels('Step-up'), labels('Step Up'));
+  assert.deepEqual(labels('Step‑up'), labels('Step Up'));
   assert.deepEqual(labels('Remo en polea baja'), ['Polea']);
   assert.deepEqual(labels('Patada de glúteo'), ['Polea baja', 'Tobillera para polea']);
   assert.deepEqual(labels('Movilidad de cadera'), []);
   assert.deepEqual(labels('constructor'), []);
+});
+
+test('the new variations list the specific gym equipment they use', () => {
+  const D = load();
+  const labels = name => D.equipmentFor(name).map(entry => entry[1]);
+  const platform = 'Escalón de gimnasio o cajón bajo';
+  const handle = 'Manilla individual para polea';
+  const shortBar = 'Barra corta recta para polea';
+  assert.deepEqual(labels('Remo unilateral en polea'), ['Polea baja', handle]);
+  assert.deepEqual(labels('Crunch abdominal en máquina'), ['Máquina de crunch abdominal']);
+  assert.deepEqual(labels('Step Up con mancuernas'), ['Mancuernas', platform]);
+  assert.deepEqual(labels('Step-up en máquina'), ['Máquina Smith', platform]);
+  assert.deepEqual(labels('Step Up en polea'), ['Polea baja', handle, platform]);
+  assert.deepEqual(labels('Curl bíceps predicador con mancuerna'), ['Banco predicador', 'Mancuerna']);
+  assert.deepEqual(labels('Curl bíceps en polea con cajón bajo'), ['Polea baja', shortBar, 'Cajón bajo']);
+  assert.deepEqual(labels('Jalón al pecho agarre supino'), ['Polea alta', shortBar]);
+  assert.deepEqual(labels('JM Press'), ['Barra y discos', 'Banco con soportes']);
+  assert.deepEqual(labels('Remo T'), ['Barra T o landmine']);
 });
 
 test('every physical piece of equipment used by the catalog has its own image', () => {
@@ -110,8 +147,8 @@ test('every physical piece of equipment used by the catalog has its own image', 
   const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
   const start = html.indexOf('  var EXERCISE_DB = [');
   const names = [...html.slice(start, html.indexOf('  // Casa: ejercicios', start)).matchAll(/nombre: '([^']+)'/g)].map(m => m[1]);
-  assert.ok(names.length >= 81);
-  assert.ok(names.includes('Step Up'));
+  assert.ok(names.length >= 87);
+  assert.ok(names.includes('Step Up con mancuernas'));
   assert.deepEqual(names.filter(name => !D.equipmentFor(name).length), []);
   const equipment = new Set(names.flatMap(name => D.equipmentFor(name).map(entry => entry[0])));
   equipment.delete('corporal');
@@ -124,5 +161,8 @@ test('every physical piece of equipment used by the catalog has its own image', 
   }
   const photoFor = (name, label) => D.equipmentPhotoPath(D.equipmentFor(name).find(entry => entry[1] === label)?.[0]);
   assert.equal(photoFor('Press banca', 'Banco con soportes'), 'assets/equipment/banco-con-soportes.webp');
-  assert.equal(photoFor('Step Up', 'Escalón de gimnasio o cajón bajo'), 'assets/equipment/escalon-gimnasio.webp');
+  assert.equal(photoFor('Step Up con mancuernas', 'Escalón de gimnasio o cajón bajo'), 'assets/equipment/escalon-gimnasio.webp');
+  assert.equal(photoFor('Crunch abdominal en máquina', 'Máquina de crunch abdominal'), 'assets/equipment/maquina-crunch-abdominal.webp');
+  assert.equal(photoFor('Remo unilateral en polea', 'Manilla individual para polea'), 'assets/equipment/manilla-individual-polea.webp');
+  assert.equal(photoFor('Curl bíceps en polea con cajón bajo', 'Barra corta recta para polea'), 'assets/equipment/barra-corta-polea.webp');
 });

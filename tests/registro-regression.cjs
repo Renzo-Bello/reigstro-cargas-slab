@@ -164,21 +164,31 @@ test('each catalog exercise has a unique local photo and at least one primary mu
     assert.ok(fs.existsSync(path.join(__dirname, '..', photo)), photo);
     photos.add(photo);
   }
-  assert.equal(photos.size, 81);
+  assert.equal(photos.size, 87);
 });
 
 test('Step Up uses the same catalog entry for spelling variants in assigned routines', () => {
   const datalist = { replaceChildren(...options) { this.options = options; } };
-  const c = vm.createContext({window: {}, document: {getElementById: () => datalist, createElement: element}});
+  const c = vm.createContext({window: {}, trainingMode: 'gimnasio',
+    document: {getElementById: () => datalist, createElement: element}});
   vm.runInContext(section('  function replacementKey(', '  function getExerciseReplacements(') +
     section('  var EXERCISE_DB = [', '  function searchExerciseDB(') +
+    section('  function searchExerciseDB(', '\n  /*') +
     section('  function findExercise(', '  function exerciseMuscles('), c);
   const stepUp = c.findExercise('Step Up');
+  assert.equal(stepUp.nombre, 'Step Up con mancuernas');
   assert.ok(datalist.options.some(option => option.value === stepUp.nombre));
+  assert.ok(!datalist.options.some(option => option.value === 'Step Up'));
   assert.equal(c.findExercise('STEP-UP'), stepUp);
   assert.equal(c.findExercise('step‑up'), stepUp);
   assert.equal(c.findExercise('stepup'), stepUp);
   assert.ok(c.getTecnicaInfo(stepUp.nombre).tips.some(tip => tip.includes('por lado')));
+  assert.equal(c.findExercise('Step-up en maquina').nombre, 'Step Up en máquina');
+  assert.equal(c.findExercise('Stepup en polea').nombre, 'Step Up en polea');
+  assert.deepEqual(Array.from(c.searchExerciseDB('step-up'), exercise => exercise.nombre),
+    ['Step Up con mancuernas', 'Step Up en máquina', 'Step Up en polea']);
+  assert.ok(c.getTecnicaInfo('Step Up en máquina').tips.some(tip => tip.includes('Smith')));
+  assert.ok(c.getTecnicaInfo('Step Up en polea').tips.some(tip => tip.includes('polea baja')));
 });
 
 test('previous loads come from the nearest earlier day with recorded values', () => {

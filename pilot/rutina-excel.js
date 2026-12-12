@@ -330,7 +330,8 @@
 
   const STOPWORDS = new Set(['DE', 'DEL', 'CON', 'EN', 'AL', 'A', 'LA', 'EL', 'LOS', 'LAS', 'Y', 'O', 'E', 'U']);
   function tokens(text) {
-    return plain(text).split(/[^A-Z0-9]+/).filter(word => word && !STOPWORDS.has(word));
+    return plain(text).replace(/^STEP[\s‐‑–—-]*UP\b/, 'STEP UP')
+      .split(/[^A-Z0-9]+/).filter(word => word && !STOPWORDS.has(word));
   }
 
   function libraryEntries(names) {
@@ -351,6 +352,13 @@
       if (entry.words.size < 2 || (best.length && entry.words.size < best[0].words.size)) continue;
       if (best.length && entry.words.size > best[0].words.size) best = [];
       best.push(entry);
+    }
+    // El nombre anterior sin equipo apunta al ejercicio renombrado. Si hay
+    // equipo explícito, conserva la distinción entre mancuernas, máquina y polea.
+    if (words.size === 2 && words.has('STEP') && words.has('UP')) {
+      const renamed = library.find(entry => entry.words.size === 3 &&
+        entry.words.has('STEP') && entry.words.has('UP') && entry.words.has('MANCUERNAS'));
+      if (renamed) return { name: renamed.name, exact: false };
     }
     return best.length === 1 ? { name: best[0].name, exact: false } : null;
   }

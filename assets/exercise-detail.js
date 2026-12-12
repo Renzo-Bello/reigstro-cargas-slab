@@ -33,8 +33,13 @@
     return reps === 1 ? kg : kg * (1 + reps / 30);
   }
 
+  function historyKey(name) {
+    var key = fold(name).replace(/^step[\s‐‑–—-]*up\b/, 'step up');
+    return key === 'step up' ? 'step up con mancuernas' : key;
+  }
+
   function history(plans, name) {
-    var target = fold(name);
+    var target = historyKey(name);
     var sessions = [];
     if (!target || !plans) return sessions;
     Object.keys(plans).map(Number).filter(Number.isFinite).forEach(function (quarter) {
@@ -44,7 +49,7 @@
           var list = data['m' + m + 'w' + w + 'd' + d];
           if (!Array.isArray(list)) continue;
           list.forEach(function (exercise) {
-            if (!exercise || fold(exercise.nombre) !== target) return;
+            if (!exercise || historyKey(exercise.nombre) !== target) return;
             var sets = (exercise.series || []).filter(function (set) {
               return set && !set.warmup && (set.done || exercise.hecho);
             }).map(function (set) {
@@ -324,6 +329,8 @@
     mancuernas: { label: 'Mancuernas', photo: 'mancuernas' },
     kettlebell: { label: 'Kettlebell', photo: 'kettlebell', icon: 'mancuernas' },
     polea: { label: 'Polea', photo: 'estacion-de-poleas' },
+    'manilla-individual-polea': { label: 'Manilla individual para polea', photo: 'manilla-individual-polea', icon: 'polea' },
+    'barra-corta-polea': { label: 'Barra corta recta para polea', photo: 'barra-corta-polea', icon: 'polea' },
     'cuerda-polea': { label: 'Cuerda para polea', photo: 'cuerda-polea', icon: 'polea' },
     'tobillera-polea': { label: 'Tobillera para polea', photo: 'tobillera-polea', icon: 'polea' },
     maquina: { label: 'Máquina' },
@@ -357,6 +364,7 @@
     'maquina-peck-deck': { label: 'Máquina peck deck', photo: 'maquina-peck-deck' },
     'maquina-press-pecho': { label: 'Máquina de press de pecho', photo: 'maquina-press-pecho' },
     'maquina-press-hombros': { label: 'Máquina de press de hombros', photo: 'maquina-press-hombros' },
+    'maquina-crunch-abdominal': { label: 'Máquina de crunch abdominal', photo: 'maquina-crunch-abdominal' },
   };
   var item = function (type, label) { return [type, label || EQUIPMENT_TYPES[type].label]; };
   var EQUIPMENT = {
@@ -379,6 +387,9 @@
     'curl femoral': [item('maquina-curl-femoral')],
     'zancadas': [item('mancuernas')],
     'step up': [item('escalon', 'Escalón de gimnasio o cajón bajo')],
+    'step up con mancuernas': [item('mancuernas'), item('escalon', 'Escalón de gimnasio o cajón bajo')],
+    'step up en maquina': [item('smith'), item('escalon', 'Escalón de gimnasio o cajón bajo')],
+    'step up en polea': [item('polea', 'Polea baja'), item('manilla-individual-polea'), item('escalon', 'Escalón de gimnasio o cajón bajo')],
     'hip thrust en maquina': [item('maquina-hip-thrust')],
     'hip thrust en barra': [item('barra'), item('banco')],
     'elevacion de talones': [item('mancuernas'), item('escalon')],
@@ -397,11 +408,12 @@
     'muscle up': [item('dominadas')],
     'jalon al pecho': [item('polea', 'Polea alta')],
     'jalon al pecho unilateral': [item('polea', 'Polea alta')],
-    'jalon al pecho agarre supino': [item('polea', 'Polea alta')],
+    'jalon al pecho agarre supino': [item('polea', 'Polea alta'), item('barra-corta-polea')],
     'remo con barra': [item('barra')],
     'remo con mancuerna': [item('mancuernas', 'Mancuerna'), item('banco')],
     'remo en maquina': [item('maquina-remo')],
     'remo unilateral en maquina': [item('maquina-remo')],
+    'remo unilateral en polea': [item('polea', 'Polea baja'), item('manilla-individual-polea')],
     'remo t': [item('barra-landmine')],
     'pull over': [item('polea', 'Polea alta')],
     'face pull': [item('polea'), item('cuerda-polea')],
@@ -427,15 +439,18 @@
     'curl biceps banco inclinado': [item('mancuernas'), item('banco-inclinado')],
     'curl biceps en barra': [item('barra', 'Barra')],
     'curl biceps predicador': [item('banco-predicador'), item('barra-z')],
+    'curl biceps predicador con mancuerna': [item('banco-predicador'), item('mancuernas', 'Mancuerna')],
     'curl biceps bayesian': [item('polea', 'Polea baja')],
+    'curl biceps en polea con cajon bajo': [item('polea', 'Polea baja'), item('barra-corta-polea'), item('cajon', 'Cajón bajo')],
     'extension triceps': [item('polea', 'Polea alta')],
-    'jm press': [item('barra'), item('banco')],
+    'jm press': [item('barra'), item('banco-con-soportes')],
     'katana de triceps': [item('polea'), item('cuerda-polea')],
     'press frances': [item('barra-z'), item('banco')],
     'patada de gluteo': [item('polea', 'Polea baja'), item('tobillera-polea')],
     'plancha': [item('corporal'), item('colchoneta')],
     'crunch abdominal con mancuerna': [item('mancuernas', 'Mancuerna'), item('colchoneta')],
     'crunch abdominal en polea': [item('polea'), item('cuerda-polea')],
+    'crunch abdominal en maquina': [item('maquina-crunch-abdominal')],
     'flexiones': [item('corporal')],
     'burpees': [item('corporal')],
     'remo con banda elastica': [item('liga')],
@@ -448,7 +463,7 @@
   ];
   // Sin dato propio, se deduce del nombre; si el nombre no lo dice, no se adivina.
   function equipmentFor(name) {
-    var key = fold(name).replace(/-/g, ' ');
+    var key = fold(name).replace(/[-‐‑–—]/g, ' ').replace(/\s+/g, ' ').replace(/^step\s*up(?=\s|$)/, 'step up');
     if (Object.hasOwn(EQUIPMENT, key)) return EQUIPMENT[key];
     var found = [];
     EQUIPMENT_RULES.forEach(function (rule) {

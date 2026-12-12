@@ -154,6 +154,19 @@ test('a file without a routine sheet explains what is missing', async () => {
   await assert.rejects(X.parseRoutineWorkbook(new ArrayBuffer(10)), error => error.code === 'not_xlsx');
 });
 
+test('imports the old Step Up name with the renamed entry and keeps equipment variants distinct', async () => {
+  const X = await excel();
+  const library = ['Step Up en polea', 'Step Up en máquina', 'Step Up con mancuernas'];
+  const inputs = ['Step‑up', 'Step Up con mancuernas', 'StepUp en maquina', 'Step-up en polea', 'Step Up con barra'];
+  const rows = [[1, {2:'DÍA 1'}], [2, header],
+    ...inputs.map((name, index) => [index + 3, {3:name, 4:3, 5:'8/lado'}])];
+  const result = await X.parseRoutineWorkbook(workbook([{name:'RUTINA', xml:sheet(rows)}]), { library });
+  assert.deepEqual(result.days[0].exercises.map(exercise => exercise.name),
+    ['Step Up con mancuernas', 'Step Up con mancuernas', 'Step Up en máquina', 'Step Up en polea', 'Step Up con barra']);
+  assert.equal(result.days[0].exercises[0].note, 'Step‑up');
+  assert.ok(result.days[0].exercises.every(exercise => exercise.reps === '8/lado'));
+});
+
 // Plantilla en inglés ("Day 1:", Type / Exercise / Sets…), como la de las semanas W9–W11.
 const englishHeader = {2:'Type', 3:'Exercise', 4:'Sets', 5:'Reps', 6:'RPE', 7:'RIR', 8:'Weight used', 9:'ANTIGUO', 10:'Notes'};
 const english = sheet([
