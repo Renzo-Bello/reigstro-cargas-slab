@@ -1,5 +1,6 @@
 import { demoAccounts } from './fixtures.mjs';
 import { clientLogView, dayNumber, daySwaps, exerciseHistory, planDay } from './client-log.mjs';
+import { dailyMessage, localClock, missedNotice, reminderKey, reminderPrefs } from './reminders.mjs';
 
 import {
   approveWeeklyPlan, canEditRoutine, chileWeek, hasEntry, weeklyPlan, weeklySnapshots, writeWeeklyPlan,
@@ -283,7 +284,7 @@ function publicUser({ email, username, role }) {
 
 async function sessionView(db, tokenHash) {
   const { results } = await db.prepare(`
-    SELECT u.email, u.username, u.role, s.key, s.value, s.version
+    SELECT u.id, u.email, u.username, u.role, s.key, s.value, s.version
     FROM pilot_sessions auth JOIN pilot_users u ON u.id = auth.user_id
     LEFT JOIN pilot_state s ON s.user_id = u.id
     WHERE auth.token_hash = ? AND auth.expires_at > unixepoch() AND u.status = 'active'
@@ -292,7 +293,33 @@ async function sessionView(db, tokenHash) {
   const user = publicUser(results[0]);
   const state = Object.fromEntries(results.filter(row => row.key !== null)
     .map(({ key, value, version }) => [key, { value, version }]));
-  return { user, state: user.role === 'client' ? clientVisibleState(state) : state };
+  const catalog = user.role === 'coach' ? customExercises(state[customExercisesKey]?.value) : await coachCatalog(db);
+  if (user.role !== 'client') return { user, state, catalog };
+  const visible = clientVisibleState(state);
+  return { user, state: visible, catalog, daily: await clientDaily(db, results[0].id, visible, results[0].username) };
+}
+
+// ¿Registró hoy (en su día local) algún entrenamiento, de cualquier día del plan?
+async function trainedOn(db, clientId, now, clock) {
+  const midnight = Math.floor(now.getTime() / 1000) - clock.sinceMidnight;
+  return Boolean(await db.prepare(`
+    SELECT 1 AS found FROM pilot_events WHERE client_id = ? AND kind IN ('session_started', 'session_finished')
+      AND created_at >= ? AND created_at < ?
+  `).bind(clientId, midnight, midnight + 86400).first('found'));
+}
+
+// Mensaje del día en la app del cliente (el mismo que el recordatorio), en su zona horaria.
+async function clientDaily(db, clientId, state, name) {
+  try {
+    const values = Object.fromEntries(Object.entries(state).map(([key, entry]) => [key, entry.value]));
+    const now = new Date();
+    const clock = localClock(now, reminderPrefs(values[reminderKey]).tz);
+    const trainedToday = await trainedOn(db, clientId, now, clock);
+    return dailyMessage({ state: values, today: clock.date, name, trainedToday });
+  } catch (error) {
+    console.error('StrengthLab daily message failed', error?.name);
+    return null;
+  }
 }
 
 // Del plan, el cliente solo ve los meses que el entrenador le desbloqueó.
@@ -1568,6 +1595,10 @@ function sessionNotices(key, before, after) {
         detail: { ...place, exercises: now.exercises.length, done: now.exercises.filter(exercise => exercise.hecho).length },
       });
     }
+    // Un comentario nuevo para el entrenador avisa una vez por día.
+    if (now.comment && !planDay(previous, dayKey).comment) {
+      found.push({ kind: 'session_comment', dedupe: 'comment:' + id, detail: { ...place, text: now.comment.slice(0, 200) } });
+    }
     // Un cambio de ejercicio avisa una vez por día y por par original→variante.
     const earlier = daySwaps(previous[dayKey]);
     for (const [pair, swap] of daySwaps(plan[dayKey])) {
@@ -1606,11 +1637,19 @@ function swapText(detail) {
 function noticeText(kind, name, detail) {
   if (kind === 'joined') return { title: name + ' activó su cuenta', body: 'Ya puede entrar a su plan de entrenamiento.' };
   if (kind === 'app_opened') return { title: name + ' entró a la app', body: 'Primera vez hoy.' };
+  if (kind === 'missed_streak') {
+    const since = typeof detail.since === 'string' ? detail.since.slice(8, 10) + '/' + detail.since.slice(5, 7) : '';
+    return {
+      title: name + ' lleva ' + (detail.missed || 2) + ' sesiones sin registrar',
+      body: (since ? 'Desde el ' + since + '. ' : '') + 'Un mensaje tuyo puede ayudar a que retome.',
+    };
+  }
   const place = ['Mes ' + detail.month, 'Semana ' + detail.week, 'Día ' + detail.day];
   if (detail.title) place.push(detail.title);
   if (detail.mode === 'casa') place.push('Casa');
   if (kind === 'session_started') return { title: name + ' empezó a entrenar', body: place.join(' · ') };
   if (kind === 'exercise_swapped') return { title: name + ' cambió un ejercicio', body: swapText(detail) + ' · ' + place.join(' · ') };
+  if (kind === 'session_comment') return { title: name + ' te dejó un comentario', body: '«' + (detail.text || '') + '» · ' + place.join(' · ') };
   return {
     title: name + ' terminó su entrenamiento',
     body: place.join(' · ') + (detail.exercises ? ' · ' + detail.done + ' de ' + detail.exercises + ' ejercicios' : ''),
@@ -1738,6 +1777,35 @@ export async function encryptPush(subscription, plaintext) {
   return concatBytes(header, localKey, sealed);
 }
 
+// Envía cada aviso (ya cifrado por teléfono) y olvida los teléfonos que lo rechazan.
+async function sendPushes(db, devices, payloads, host) {
+  if (!devices.length || !payloads.length) return;
+  const keys = await vapidKeys(db);
+  const subject = 'https://' + host;
+  const gone = new Set();
+  for (const payload of payloads) {
+    const body = encoder.encode(JSON.stringify(payload));
+    await Promise.all(devices.filter(device => !gone.has(device.endpoint)).map(async device => {
+      const response = await fetch(device.endpoint, {
+        method: 'POST',
+        headers: {
+          Authorization: await vapidAuthorization(keys, device.endpoint, subject),
+          'Content-Encoding': 'aes128gcm',
+          'Content-Type': 'application/octet-stream',
+          TTL: payload.ttl ? String(payload.ttl) : '86400',
+          Urgency: payload.urgency || 'high',
+        },
+        body: await encryptPush(device, body),
+      });
+      // 404 o 410: el teléfono quitó el permiso o la suscripción venció.
+      if (response.status === 404 || response.status === 410) gone.add(device.endpoint);
+    }).map(task => task.catch(error => console.error('StrengthLab push not delivered', error?.name))));
+  }
+  if (gone.size) {
+    await db.batch([...gone].map(endpoint => db.prepare(`DELETE FROM pilot_push_subscriptions WHERE endpoint = ?`).bind(endpoint)));
+  }
+}
+
 // Envía los avisos pendientes de la última hora a los teléfonos del entrenador.
 async function deliverNotices(db, url) {
   const { results: notices } = await db.prepare(`
@@ -1757,31 +1825,10 @@ async function deliverNotices(db, url) {
     SELECT id, coach_alias, username, email FROM pilot_users WHERE id IN (${ids.map(() => '?').join(', ')})
   `).bind(...ids).all();
   const names = new Map(clients.map(client => [client.id, client.coach_alias || client.username || client.email]));
-  const keys = await vapidKeys(db);
-  const subject = 'https://' + url.host;
-  const gone = new Set();
-  for (const notice of notices.sort((a, b) => a.id - b.id)) {
-    const text = noticeText(notice.kind, names.get(notice.client_id) || 'Un cliente', parseDetail(notice.detail));
-    const payload = encoder.encode(JSON.stringify({ ...text, tag: 'aviso-' + notice.id, client: notice.client_id }));
-    await Promise.all(devices.filter(device => !gone.has(device.endpoint)).map(async device => {
-      const response = await fetch(device.endpoint, {
-        method: 'POST',
-        headers: {
-          Authorization: await vapidAuthorization(keys, device.endpoint, subject),
-          'Content-Encoding': 'aes128gcm',
-          'Content-Type': 'application/octet-stream',
-          TTL: '86400',
-          Urgency: 'high',
-        },
-        body: await encryptPush(device, payload),
-      });
-      // 404 o 410: el teléfono quitó el permiso o la suscripción venció.
-      if (response.status === 404 || response.status === 410) gone.add(device.endpoint);
-    }).map(task => task.catch(error => console.error('StrengthLab push not delivered', error?.name))));
-  }
-  if (gone.size) {
-    await db.batch([...gone].map(endpoint => db.prepare(`DELETE FROM pilot_push_subscriptions WHERE endpoint = ?`).bind(endpoint)));
-  }
+  await sendPushes(db, devices, notices.sort((a, b) => a.id - b.id).map(notice => ({
+    ...noticeText(notice.kind, names.get(notice.client_id) || 'Un cliente', parseDetail(notice.detail)),
+    tag: 'aviso-' + notice.id, client: notice.client_id,
+  })), url.host);
 }
 
 function pushEndpoint(value) {
@@ -1798,15 +1845,16 @@ function pushEndpoint(value) {
   return endpoint.href;
 }
 
-// El teléfono del entrenador se suscribe (PUT) o se da de baja (DELETE) de los avisos.
-async function coachPush(request, env, url) {
+// Un teléfono se suscribe (PUT) o se da de baja (DELETE) de los avisos: el del entrenador
+// recibe las novedades de sus clientes; el del cliente, sus recordatorios.
+async function pushDevice(request, env, url, role) {
   const db = env.DB;
-  const coach = await requireSession(request, db, url, 'coach');
+  const account = await requireSession(request, db, url, role);
   if (request.method === 'GET') return json({ publicKey: (await vapidKeys(db)).publicKey });
   const body = await readJson(request);
   const endpoint = pushEndpoint(body.endpoint ?? body.subscription?.endpoint);
   if (request.method === 'DELETE') {
-    await db.prepare(`DELETE FROM pilot_push_subscriptions WHERE endpoint = ? AND user_id = ?`).bind(endpoint, coach.id).run();
+    await db.prepare(`DELETE FROM pilot_push_subscriptions WHERE endpoint = ? AND user_id = ?`).bind(endpoint, account.id).run();
     return json({ subscribed: false });
   }
   const { p256dh, auth } = body.subscription?.keys ?? {};
@@ -1815,17 +1863,201 @@ async function coachPush(request, env, url) {
   if (!publicKey || publicKey.length !== 65 || publicKey[0] !== 4 || !secret || secret.length !== 16) {
     throw invalid('invalid_subscription', 'Este navegador no ofrece avisos compatibles.');
   }
+  // Un teléfono que ya recibe los avisos del entrenador sigue siendo suyo: la cuenta de un
+  // cliente abierta en el mismo navegador (por ejemplo, para probar) no se lo quita.
+  const keepCoach = role === 'client'
+    ? `WHERE (SELECT role FROM pilot_users WHERE id = pilot_push_subscriptions.user_id) IS NOT 'coach'` : '';
   await db.batch([
     db.prepare(`
       INSERT INTO pilot_push_subscriptions (endpoint, user_id, p256dh, auth, created_at) VALUES (?, ?, ?, ?, unixepoch())
-      ON CONFLICT (endpoint) DO UPDATE SET user_id = excluded.user_id, p256dh = excluded.p256dh, auth = excluded.auth
-    `).bind(endpoint, coach.id, p256dh, auth),
+      ON CONFLICT (endpoint) DO UPDATE SET user_id = excluded.user_id, p256dh = excluded.p256dh, auth = excluded.auth ${keepCoach}
+    `).bind(endpoint, account.id, p256dh, auth),
     db.prepare(`
       DELETE FROM pilot_push_subscriptions WHERE user_id = ? AND endpoint NOT IN (
         SELECT endpoint FROM pilot_push_subscriptions WHERE user_id = ? ORDER BY created_at DESC LIMIT ${maxPushDevices})
-    `).bind(coach.id, coach.id),
+    `).bind(account.id, account.id),
+    // Los recordatorios salen sin una visita de por medio: se guarda la dirección de la app para firmarlos.
+    db.prepare(`
+      INSERT INTO pilot_settings (key, value) VALUES ('origin', ?)
+      ON CONFLICT (key) DO UPDATE SET value = excluded.value WHERE pilot_settings.value <> excluded.value
+    `).bind(url.host),
   ]);
   return json({ subscribed: true });
+}
+
+const coachPush = (request, env, url) => pushDevice(request, env, url, 'coach');
+const clientPush = (request, env, url) => pushDevice(request, env, url, 'client');
+
+/* ── Recordatorios diarios del cliente (cron cada hora) ── */
+const reminderWindow = 3;
+
+// Una vez por hora: a cada cliente con recordatorios, su mensaje del día a la hora que eligió;
+// y al entrenador, quién lleva dos o más sesiones sin registrar.
+export async function sendReminders(env, now = new Date()) {
+  const db = env.DB;
+  const host = (await db.prepare(`SELECT value FROM pilot_settings WHERE key = 'origin'`).first('value')) || env.PILOT_PUBLIC_HOST;
+  const { results } = await db.prepare(`
+    SELECT client.id, client.username, state.key, state.value FROM pilot_users client
+    LEFT JOIN pilot_state state ON state.user_id = client.id AND (
+      state.key LIKE 'slab-registro-plan%' OR state.key LIKE 'slab-start-date%' OR
+      state.key IN ('${trainingDaysKey}', '${unlockKey}', '${reminderKey}'))
+    WHERE client.role = 'client' AND client.status = 'active'
+  `).all();
+  const clients = new Map();
+  for (const row of results) {
+    if (!clients.has(row.id)) clients.set(row.id, { name: row.username, state: {} });
+    if (row.key !== null) clients.get(row.id).state[row.key] = row.value;
+  }
+  const { results: deviceRows } = await db.prepare(`
+    SELECT device.user_id, device.endpoint, device.p256dh, device.auth FROM pilot_push_subscriptions device
+    JOIN pilot_users account ON account.id = device.user_id
+    WHERE account.role = 'client' AND account.status = 'active'
+  `).all();
+  const devices = new Map();
+  for (const device of deviceRows) {
+    if (!devices.has(device.user_id)) devices.set(device.user_id, []);
+    devices.get(device.user_id).push(device);
+  }
+  const alerts = [];
+  let sent = 0;
+  for (const [id, client] of clients) {
+    try {
+      const prefs = reminderPrefs(client.state[reminderKey]);
+      const clock = localClock(now, prefs.tz);
+      // Al entrenador no se le avisa de noche.
+      if (clock.hour >= 8 && clock.hour < 22) {
+        const alert = missedNotice(client.state, clock.date);
+        if (alert) alerts.push({ id, ...alert });
+      }
+      const phones = devices.get(id) || [];
+      if (!host || !prefs.on || !phones.length || clock.hour < prefs.hour || clock.hour >= prefs.hour + reminderWindow) continue;
+      // Ya registró algo hoy (de cualquier día del plan): no hace falta recordarle.
+      const trainedToday = await trainedOn(db, id, now, clock);
+      const message = dailyMessage({ state: client.state, today: clock.date, name: client.name, trainedToday });
+      if (!message || message.kind === 'done') continue;
+      // Un recordatorio por día: la fila se reclama antes de enviar, así dos ejecuciones no repiten.
+      const claimed = await db.prepare(`
+        INSERT INTO pilot_settings (key, value) VALUES (?, ?)
+        ON CONFLICT (key) DO UPDATE SET value = excluded.value WHERE pilot_settings.value <> excluded.value
+        RETURNING key
+      `).bind('reminder:' + id, clock.date).first('key');
+      if (!claimed) continue;
+      await sendPushes(db, phones, [{
+        title: message.title, body: message.body, tag: 'recordatorio', kind: 'reminder',
+        open: message.kind === 'training' || message.kind === 'comeback' ? 'registro' : 'inicio',
+        ttl: 6 * 3600, urgency: 'normal',
+      }], host);
+      sent += 1;
+    } catch (error) {
+      console.error('StrengthLab reminder failed', error?.name);
+    }
+  }
+  if (alerts.length) {
+    await db.batch(alerts.map(alert => db.prepare(`
+      INSERT OR IGNORE INTO pilot_events (client_id, kind, detail, dedupe, created_at) VALUES (?, ?, ?, ?, unixepoch())
+    `).bind(alert.id, alert.kind, JSON.stringify(alert.detail), alert.dedupe)));
+    if (host) await deliverNotices(db, { host });
+  }
+  return { sent, alerts: alerts.length };
+}
+
+/* ── Ejercicios propios del entrenador: se suman a la biblioteca de todos ── */
+const customExercisesKey = 'slab-custom-exercises';
+const maxCustomExercises = 150;
+const exerciseGroups = ['Pierna', 'Glúteos', 'Espalda', 'Pecho', 'Hombros', 'Bíceps', 'Tríceps', 'Core', 'Cuerpo completo', 'Cardio'];
+const exercisePlaces = ['gimnasio', 'casa', 'ambos'];
+const exerciseKey = name => name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+
+function exerciseVideo(value) {
+  const text = optionalText(value, 300);
+  if (!text) return text;
+  try {
+    const link = new URL(text);
+    return link.protocol === 'https:' && !link.username && !link.password ? link.href : null;
+  } catch {
+    return null;
+  }
+}
+
+// Valida la lista que guarda el entrenador; lanza un error que dice qué ejercicio revisar.
+function customExerciseList(input) {
+  if (!Array.isArray(input) || input.length > maxCustomExercises) {
+    throw invalid('invalid_exercises', 'La biblioteca admite hasta ' + maxCustomExercises + ' ejercicios propios.');
+  }
+  const seen = new Set();
+  return input.map(item => {
+    const name = optionalText(item?.nombre, 60);
+    const muscle = exerciseGroups.includes(item?.musculo) ? item.musculo : null;
+    const place = item?.lugar === undefined ? 'gimnasio' : exercisePlaces.includes(item.lugar) ? item.lugar : null;
+    const video = exerciseVideo(item?.video);
+    const note = optionalText(item?.nota, 400);
+    if (!name || name.length < 2 || !/^[\p{L}\p{N}]/u.test(name) || /[<>]/.test(name)) {
+      throw invalid('invalid_exercises', 'Cada ejercicio necesita un nombre de 2 a 60 caracteres.');
+    }
+    if (!muscle || !place || video === null || note === null) {
+      throw invalid('invalid_exercises', 'Revisa «' + name + '»: grupo muscular, lugar, enlace del video (https) y la nota.');
+    }
+    const key = exerciseKey(name);
+    if (seen.has(key)) throw invalid('invalid_exercises', '«' + name + '» está repetido.');
+    seen.add(key);
+    const exercise = { nombre: name, musculo: muscle, lugar: place };
+    if (video) exercise.video = video;
+    if (note) exercise.nota = note;
+    return exercise;
+  });
+}
+
+// Lo guardado nunca rompe la app: si algo no calza, se ignora ese ejercicio.
+function customExercises(value) {
+  let list;
+  try {
+    list = JSON.parse(value || '[]');
+  } catch {
+    return [];
+  }
+  return (Array.isArray(list) ? list : []).flatMap(item => {
+    try {
+      return customExerciseList([item]);
+    } catch {
+      return [];
+    }
+  });
+}
+
+async function coachCatalog(db) {
+  const value = await db.prepare(`
+    SELECT state.value FROM pilot_state state JOIN pilot_users coach ON coach.id = state.user_id
+    WHERE state.key = '${customExercisesKey}' AND coach.role = 'coach' AND coach.status = 'active'
+    ORDER BY state.version DESC LIMIT 1
+  `).first('value');
+  return customExercises(value);
+}
+
+async function coachExercises(request, env, url) {
+  const db = env.DB;
+  const coach = await requireSession(request, db, url, 'coach');
+  const stored = await db.prepare(`SELECT value, version FROM pilot_state WHERE user_id = ? AND key = ?`)
+    .bind(coach.id, customExercisesKey).first();
+  const version = stored?.version ?? 0;
+  if (request.method === 'GET') return json({ exercises: customExercises(stored?.value), version });
+  const input = await readJson(request, 200000);
+  if (input.version !== version) throw new ApiError(409, 'state_conflict', 'La biblioteca cambió en otra sesión. Vuelve a abrirla.');
+  const exercises = customExerciseList(input.exercises);
+  const value = JSON.stringify(exercises);
+  const saved = version === 0
+    ? await db.prepare(`
+        INSERT INTO pilot_state (user_id, key, value, version) SELECT ?, ?, ?, 1 WHERE ${activeCoachSession}
+        ON CONFLICT (user_id, key) DO NOTHING RETURNING version
+      `).bind(coach.id, customExercisesKey, value, coach.token_hash).first()
+    : await db.prepare(`
+        UPDATE pilot_state SET value = ?, version = version + 1
+        WHERE user_id = ? AND key = ? AND version = ? AND ${activeCoachSession} RETURNING version
+      `).bind(value, coach.id, customExercisesKey, version, coach.token_hash).first();
+  if (!saved) {
+    await requireSession(request, db, url, 'coach');
+    throw new ApiError(409, 'state_conflict', 'La biblioteca cambió en otra sesión. Vuelve a abrirla.');
+  }
+  return json({ exercises, version: saved.version });
 }
 
 const routes = new Map([
@@ -1845,6 +2077,8 @@ const routes = new Map([
   ['/api/coach/events', ['GET, PUT', coachEvents]],
   ['/api/coach/push', ['GET, PUT, DELETE', coachPush]],
   ['/api/coach/weekly-plan', ['GET, POST', coachWeeklyPlan]],
+  ['/api/coach/exercises', ['GET, PUT', coachExercises]],
+  ['/api/push', ['GET, PUT, DELETE', clientPush]],
   ['/api/coach/routine', ['GET, PUT', coachRoutine]],
   ['/api/coach/routine-import', ['PUT', coachRoutineImport]],
   ['/api/coach/schedule', ['PUT', coachSchedule]],

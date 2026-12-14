@@ -1,11 +1,11 @@
-const CACHE_NAME = 'strengthlab-pilot-shell-v42';
+const CACHE_NAME = 'strengthlab-pilot-shell-v43';
 const APP_SHELL = [
   './',
   './index.html',
-  './pilot/browser.css?v=semanal-1',
+  './pilot/browser.css?v=adherencia-1',
   './pilot/rutina-excel.js?v=correcciones-1',
   './pilot/rutina-doc.js?v=documento-1',
-  './pilot/browser.js?v=semanal-1',
+  './pilot/browser.js?v=adherencia-1',
   './pilot/progression.mjs?v=progresion-2',
   './assets/app-enhancements.css?v=dias-2',
   './assets/app-enhancements.js?v=interfaz-1',
@@ -16,8 +16,10 @@ const APP_SHELL = [
   './assets/progress-overview.js?v=dinamica-1',
   './assets/progress-overview.css?v=dinamica-1',
   './assets/menu.css?v=dinamica-1',
-  './assets/effort.js?v=escala-1',
-  './assets/effort.css?v=escala-1',
+  './assets/effort.js?v=escala-2',
+  './assets/effort.css?v=escala-2',
+  './assets/engagement.js?v=adherencia-1',
+  './assets/engagement.css?v=adherencia-1',
   './assets/set-keypad.js?v=teclado-1',
   './assets/set-keypad.css?v=teclado-1',
   './assets/registro.css?v=dias-4',
@@ -69,7 +71,11 @@ self.addEventListener('push', event => {
     icon: './favicon.png',
     badge: './favicon-32.png',
     tag: notice.tag || 'strengthlab-aviso',
-    data: { client: typeof notice.client === 'string' ? notice.client : '' }
+    data: {
+      client: typeof notice.client === 'string' ? notice.client : '',
+      kind: notice.kind === 'reminder' ? 'reminder' : '',
+      open: notice.open === 'registro' ? 'registro' : ''
+    }
   }));
 });
 // Tocar el aviso abre la app (o la trae al frente) en la ficha de ese cliente.
@@ -88,6 +94,17 @@ self.addEventListener('notificationclick', event => {
     return;
   }
   event.notification.close();
+  // Recordatorio diario del cliente: abre la app (en un día de entreno, directo al registro).
+  if (data.kind === 'reminder') {
+    const hash = data.open === 'registro' ? '#entreno' : '';
+    event.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(windows => {
+      const open = windows.find(item => item.url.startsWith(self.registration.scope));
+      if (!open) return self.clients.openWindow(new URL('./' + hash, self.registration.scope).href);
+      if (hash) open.postMessage({ type: 'strengthlab-open-workout', day: null });
+      return open.focus();
+    }));
+    return;
+  }
   const client = data.client;
   const target = new URL(client ? './#registros=' + encodeURIComponent(client) : './', self.registration.scope).href;
   event.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(windows => {

@@ -1,4 +1,5 @@
 /* Escala de esfuerzo (RPE y RIR) con colores: de verde (liviano) a rojo (máximo).
+   También el esfuerzo de toda la sesión (session) y las horas de sueño (sleep).
    - SLABEffort.pick(): hoja inferior con un deslizador para elegir el esfuerzo de una serie.
    - SLABEffort.slider(): el mismo deslizador dentro de una página (Sobre RIR).
    - SLABEffort.paint(): pinta una casilla con el color de su valor. */
@@ -34,9 +35,52 @@
         '0': ['Sin reserva', 'Hiciste la última repetición limpia posible.'],
       },
     },
+    // Esfuerzo de la sesión completa (RPE de sesión).
+    session: {
+      label: 'RPE',
+      stops: ['5', '6', '7', '8', '9', '10'],
+      intensity: function(v) { return (v - 5) / 5; },
+      empty: 'Elige cuánto te costó la sesión.',
+      help: 'Qué tan dura fue la sesión completa, de 5 (liviana) a 10 (no podías dar más). Le ayuda a tu coach a ajustar las próximas.',
+      title: '¿Qué tan dura fue la sesión?',
+      info: {
+        '10': ['Máxima', 'No podías dar más.'],
+        '9': ['Muy dura', 'Casi al límite toda la sesión.'],
+        '8': ['Dura', 'Costó; terminaste cansado.'],
+        '7': ['Exigente', 'Trabajaste fuerte, pero con control.'],
+        '6': ['Moderada', 'Cómoda; te quedó bastante energía.'],
+        '5': ['Liviana', 'Podías haber hecho mucho más.'],
+      },
+    },
+    // Horas de sueño de la noche anterior: dormir más es verde.
+    sleep: {
+      label: 'Sueño',
+      stops: ['4', '5', '6', '7', '8', '9'],
+      ticks: ['≤4', '5', '6', '7', '8', '9+'],
+      unit: ' h',
+      intensity: function(v) { return (8 - v) / 4; },
+      empty: 'Elige cuántas horas dormiste.',
+      help: 'Las horas que dormiste la noche anterior. Dormir poco cambia cómo rindes y cuánto te recuperas.',
+      title: '¿Cuánto dormiste anoche?',
+      info: {
+        '4': ['Muy poco', '4 horas o menos. Hoy baja la exigencia si lo necesitas.'],
+        '5': ['Poco', 'Unas 5 horas. Cuesta rendir y recuperar.'],
+        '6': ['Justo', 'Unas 6 horas. Algo corto para recuperar bien.'],
+        '7': ['Bien', 'Unas 7 horas. Buen descanso.'],
+        '8': ['Muy bien', 'Unas 8 horas. Descanso ideal.'],
+        '9': ['Excelente', '9 horas o más.'],
+      },
+    },
   };
 
-  function scaleOf(kind) { return SCALES[kind === 'rir' ? 'rir' : 'rpe']; }
+  function kindOf(kind) { return SCALES[kind] ? kind : 'rpe'; }
+  function scaleOf(kind) { return SCALES[kindOf(kind)]; }
+  // Texto de un valor en su escala: «≤4 h», «7 h», «RPE 8».
+  function display(kind, value) {
+    var scale = scaleOf(kind), i = scale.stops.indexOf(String(value));
+    var text = i >= 0 && scale.ticks ? scale.ticks[i] : String(value);
+    return scale.unit ? text + scale.unit : text;
+  }
   function num(value) { var n = parseFloat(String(value == null ? '' : value).replace(',', '.')); return isFinite(n) ? n : null; }
   function clamp(n, a, b) { return Math.max(a, Math.min(b, n)); }
 
@@ -77,13 +121,13 @@
   }
   function equivalent(kind, value) {
     var n = num(value);
-    if (n === null) return '';
+    if (n === null || (kind !== 'rir' && kind !== 'rpe')) return '';
     var other = Math.round((10 - n) * 10) / 10;
     return kind === 'rir' ? 'RPE ' + String(other) : (other >= 0 && other <= 5 ? 'RIR ' + String(other) : '');
   }
   function describe(kind, value) {
     var scale = scaleOf(kind), index = nearest(kind, value);
-    if (index === null) return {title: 'Sin registrar', detail: 'Elige cuánto te costó la serie.', equivalent: ''};
+    if (index === null) return {title: 'Sin registrar', detail: scale.empty || 'Elige cuánto te costó la serie.', equivalent: ''};
     var info = scale.info[scale.stops[index]];
     return {title: info[0], detail: info[1], equivalent: equivalent(kind, value)};
   }
@@ -120,7 +164,7 @@
     scale.stops.forEach(function(stop, i) {
       var tick = document.createElement('span');
       tick.className = 'effort-tick';
-      tick.textContent = stop;
+      tick.textContent = scale.ticks ? scale.ticks[i] : stop;
       tick.style.left = 'calc(var(--effort-pad) + (100% - 2 * var(--effort-pad)) * ' + (i / (scale.stops.length - 1)) + ')';
       track.appendChild(tick);
     });
@@ -139,11 +183,11 @@
       thumb.style.left = 'calc(var(--effort-pad) + (100% - 2 * var(--effort-pad)) * ' + (pct / 100) + ')';
       thumb.style.setProperty('--effort-solid', c.solid);
       thumb.style.setProperty('--effort-on', c.on);
-      thumbLabel.textContent = stop;
+      thumbLabel.textContent = scale.ticks ? scale.ticks[i] : stop;
       Array.prototype.forEach.call(track.children, function(tick, t) { tick.classList.toggle('is-current', t === i); });
       var info = describe(kind, stop);
       root.setAttribute('aria-valuenow', String(i));
-      root.setAttribute('aria-valuetext', scale.label + ' ' + stop + ', ' + info.title);
+      root.setAttribute('aria-valuetext', scale.label + ' ' + display(kind, stop) + ', ' + info.title);
     }
     function set(i, fromUser, animate) {
       i = clamp(i, 0, scale.stops.length - 1);
@@ -203,7 +247,8 @@
     var number = box.querySelector('.effort-number');
     box._show = function(value, bump) {
       var info = describe(kind, value), c = colors(kind, value);
-      number.textContent = value === '' || value == null ? '—' : String(value);
+      var scale = scaleOf(kind), at = scale.stops.indexOf(String(value));
+      number.textContent = value === '' || value == null ? '—' : at >= 0 && scale.ticks ? scale.ticks[at] : String(value);
       paint(box, kind, value);
       box.querySelector('.effort-title').textContent = info.title;
       box.querySelector('.effort-detail').textContent = info.detail + (info.equivalent ? ' Equivale a ' + info.equivalent + '.' : '');
@@ -269,13 +314,13 @@
   var active = null;
   function pick(options) {
     var dialog = ensureSheet();
-    var kind = options.kind === 'rir' ? 'rir' : 'rpe', scale = scaleOf(kind);
+    var kind = kindOf(options.kind), scale = scaleOf(kind);
     var hasValue = !(options.value === '' || options.value == null);
     // Sin valor todavía: parte en el objetivo de la serie, si lo hay.
     var start = nearest(kind, hasValue ? options.value : options.suggest);
-    dialog.querySelector('#effortSheetTitle').textContent = options.title || ('¿Qué tan dura fue? · ' + scale.label);
+    dialog.querySelector('#effortSheetTitle').textContent = options.title || scale.title || ('¿Qué tan dura fue? · ' + scale.label);
     dialog.querySelector('.effort-sheet-context').textContent = options.context || '';
-    dialog.querySelector('.effort-help-text').textContent = kind === 'rir'
+    dialog.querySelector('.effort-help-text').textContent = scale.help ? scale.help : kind === 'rir'
       ? 'RIR son las repeticiones que te quedaban en reserva con buena técnica. 0 significa que hiciste la última repetición limpia posible.'
       : 'RPE es qué tan dura fue la serie, de 6 (liviana) a 10 (no podías hacer otra repetición). RPE 8 equivale a dejar 2 repeticiones en reserva.';
     dialog.querySelector('.effort-help-text').hidden = true;
@@ -292,7 +337,8 @@
       save.disabled = !c;
       save.style.setProperty('--effort-solid', c ? c.solid : '');
       save.style.setProperty('--effort-on', c ? c.on : '');
-      save.querySelector('span').textContent = c ? 'Guardar ' + scale.label + ' ' + value : 'Elige un valor';
+      save.querySelector('span').textContent = !c ? 'Elige un valor'
+        : 'Guardar ' + (scale.unit ? display(kind, value) : scale.label + ' ' + value);
     }
     dialog.querySelector('.effort-sheet-slider').replaceChildren(slider);
     readout._show(start === null ? '' : scale.stops[start], false);
@@ -349,5 +395,5 @@
     return {set: function(value) { var i = nearest(kind, value); if (i !== null) control._set(i); }};
   }
 
-  window.SLABEffort = {pick: pick, slider: slider, paint: paint, colors: colors, describe: describe, gradient: gradient, nearest: nearest};
+  window.SLABEffort = {pick: pick, slider: slider, paint: paint, colors: colors, describe: describe, gradient: gradient, nearest: nearest, display: display};
 })();

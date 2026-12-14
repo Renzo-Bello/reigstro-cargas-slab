@@ -6,7 +6,7 @@ import { Readable } from 'node:stream';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 
-import { handlePilotApi } from './api.mjs';
+import { handlePilotApi, sendReminders } from './api.mjs';
 import { appAsset } from './assets.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -120,6 +120,12 @@ const server = createServer(async (incoming, outgoing) => {
     outgoing.end('No se pudo completar la solicitud.');
   }
 });
+// Igual que el cron de la nube: cada hora, los recordatorios del día.
+const remind = () => sendReminders({ ...process.env, DB }).catch(error => {
+  process.stderr.write(`No se pudieron enviar los recordatorios (${error.name}).\n`);
+});
+setInterval(remind, 60 * 60 * 1000).unref();
+
 server.listen(port, host, () => {
   process.stdout.write(`StrengthLab Piloto · http://${host}:${server.address().port}/\n`);
 });

@@ -1,0 +1,90 @@
+/* Adherencia (assets/engagement.js): esfuerzo y sueño con deslizador, cardio propio,
+   comentario para el coach, mensaje del día y recordatorio diario. */
+
+/* Botón con el valor y su color (esfuerzo de la sesión, sueño) */
+.session-pick {box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-width:0;width:100%;min-height:46px;padding:4px 8px;border:1px solid var(--border-hover);border-radius:10px;background:var(--dark-2);color:var(--text-mid);font:500 15px var(--font-body);cursor:pointer;transition:background .3s ease,border-color .3s ease,color .3s ease;-webkit-tap-highlight-color:transparent}
+.session-pick-value {font:600 15px/1.15 var(--font-body);white-space:nowrap}
+.session-pick-detail {font:500 10.5px/1.2 var(--font-body);opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.session-pick.has-effort {border-color:var(--effort-line);background:var(--effort-soft);color:var(--effort-text)}
+body.light-mode .session-pick.has-effort {color:var(--effort-ink)}
+.session-pick:focus-visible {outline:2px solid var(--gold);outline-offset:3px}
+
+/* Filas extra del balance: cardio y comentario ocupan todo el ancho bajo el título */
+.session-review-row.session-review-wide {grid-template-columns:32px minmax(0,1fr);align-items:start}
+.session-review-wide > .cardio-list, .session-review-wide > .session-comment {grid-column:2}
+@media(max-width:374px){.session-review-row.session-review-wide{grid-template-columns:24px minmax(0,1fr)}}
+
+/* Cardio anotado */
+.cardio-list {display:flex;flex-wrap:wrap;gap:8px;min-width:0}
+.cardio-item {display:flex;align-items:center;gap:4px;min-height:38px;padding:0 4px 0 12px;border:1px solid var(--gold-dim);border-radius:999px;background:var(--gold-glow);color:var(--text);font:500 13px var(--font-body)}
+.cardio-item-text {overflow-wrap:anywhere}
+.cardio-remove {display:grid;place-items:center;width:30px;height:30px;border:0;border-radius:50%;background:transparent;color:var(--text-mid);font:400 20px/1 var(--font-body);cursor:pointer}
+.cardio-remove:focus-visible,.cardio-add:focus-visible {outline:2px solid var(--gold);outline-offset:2px}
+.cardio-add {min-height:38px;padding:0 14px;border:1px dashed var(--border-hover);border-radius:999px;background:transparent;color:var(--gold);font:600 13px var(--font-body);cursor:pointer}
+.cardio-add:disabled {opacity:.45;cursor:default}
+
+/* Comentario para el coach */
+.session-comment {display:flex;flex-direction:column;gap:8px;min-width:0}
+.session-comment-label {font:500 13px/1.4 var(--font-body);color:var(--text)}
+.session-comment-label small {font:400 11px var(--font-body);color:var(--text-dim)}
+.session-comment textarea {box-sizing:border-box;width:100%;min-height:84px;padding:12px;border:1px solid var(--border-hover);border-radius:12px;background:var(--dark-2);color:var(--text);font:400 16px/1.45 var(--font-body);resize:vertical}
+.session-comment textarea::placeholder {color:var(--text-dim)}
+.session-comment textarea:focus {outline:none;border-color:var(--gold)}
+
+/* Hoja «Sesión completada»: cómo te fue, cardio y comentario */
+.sc-checkin {display:grid;gap:14px;margin:0 0 20px;padding:16px 0 0;border-top:1px solid var(--border)}
+.sc-checkin-title {margin:0;font:600 15px var(--font-body);color:var(--text)}
+.sc-checkin-picks {display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.sc-checkin-pick {display:grid;gap:6px;font:500 11.5px var(--font-body);color:var(--text-mid)}
+.sc-checkin .session-pick {min-height:56px}
+.sc-checkin-cardio {display:grid;gap:8px}
+.sc-checkin-cardio > span {font:500 13px var(--font-body);color:var(--text)}
+
+/* Hoja para añadir cardio */
+.cardio-body {max-height:92dvh;overflow-y:auto;overscroll-behavior:contain;-webkit-user-select:auto;user-select:auto}
+.cardio-field {margin:16px 0 0}
+.cardio-label {margin:0 0 8px;font:600 13px var(--font-body);color:var(--text)}
+.cardio-label span {font-weight:400;color:var(--text-dim)}
+.cardio-chips {display:flex;flex-wrap:wrap;gap:8px}
+.cardio-chip {min-height:42px;padding:0 14px;border:1px solid var(--border-hover);border-radius:999px;background:transparent;color:var(--text-mid);font:500 14px var(--font-body);cursor:pointer;-webkit-tap-highlight-color:transparent}
+.cardio-chip[aria-pressed="true"] {border-color:var(--gold);background:rgba(201,169,110,.16);color:var(--gold)}
+.cardio-chip:focus-visible,.cardio-input:focus-visible {outline:2px solid var(--gold);outline-offset:2px}
+.cardio-input {box-sizing:border-box;min-height:42px;padding:0 12px;border:1px solid var(--border-hover);border-radius:999px;background:var(--dark-2);color:var(--text);font:500 16px var(--font-body)}
+.cardio-minutes {width:84px;text-align:center}
+.cardio-other {width:100%;margin-top:10px;border-radius:12px}
+.cardio-km {width:120px}
+.cardio-other[hidden] {display:none}
+.cardio-sheet .effort-sheet-actions {grid-template-columns:1fr;margin-top:20px}
+.cardio-save:not(:disabled) {background:var(--gold);color:#17130D}
+body.light-mode .cardio-item {color:var(--text)}
+
+/* Mensaje del día en Inicio */
+.home-daily {display:grid;grid-template-columns:40px minmax(0,1fr);gap:4px 14px;margin:0 0 18px;padding:18px 20px;border:1px solid var(--border-hover);border-radius:20px;background:var(--card)}
+.home-daily[hidden] {display:none}
+.home-daily[data-kind="comeback"],.home-daily[data-kind="rest_comeback"] {border-color:var(--gold-dim)}
+.home-daily[data-kind="done"] {border-color:rgba(93,190,120,.45)}
+.home-daily-icon {display:grid;place-items:center;width:40px;height:40px;border-radius:12px;background:var(--gold-glow);color:var(--gold)}
+.home-daily[data-kind="done"] .home-daily-icon {background:rgba(93,190,120,.14);color:#5DBE78}
+.home-daily-text {min-width:0}
+.home-daily-kicker {margin:0;font:600 11px var(--font-body);letter-spacing:.04em;text-transform:uppercase;color:var(--text-dim)}
+.home-daily h2 {margin:3px 0 4px;font:600 17px/1.3 var(--font-body);color:var(--text);overflow-wrap:anywhere}
+.home-daily-text > p:last-child {margin:0;font:400 14px/1.5 var(--font-body);color:var(--text-mid)}
+.home-daily-remind {grid-column:1 / -1;display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin-top:12px;padding-top:12px;border-top:1px solid var(--border)}
+.home-daily-remind[hidden] {display:none}
+.home-daily-remind p {flex:1 1 100%;margin:0;font:500 13px/1.4 var(--font-body);color:var(--text)}
+#homeDailyRemindNo {margin-left:auto}
+.home-daily-remind button {min-height:40px;padding:0 14px;border-radius:999px;font:600 13px var(--font-body);cursor:pointer}
+#homeDailyRemindYes {border:0;background:var(--gold);color:#17130D}
+#homeDailyRemindNo {border:1px solid var(--border);background:transparent;color:var(--text-mid)}
+
+/* Menú: recordatorio diario */
+#reminderRow {padding-bottom:0}
+.reminder-hour {display:flex;align-items:center;justify-content:space-between;gap:12px;padding:6px 20px 4px;font:500 13px var(--font-body);color:var(--text-mid)}
+.reminder-hour[hidden] {display:none}
+.reminder-hour select {min-height:38px;padding:0 10px;border:1px solid var(--border-hover);border-radius:10px;background:var(--dark-2);color:var(--text);font:500 16px var(--font-body)}
+html.pilot-viewing #reminderRow,html.pilot-viewing #reminderHourRow,html.pilot-viewing #reminderHint,html.pilot-viewing #homeDaily {display:none!important}
+
+/* Ejercicio propio sin foto: ícono dorado sobre la tarjeta. */
+.tecnica-row-img.is-icon {background:var(--card-alt)!important;color:var(--gold)}
+#tecnicaDetailModal .tecnica-detail-img-wrap.is-icon {background:var(--card-alt)!important;color:var(--gold);height:132px;min-height:0}
+#tecnicaDetailModal .tecnica-detail-img-wrap.is-icon svg {width:72px;height:72px}

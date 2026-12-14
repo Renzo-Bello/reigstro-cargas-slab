@@ -140,13 +140,30 @@ export function daySwaps(list) {
   return swaps;
 }
 
+// Cardio propio que anotó el cliente al terminar (cuando el entrenador no le pautó cardio ese día).
+function cardioLogged(list) {
+  return (Array.isArray(list) ? list : []).filter(item => item && typeof item === 'object' && has(item.tipo))
+    .slice(0, 6).map(item => {
+      const minutes = number(item.minutos);
+      const km = number(item.km);
+      return {
+        type: text(item.tipo, 40),
+        minutes: minutes === null ? null : Math.round(minutes),
+        km: km === null ? null : Math.round(km * 100) / 100,
+        intensity: text(item.intensidad, 20),
+      };
+    });
+}
+
 // Un día del plan en un modo (gimnasio o casa): qué se pautó y qué registró el cliente.
 export function planDay(plan, dayKey) {
   const list = Array.isArray(plan[dayKey]) ? plan[dayKey].filter(exercise => exercise && typeof exercise === 'object') : [];
   const exercises = list.filter(exercise => has(exercise.nombre));
   const balance = plan[dayKey + '_session'];
   const session = balance && typeof balance === 'object' ? balance : {};
-  const logged = list.some(exerciseLogged) || has(session.rpeSesion) || has(session.sueno);
+  const cardio = cardioLogged(session.cardio);
+  const logged = list.some(exerciseLogged) || has(session.rpeSesion) || has(session.sueno) ||
+    has(session.comentario) || cardio.length > 0;
   const complete = exercises.length > 0 && exercises.every(exercise => exercise.hecho);
   return {
     exercises,
@@ -154,7 +171,9 @@ export function planDay(plan, dayKey) {
     status: complete ? 'complete' : logged ? 'partial' : 'none',
     title: text(plan[dayKey + '_title'], 40),
     effort: text(session.rpeSesion, 4),
-    sleep: text(session.sueno, 4),
+    sleep: text(session.sueno, 5),
+    comment: text(session.comentario, 500),
+    cardio,
   };
 }
 
@@ -207,6 +226,7 @@ export function clientLogView(state, todayValue) {
 
   const sessions = [];
   const summary = { lastDate: null, logged: 0, week: { done: 0, planned: 0 }, due: { done: 0, partial: 0, planned: 0 } };
+  const timeline = { today: null, next: null, past: [] };
   for (const position of positions.values()) {
     position.modes.sort((a, b) => (a.mode === 'gimnasio' ? 0 : 1) - (b.mode === 'gimnasio' ? 0 : 1));
     const status = position.modes.reduce((best, entry) => statusRank[entry.status] > statusRank[best] ? entry.status : best, 'none');
@@ -226,14 +246,26 @@ export function clientLogView(state, todayValue) {
       }
       for (const entry of position.modes.filter(item => item.logged)) {
         const exercises = entry.exercises.map(exerciseView);
-        sessions.push({
+        const session = {
           ...base, mode: entry.mode, status: entry.status, title: entry.title,
           effort: entry.effort, sleep: entry.sleep, exercises,
-        });
+        };
+        if (entry.comment) session.comment = entry.comment;
+        if (entry.cardio.length) session.cardio = entry.cardio;
+        sessions.push(session);
       }
     } else if (planned && position.date < today) {
       const entry = position.modes.find(item => item.exercises.length);
       sessions.push({ ...base, mode: entry.mode, status: 'missed', title: entry.title, exercises: [] });
+    }
+    // Para los recordatorios: lo de hoy, lo próximo y las sesiones pasadas en orden.
+    if (planned) {
+      const titled = position.modes.find(item => item.title) || position.modes[0];
+      const brief = { date: position.date, day: position.day, title: titled.title, status };
+      if (position.date === today) timeline.today = brief;
+      else if (position.date > today) {
+        if (!timeline.next || position.date < timeline.next.date) timeline.next = brief;
+      } else timeline.past.push(brief);
     }
     // Hoy cuenta solo si ya entrenó: todavía está a tiempo.
     if (planned && (position.date < today || (position.date === today && status !== 'none'))) {
@@ -261,9 +293,22 @@ export function clientLogView(state, todayValue) {
       if (next) exercise.next = next;
     }
   }
+  // Sesiones pautadas seguidas que quedaron sin registrar, de la más reciente hacia atrás.
+  timeline.past.sort((a, b) => b.date - a.date);
+  let missedStreak = 0;
+  while (missedStreak < timeline.past.length && timeline.past[missedStreak].status === 'none') missedStreak++;
+  const brief = item => item && { date: dayString(item.date), day: item.day, title: item.title, status: item.status };
   return {
     today: dayString(today),
     summary: { ...summary, lastDate: summary.lastDate === null ? null : dayString(summary.lastDate) },
+    // Ritmo para los recordatorios: hoy, lo próximo y cuántas pautadas seguidas quedaron sin registrar.
+    rhythm: {
+      today: brief(timeline.today),
+      next: brief(timeline.next),
+      missedStreak,
+      missedSince: missedStreak ? dayString(timeline.past[missedStreak - 1].date) : null,
+      lastMissed: missedStreak ? dayString(timeline.past[0].date) : null,
+    },
     sessions: sessions.slice(0, maxSessions),
     more: sessions.length > maxSessions,
   };

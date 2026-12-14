@@ -11,6 +11,8 @@
   "build": {
     "command": "node pilot/build.mjs --static-media"
   },
+  // Cada hora: semana nueva de las rutinas, recordatorios diarios a los clientes
+  // y alertas de sesiones pendientes al entrenador.
   "triggers": { "crons": ["0 * * * *"] },
   "d1_databases": [
     {

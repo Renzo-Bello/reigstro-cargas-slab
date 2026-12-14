@@ -3125,3 +3125,167 @@ body.light-mode .pilot-overview-value {
   flex-wrap: wrap;
   gap: 6px;
 }
+
+/* Biblioteca propia del entrenador (Mis ejercicios) */
+.pilot-library .pilot-menu-body {
+  gap: 12px;
+}
+
+.pilot-library-form {
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--dark-2);
+}
+
+.pilot-library-form h3,
+.pilot-library-list-title {
+  margin: 0;
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.pilot-library-list-title span {
+  color: var(--text-mid);
+  font-weight: 500;
+}
+
+.pilot-library-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.pilot-optional {
+  color: var(--text-dim);
+  font-size: 12px;
+}
+
+.pilot-library-form :is(input, select, textarea) {
+  background: var(--card);
+}
+
+.pilot-library-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.pilot-library-actions #pilot-library-save {
+  margin-left: auto;
+}
+
+.pilot-library-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pilot-library-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--card-alt);
+}
+
+.pilot-library-list li div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.pilot-library-list strong {
+  overflow-wrap: anywhere;
+  font-size: 14px;
+}
+
+.pilot-library-list span {
+  color: var(--text-mid);
+  font-size: 12px;
+}
+
+.pilot-auth-card .pilot-library-list button {
+  min-height: 36px;
+  padding: 6px 10px;
+  background: transparent;
+  color: var(--text);
+}
+
+.pilot-auth-card .pilot-library-list .pilot-library-remove {
+  color: var(--red, #e5675c);
+}
+
+.pilot-library-hint {
+  margin: 0 0 10px;
+  color: var(--text-mid);
+  font-size: 13px;
+}
+
+.pilot-library-hint .pilot-auth-link {
+  min-height: 32px;
+  font-size: 13px;
+}
+
+@media (max-width: 380px) {
+  .pilot-library-row { grid-template-columns: 1fr; }
+}
+
+/* Ficha del cliente: comentario y cardio que anotó al terminar */
+.pilot-log-comment {
+  display: grid;
+  gap: 4px;
+  margin: 0 14px 12px;
+  padding: 10px 12px;
+  border-left: 3px solid var(--gold);
+  border-radius: 0 10px 10px 0;
+  background: var(--gold-glow);
+}
+
+.pilot-log-comment-label {
+  color: var(--gold);
+  font: 600 10px/1.2 var(--font-mono);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+
+.pilot-log-comment p {
+  margin: 0;
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.pilot-log-cardio {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0 14px 14px;
+  list-style: none;
+}
+
+.pilot-log-cardio li {
+  padding: 10px 12px;
+  border: 1px dashed var(--border-hover);
+  border-radius: 10px;
+  color: var(--text);
+  font-size: 13px;
+}
+
+.pilot-library-form textarea {
+  box-sizing: border-box;
+  min-height: 84px;
+  font-size: 16px;
+}

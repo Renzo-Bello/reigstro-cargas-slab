@@ -38,8 +38,9 @@
 <script src="assets/progress.js?v=dinamica-1"></script>
 <script src="assets/motion.js?v=dinamica-1"></script>
 <script src="assets/progress-overview.js?v=dinamica-1"></script>
-<script src="assets/effort.js?v=escala-1"></script>
+<script src="assets/effort.js?v=escala-2"></script>
 <script src="assets/set-keypad.js?v=teclado-1"></script>
+<script src="assets/engagement.js?v=adherencia-1"></script>
 <link rel="stylesheet" href="assets/set-keypad.css?v=teclado-1">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
@@ -2965,9 +2966,9 @@ body.light-mode .home-primary { background:#856329; color:#fff; }
 .session-review-row {display:grid;grid-template-columns:32px minmax(0,1fr) 132px;gap:10px;align-items:center;padding:20px 0;}
 .session-review-row+.session-review-row {border-top:1px solid var(--border);}
 .session-review-icon {display:flex;align-items:center;justify-content:flex-start;color:var(--gold);}
-.session-review-row label {display:flex;flex-direction:column;gap:5px;min-width:0;}
-.session-review-row label strong {font:500 13px/1.4 var(--font-body);color:var(--text);}
-.session-review-row label span {font:400 10px/1.4 var(--font-body);color:var(--text-mid);}
+.session-review-row label, .session-review-label {display:flex;flex-direction:column;gap:5px;min-width:0;}
+.session-review-row label strong, .session-review-label strong {font:500 13px/1.4 var(--font-body);color:var(--text);}
+.session-review-row label span, .session-review-label span {font:400 10px/1.4 var(--font-body);color:var(--text-mid);}
 .session-review-row select {box-sizing:border-box;min-width:0;width:100%;min-height:46px;border:1px solid var(--border-hover);border-radius:10px;padding:0 10px;background:var(--dark-2);color:var(--text-mid);font:500 16px var(--font-body);cursor:pointer;}
 .session-review-row select.has-value {color:var(--text);border-color:var(--gold-dim);}
 .session-review-row select:focus-visible {outline:2px solid var(--gold);outline-offset:3px;}
@@ -3014,7 +3015,7 @@ body.light-mode #journeyPercent {color:#765823;}
 @media(prefers-reduced-motion:reduce) {#journeyFill {transition:none;}}
 </style>
 <link rel="stylesheet" href="assets/app-enhancements.css?v=dias-2">
-<link rel="stylesheet" href="pilot/browser.css?v=semanal-1">
+<link rel="stylesheet" href="pilot/browser.css?v=adherencia-1">
 <style>
 .home .home-nutrition {margin-top:18px;}
 .home .home-nutrition .home-card-heading {margin-bottom:10px;}
@@ -3042,7 +3043,8 @@ nav.tabs button:focus-visible {outline:2px solid var(--gold);outline-offset:-3px
 <link rel="stylesheet" href="assets/motion.css?v=dinamica-1">
 <link rel="stylesheet" href="assets/progress-overview.css?v=dinamica-1">
 <link rel="stylesheet" href="assets/menu.css?v=dinamica-1">
-<link rel="stylesheet" href="assets/effort.css?v=escala-1">
+<link rel="stylesheet" href="assets/effort.css?v=escala-2">
+<link rel="stylesheet" href="assets/engagement.css?v=adherencia-1">
 <link rel="stylesheet" href="assets/registro.css?v=dias-4">
 <link rel="stylesheet" href="assets/exercise-detail.css?v=guias-2">
 </head>
@@ -3228,11 +3230,12 @@ nav.tabs button:focus-visible {outline:2px solid var(--gold);outline-offset:-3px
     </div>
     <div id="sessionCompleteStats" style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:20px;"></div>
     <div id="sessionCompleteExList" style="margin-bottom:20px;"></div>
+    <div id="sessionCompleteCheckin" class="sc-checkin"></div>
     <button id="sessionCompleteClose" style="
       width:100%;padding:14px;background:var(--gold);color:var(--dark);border:none;
       border-radius:10px;font-family:var(--font-mono);font-size:13px;font-weight:700;
       text-transform:uppercase;letter-spacing:1px;cursor:pointer;
-    ">Cerrar</button>
+    ">Listo</button>
   </div>
 </div>
 
@@ -3343,6 +3346,17 @@ nav.tabs button:focus-visible {outline:2px solid var(--gold);outline-offset:-3px
       <div class="theme-toggle workout-switch" id="workoutNoticeToggle" role="switch" aria-checked="false" aria-labelledby="workoutNoticeLabel" tabindex="0"></div>
     </div>
     <p class="drawer-note" id="workoutNoticeHint" hidden>Para ver tu rutina en las notificaciones mientras entrenas, añade la app a tu pantalla de inicio (Compartir → «Añadir a pantalla de inicio») y ábrela desde ahí.</p>
+    <div class="drawer-theme-row" id="reminderRow" hidden>
+      <div class="drawer-theme-label">
+        <span class="drawer-icon" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2"/><path d="M5 3 2 6M19 3l3 3"/></svg>
+        </span>
+        <span id="reminderLabel">Recordatorio diario</span>
+      </div>
+      <div class="theme-toggle workout-switch" id="reminderToggle" role="switch" aria-checked="false" aria-labelledby="reminderLabel" tabindex="0"></div>
+    </div>
+    <label class="reminder-hour" id="reminderHourRow" hidden>Hora del aviso <select id="reminderHour"></select></label>
+    <p class="drawer-note" id="reminderHint" hidden></p>
     <div class="drawer-theme-row">
       <div class="drawer-theme-label">
         <span class="drawer-icon" id="themeIcon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/></svg></span>
@@ -3379,6 +3393,15 @@ nav.tabs button:focus-visible {outline:2px solid var(--gold);outline-offset:-3px
 
   <main id="view-inicio" class="panel home" aria-label="Inicio">
     <header class="home-greeting"><p id="homeDate" class="home-kicker"></p><h1 id="homeGreeting">Tu entrenamiento, a tu ritmo.</h1></header>
+    <section id="homeDaily" class="home-daily" aria-labelledby="homeDailyTitle" hidden>
+      <span class="home-daily-icon" aria-hidden="true"></span>
+      <div class="home-daily-text"><p id="homeDailyKicker" class="home-daily-kicker">Mensaje de hoy</p><h2 id="homeDailyTitle"></h2><p id="homeDailyBody"></p></div>
+      <div id="homeDailyRemind" class="home-daily-remind" hidden>
+        <p>¿Te lo recordamos cada día en el teléfono?</p>
+        <button type="button" id="homeDailyRemindNo">Ahora no</button>
+        <button type="button" id="homeDailyRemindYes">Activar</button>
+      </div>
+    </section>
     <section class="home-profile" aria-labelledby="homeProfileTitle">
       <div class="home-profile-head">
         <div id="homeProfileAvatar" class="profile-avatar" aria-hidden="true"></div>
@@ -3927,7 +3950,7 @@ nav.tabs button:focus-visible {outline:2px solid var(--gold);outline-offset:-3px
 <script src="assets/registro-dia.js?v=dias-2"></script>
 <script src="pilot/rutina-excel.js?v=correcciones-1"></script>
 <script src="pilot/rutina-doc.js?v=documento-1"></script>
-<script src="pilot/browser.js?v=semanal-1"></script>
+<script src="pilot/browser.js?v=adherencia-1"></script>
 <script>
   /* ── MODAL IMAGEN EJERCICIO ── */
   window.openExImg = function(imgUrl, nombre, musculo) {
@@ -4902,6 +4925,48 @@ nav.tabs button:focus-visible {outline:2px solid var(--gold);outline-offset:-3px
     EXERCISE_DB_INDEX[replacementKey(ex.nombre)] = ex;
   });
 
+  // Ejercicios propios del entrenador: se suman a la biblioteca (búsqueda, técnica, cambios
+  // de ejercicio y el editor de rutinas del panel). Uno con el mismo nombre que uno de la
+  // biblioteca no la reemplaza.
+  function addCustomExercises(list) {
+    for (var i = EXERCISE_DB.length - 1; i >= 0; i--) {
+      if (!EXERCISE_DB[i].custom) continue;
+      delete EXERCISE_DB_INDEX[replacementKey(EXERCISE_DB[i].nombre)];
+      var home = HOME_EXERCISES.indexOf(EXERCISE_DB[i].nombre);
+      if (home !== -1) HOME_EXERCISES.splice(home, 1);
+      EXERCISE_DB.splice(i, 1);
+    }
+    (Array.isArray(list) ? list : []).forEach(function(item) {
+      if (!item || typeof item.nombre !== 'string' || !item.nombre.trim()) return;
+      var key = replacementKey(item.nombre);
+      if (EXERCISE_DB_INDEX[key]) return;
+      var ex = {
+        nombre: item.nombre.trim(), musculo: item.musculo || 'Cuerpo completo', videoUrl: item.video || '', svg: '',
+        custom: true, customNote: item.nota || '', homeOnly: item.lugar === 'casa',
+      };
+      EXERCISE_DB.push(ex);
+      EXERCISE_DB_INDEX[key] = ex;
+      if (item.lugar === 'casa' || item.lugar === 'ambos') HOME_EXERCISES.push(ex.nombre);
+    });
+    window.SLAB_CATALOG.exercises = EXERCISE_DB.map(function(ex) {
+      return { nombre: ex.nombre, musculo: ex.musculo, profile: ex.muscleProfile || '', homeOnly: !!ex.homeOnly, custom: !!ex.custom };
+    });
+    window.SLAB_CATALOG.home = HOME_EXERCISES.slice();
+    if (routineCatalog) {
+      routineCatalog.replaceChildren.apply(routineCatalog, EXERCISE_DB.filter(function(ex) { return !!ex.imageLocal || ex.custom; }).map(function(ex) {
+        var option = document.createElement('option');
+        option.value = ex.nombre;
+        return option;
+      }));
+    }
+    if (typeof window.renderTecnica === 'function' && document.getElementById('tecnicaList')) {
+      var search = document.getElementById('tecnicaSearch');
+      try { window.renderTecnica(search ? search.value : ''); } catch (e) { console.error('StrengthLab technique list failed', e && e.name); }
+    }
+  }
+  window.SLABCatalog = { add: addCustomExercises };
+  if (window.StrengthLabPilot && window.StrengthLabPilot.catalog) addCustomExercises(window.StrengthLabPilot.catalog());
+
   /* ══════════════════════════════════════
      TÉCNICA — errores frecuentes y tips
      Agrupados por patrón de movimiento (no por ejercicio individual):
@@ -5251,6 +5316,11 @@ nav.tabs button:focus-visible {outline:2px solid var(--gold);outline-offset:-3px
 
   function getTecnicaInfo(nombre) {
     var entry = findExercise(nombre);
+    // Ejercicio propio del entrenador: sus indicaciones como claves de técnica.
+    if (entry && entry.custom) {
+      var tips = String(entry.customNote || '').split(/\n+|(?<=\.)\s+/).map(function(text) { return text.trim(); }).filter(Boolean);
+      return tips.length ? {tips: tips, errores: []} : null;
+    }
     var key = (entry ? entry.nombre : (nombre || '')).toLowerCase().trim();
     var famKey = TECNICA_FAMILIA_MAP[key];
     return famKey ? TECNICA_FAMILIAS[famKey] : null;
@@ -5839,8 +5909,18 @@ nav.tabs button:focus-visible {outline:2px solid var(--gold);outline-offset:-3px
     return EXERCISE_DB_INDEX[exerciseCatalogKey(name)] || null;
   }
 
+  // Ejercicio propio del entrenador: los músculos típicos de su grupo.
+  var CUSTOM_GROUP_MUSCLES = {
+    'Pierna': [['Cuádriceps', 'Isquiotibiales'], ['Glúteo mayor']], 'Glúteos': [['Glúteo mayor'], ['Glúteo medio']],
+    'Espalda': [['Dorsal ancho', 'Romboides'], ['Bíceps braquial']], 'Pecho': [['Pectoral mayor'], ['Tríceps braquial']],
+    'Hombros': [['Deltoides'], ['Trapecio']], 'Bíceps': [['Bíceps braquial'], ['Antebrazo']], 'Tríceps': [['Tríceps braquial'], []],
+    'Core': [['Core'], []], 'Cuerpo completo': [['Cuádriceps', 'Glúteo mayor', 'Core'], []], 'Cardio': [['Cardio'], []]
+  };
   function exerciseMuscles(entry) {
-    return entry && window.SLAB_EXERCISE_MUSCLES[entry.muscleProfile];
+    if (!entry) return undefined;
+    var known = window.SLAB_EXERCISE_MUSCLES[entry.muscleProfile];
+    if (known || !entry.custom) return known;
+    return CUSTOM_GROUP_MUSCLES[entry.musculo] || [[entry.musculo || 'Cuerpo completo'], []];
   }
 
   // Ícono del ejercicio (por ahora en lugar de la foto) y sus atajos.
@@ -6731,6 +6811,7 @@ nav.tabs button:focus-visible {outline:2px solid var(--gold);outline-offset:-3px
             });
           }
           serie.done = !serie.done;
+          if (serie.done && typeof SLABEngage !== 'undefined') SLABEngage.trained();
           if (filled) refreshSetHints();
           if (navigator.vibrate && serie.done) navigator.vibrate(25);
           scheduleSave();
@@ -6849,37 +6930,7 @@ nav.tabs button:focus-visible {outline:2px solid var(--gold);outline-offset:-3px
       last.querySelector('.ex-inline-picker')._open();
       last.scrollIntoView({behavior: slabMotionAllowed() ? 'smooth' : 'auto', block: 'start'});
     };
-    var session = ensureSession(STATE.month, STATE.week, STATE.day);
-    // Balance de la sesión: siempre a la vista al final del día.
-    var sessionCard = document.createElement('section'); sessionCard.className = 'session-card';
-    sessionCard.setAttribute('aria-labelledby', 'sessionReviewTitle');
-    var sessionHead = document.createElement('div'); sessionHead.className = 'session-review-head';
-    sessionHead.innerHTML = '<h3 id="sessionReviewTitle">Balance de la sesión</h3><p>Cuéntale a tu coach cómo te fue hoy.</p>';
-    sessionCard.appendChild(sessionHead);
-    function sessionRow(id, title, hint, icon, key, options) {
-      var row = document.createElement('div'); row.className = 'session-review-row';
-      var symbol = document.createElement('span'); symbol.className = 'session-review-icon'; symbol.setAttribute('aria-hidden','true');
-      symbol.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">' + icon + '</svg>';
-      var label = document.createElement('label'); label.htmlFor = id;
-      var name = document.createElement('strong'); name.textContent = title;
-      var detail = document.createElement('span'); detail.textContent = hint; label.append(name, detail);
-      var select = document.createElement('select'); select.id = id; select.setAttribute('aria-label', title);
-      options.forEach(function(item) { var option = document.createElement('option'); option.value = item[0]; option.textContent = item[1]; select.appendChild(option); });
-      select.value = session[key] || '';
-      select.classList.toggle('has-value', !!select.value);
-      select.onchange = function() { session[key] = this.value; this.classList.toggle('has-value', !!this.value); scheduleSave(); };
-      row.append(symbol, label, select); return row;
-    }
-    sessionCard.appendChild(sessionRow('sessionRpe', 'Esfuerzo general', 'RPE de la sesión', '<path d="M3 12h4l3-8 4 16 3-8h4"/>', 'rpeSesion', [
-      ['', 'Elegir'], ['5', 'RPE 5'], ['6', 'RPE 6'], ['7', 'RPE 7'], ['8', 'RPE 8'], ['9', 'RPE 9'], ['10', 'RPE 10']
-    ]));
-    sessionCard.appendChild(sessionRow('sessionSleep', 'Sueño', 'Noche anterior', '<path d="M20.8 13A9 9 0 0111 3.2 9 9 0 1020.8 13z"/>', 'sueno', [
-      ['', 'Elegir'], ['5-6', '5–6 h'], ['6-7', '6–7 h'], ['7-8', '7–8 h'], ['8-9', '8–9 h']
-    ]));
-
-    var review = document.getElementById('sessionReview');
-    review.replaceChildren();
-    review.appendChild(sessionCard);
+    renderSessionReview();
     Array.from(el.querySelectorAll('.lg-card')).slice(0, 5).forEach(function(item, index) { slabReveal(item, index * 35); });
 
     updateSessionJourney();
@@ -6888,6 +6939,48 @@ nav.tabs button:focus-visible {outline:2px solid var(--gold);outline-offset:-3px
 
   function updateExerciseHeader() {
     updateSessionJourney();
+  }
+
+  // Balance de la sesión: siempre a la vista al final del día. Esfuerzo y sueño con el
+  // deslizador de colores; cardio propio (si el coach no pautó cardio) y comentario.
+  function renderSessionReview() {
+    var review = document.getElementById('sessionReview');
+    if (!review) return;
+    var m = STATE.month, w = STATE.week, d = STATE.day;
+    var session = ensureSession(m, w, d);
+    var sessionCard = document.createElement('section'); sessionCard.className = 'session-card';
+    sessionCard.setAttribute('aria-labelledby', 'sessionReviewTitle');
+    var sessionHead = document.createElement('div'); sessionHead.className = 'session-review-head';
+    sessionHead.innerHTML = '<h3 id="sessionReviewTitle">Balance de la sesión</h3><p>Cuéntale a tu coach cómo te fue hoy.</p>';
+    sessionCard.appendChild(sessionHead);
+    function rowShell(title, hint, icon, wide) {
+      var row = document.createElement('div'); row.className = 'session-review-row' + (wide ? ' session-review-wide' : '');
+      var symbol = document.createElement('span'); symbol.className = 'session-review-icon'; symbol.setAttribute('aria-hidden','true');
+      symbol.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">' + icon + '</svg>';
+      var label = document.createElement('div'); label.className = 'session-review-label';
+      var name = document.createElement('strong'); name.textContent = title;
+      var detail = document.createElement('span'); detail.textContent = hint; label.append(name, detail);
+      row.append(symbol, label); return row;
+    }
+    function pickRow(title, hint, icon, key, kind) {
+      var row = rowShell(title, hint, icon);
+      row.appendChild(SLABEngage.pickButton({kind: kind, value: session[key] || '', label: title, onPick: function(value) {
+        session[key] = value; scheduleSave();
+      }}));
+      return row;
+    }
+    sessionCard.appendChild(pickRow('Esfuerzo general', 'RPE de la sesión', '<path d="M3 12h4l3-8 4 16 3-8h4"/>', 'rpeSesion', 'session'));
+    sessionCard.appendChild(pickRow('Sueño', 'Noche anterior', '<path d="M20.8 13A9 9 0 0111 3.2 9 9 0 1020.8 13z"/>', 'sueno', 'sleep'));
+    // Cardio propio: solo si el entrenador no le pautó cardio ese día.
+    if (!SLABEngage.coachCardio(STATE.data[dayKey(m, w, d)]) || (session.cardio || []).length) {
+      var cardioRow = rowShell('Cardio', 'Lo que hiciste además de la rutina', '<path d="M3 12h3l2-5 4 10 2-5h7"/>', true);
+      cardioRow.appendChild(SLABEngage.cardioList(session, scheduleSave));
+      sessionCard.appendChild(cardioRow);
+    }
+    var commentRow = rowShell('Comentario', 'Lo lee tu coach', '<path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/>', true);
+    commentRow.appendChild(SLABEngage.commentBox(session, scheduleSave, 'sessionComment'));
+    sessionCard.appendChild(commentRow);
+    review.replaceChildren(sessionCard);
   }
 
   function getPrevSeriesData(name) {
@@ -7263,7 +7356,7 @@ nav.tabs button:focus-visible {outline:2px solid var(--gold);outline-offset:-3px
     var sess2 = STATE.data[sessionKey(m, w, d)];
     if (sess2 && sess2.sueno) {
       statsEl.style.gridTemplateColumns = 'repeat(' + (statsEl.children.length + 1) + ', 1fr)';
-      statsEl.appendChild(statCard(sess2.sueno + 'h', 'Sueño'));
+      statsEl.appendChild(statCard(SLABEngage.valueText('sleep', sess2.sueno), 'Sueño'));
     }
 
     exListEl.innerHTML = '';
@@ -7288,17 +7381,53 @@ nav.tabs button:focus-visible {outline:2px solid var(--gold);outline-offset:-3px
       });
     }
 
+    renderSessionCheckin(m, w, d);
+
     // Mostrar modal
     overlay.classList.add('open');
     var trophy = document.getElementById('sessionCompleteTrophy');
     trophy.classList.remove('animate'); void trophy.offsetWidth; trophy.classList.add('animate');
   }
 
-  document.getElementById('sessionCompleteClose').onclick = function() {
+  // Al terminar: esfuerzo y sueño (deslizador), cardio propio si el coach no pautó cardio, y
+  // un comentario opcional para el coach. Todo queda en el balance del día.
+  var checkinDay = null;
+  function renderSessionCheckin(m, w, d) {
+    var box = document.getElementById('sessionCompleteCheckin');
+    box.replaceChildren();
+    if (document.documentElement.classList.contains('pilot-viewing')) { checkinDay = null; return; }
+    checkinDay = {m: m, w: w, d: d};
+    var session = ensureSession(m, w, d);
+    var title = document.createElement('p'); title.className = 'sc-checkin-title'; title.textContent = '¿Cómo te fue?';
+    var picks = document.createElement('div'); picks.className = 'sc-checkin-picks';
+    [['Esfuerzo general', 'rpeSesion', 'session'], ['Sueño de anoche', 'sueno', 'sleep']].forEach(function(item) {
+      var pick = document.createElement('div'); pick.className = 'sc-checkin-pick';
+      var label = document.createElement('span'); label.textContent = item[0];
+      pick.append(label, SLABEngage.pickButton({kind: item[2], value: session[item[1]] || '', label: item[0], onPick: function(value) {
+        session[item[1]] = value; scheduleSave();
+      }}));
+      picks.appendChild(pick);
+    });
+    box.append(title, picks);
+    if (!SLABEngage.coachCardio(STATE.data[dayKey(m, w, d)])) {
+      var cardio = document.createElement('div'); cardio.className = 'sc-checkin-cardio';
+      var cardioLabel = document.createElement('span'); cardioLabel.textContent = '¿Hiciste cardio?';
+      cardio.append(cardioLabel, SLABEngage.cardioList(session, scheduleSave));
+      box.appendChild(cardio);
+    }
+    box.appendChild(SLABEngage.commentBox(session, scheduleSave, 'sessionCompleteComment', true));
+  }
+  function closeSessionComplete() {
+    var area = document.getElementById('sessionCompleteComment');
+    if (area && area._commit) area._commit();
     document.getElementById('sessionCompleteOverlay').classList.remove('open');
-  };
+    // El balance del día muestra lo que se anotó en la hoja.
+    if (checkinDay && checkinDay.m === STATE.month && checkinDay.w === STATE.week && checkinDay.d === STATE.day) renderSessionReview();
+    checkinDay = null;
+  }
+  document.getElementById('sessionCompleteClose').onclick = closeSessionComplete;
   document.getElementById('sessionCompleteOverlay').onclick = function(e) {
-    if (e.target === this) this.classList.remove('open');
+    if (e.target === this) closeSessionComplete();
   };
 
   /* ══════════════════════════════════════
@@ -9821,7 +9950,7 @@ nav.tabs button:focus-visible {outline:2px solid var(--gold);outline-offset:-3px
         var row=document.createElement('button');row.type='button';row.className='tecnica-row';row.setAttribute('aria-label','Ver técnica de '+ex.nombre);row.onclick=function(){openTecnicaDetail(ex);};
         var imageWrap=document.createElement('span');imageWrap.className='tecnica-row-img';var url=getExerciseImgUrl(ex.nombre);
         if(url){var image=document.createElement('img');image.src=url;image.alt='';image.loading='lazy';image.decoding='async';image.onerror=function(){this.remove();var fb=document.createElement('span');fb.className='tecnica-row-img-fallback';fb.innerHTML=ex.svg||'';imageWrap.appendChild(fb);};imageWrap.appendChild(image);}
-        else{var fb=document.createElement('span');fb.className='tecnica-row-img-fallback';fb.innerHTML=ex.svg||'';imageWrap.appendChild(fb);}
+        else{var fb=document.createElement('span');fb.className='tecnica-row-img-fallback';fb.innerHTML=ex.svg||EXERCISE_ICON;imageWrap.classList.add('is-icon');imageWrap.appendChild(fb);}
         var name=document.createElement('span');name.className='tecnica-row-name';name.textContent=ex.nombre;
         var copy = document.createElement('span'); copy.className = 'tecnica-exercise-copy';
         var primary = document.createElement('span'); primary.className = 'tecnica-exercise-primary';
@@ -9874,12 +10003,14 @@ nav.tabs button:focus-visible {outline:2px solid var(--gold);outline-offset:-3px
     var entry = catalogEntry || ex;
 
     var imgUrl = getExerciseImgUrl(ex.nombre);
-    imgFallback.innerHTML = entry.svg || ex.svg || '';
+    var imgWrap = img.parentElement;
+    imgFallback.innerHTML = entry.svg || ex.svg || EXERCISE_ICON;
     imgFallback.hidden = true;
-    img.onerror = function() { img.style.display = 'none'; imgFallback.hidden = false; };
+    imgWrap.classList.remove('is-icon');
+    img.onerror = function() { img.style.display = 'none'; imgFallback.hidden = false; imgWrap.classList.add('is-icon'); };
     img.alt = ex.nombre;
     if (imgUrl) { img.style.display = ''; img.src = imgUrl; }
-    else { img.removeAttribute('src'); img.style.display = 'none'; imgFallback.hidden = false; }
+    else { img.removeAttribute('src'); img.style.display = 'none'; imgFallback.hidden = false; imgWrap.classList.add('is-icon'); }
     document.getElementById('tecnicaDetailName').textContent = ex.nombre;
 
     var videoUrl = entry.videoUrl && entry.videoUrl.trim() !== '' ? entry.videoUrl : '';
@@ -10039,6 +10170,7 @@ nav.tabs button:focus-visible {outline:2px solid var(--gold);outline-offset:-3px
     switchTab(fromNotice !== undefined ? 'registro' : 'inicio');
     pilot.reveal();
     initWorkoutNotice();
+    SLABEngage.init({get: pilot.get, set: slabSetItem, toast: showToast});
     watchDayChange();
   }
 

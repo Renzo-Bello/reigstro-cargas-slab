@@ -22,6 +22,9 @@
   let resolveAuth;
   let saveBeforeExit = () => {};
   let hasAppChanges = () => false;
+  // Ejercicios propios del entrenador y mensaje del día del cliente (llegan con la sesión).
+  let sessionCatalog = [];
+  let sessionDaily = null;
   const auth = new Promise(resolve => { resolveAuth = resolve; });
 
   gate.innerHTML = `
@@ -110,6 +113,10 @@
             <p class="pilot-menu-hint">Mira la app de un cliente tal como la ve en su teléfono. Es solo lectura: nada de lo que toques se guarda.</p>
             <div id="pilot-menu-view-list" class="pilot-menu-view-list"></div>
           </section>
+          <section class="pilot-menu-section" aria-labelledby="pilot-menu-library-title">
+            <h3 id="pilot-menu-library-title">Biblioteca</h3>
+            <button type="button" id="pilot-menu-library" class="pilot-menu-item">Mis ejercicios<small id="pilot-menu-library-count">Crea los que no están en la biblioteca</small></button>
+          </section>
           <section class="pilot-menu-section" aria-labelledby="pilot-menu-push-title">
             <h3 id="pilot-menu-push-title">Avisos en este dispositivo</h3>
             <div class="pilot-push">
@@ -126,6 +133,46 @@
             <button type="button" id="pilot-coach-password" class="pilot-menu-item">Cambiar contraseña</button>
           </section>
           <button type="button" id="pilot-coach-logout" class="pilot-menu-logout">Cerrar sesión</button>
+          </div>
+        </dialog>
+        <dialog id="pilot-library" class="pilot-coach-menu pilot-library" aria-labelledby="pilot-library-title">
+          <div class="pilot-menu-body">
+            <div class="pilot-menu-head">
+              <h2 id="pilot-library-title">Mis ejercicios</h2>
+              <button type="button" id="pilot-library-close" class="pilot-menu-close" aria-label="Cerrar biblioteca">×</button>
+            </div>
+            <p class="pilot-menu-hint">Lo que crees aquí aparece en todas partes: en el editor de rutinas, en la búsqueda y la técnica de tus clientes, y al cambiar un ejercicio.</p>
+            <form id="pilot-library-form" class="pilot-library-form" novalidate>
+              <h3 id="pilot-library-form-title">Nuevo ejercicio</h3>
+              <label>Nombre <input name="nombre" type="text" maxlength="60" autocomplete="off" required placeholder="Ej.: Remo Meadows"></label>
+              <div class="pilot-library-row">
+                <label>Grupo muscular
+                  <select name="musculo" required>
+                    <option value="">Elegir</option>
+                    <option>Pierna</option><option>Glúteos</option><option>Espalda</option><option>Pecho</option>
+                    <option>Hombros</option><option>Bíceps</option><option>Tríceps</option><option>Core</option>
+                    <option>Cuerpo completo</option><option>Cardio</option>
+                  </select>
+                </label>
+                <label>Dónde
+                  <select name="lugar">
+                    <option value="gimnasio">Gimnasio</option>
+                    <option value="casa">Casa</option>
+                    <option value="ambos">Gimnasio y casa</option>
+                  </select>
+                </label>
+              </div>
+              <label>Video <span class="pilot-optional">opcional</span> <input name="video" type="url" maxlength="300" autocomplete="off" placeholder="https://youtube.com/…"></label>
+              <label>Indicaciones <span class="pilot-optional">opcional</span> <textarea name="nota" rows="3" maxlength="400" placeholder="Claves de técnica que verá tu cliente. Ej.: Codo cerca del cuerpo."></textarea></label>
+              <p id="pilot-library-status" class="pilot-menu-status" role="status"></p>
+              <div class="pilot-library-actions">
+                <button type="button" id="pilot-library-cancel" class="pilot-auth-link" hidden>Cancelar edición</button>
+                <button type="submit" id="pilot-library-save">Añadir a la biblioteca</button>
+              </div>
+            </form>
+            <h3 class="pilot-library-list-title">Tus ejercicios <span id="pilot-library-count"></span></h3>
+            <ul id="pilot-library-list" class="pilot-library-list"></ul>
+            <p id="pilot-library-empty" class="pilot-menu-hint">Todavía no tienes ejercicios propios.</p>
           </div>
         </dialog>
         <div class="pilot-coach-side">
@@ -363,6 +410,7 @@
             <section class="pilot-step" aria-labelledby="pilot-exercises-title">
             <h3 id="pilot-exercises-title" class="pilot-routine-step"><span class="pilot-step-num" aria-hidden="true">4</span>Ejercicios</h3>
             <datalist id="pilot-routine-catalog"></datalist>
+            <p class="pilot-library-hint">¿Falta un ejercicio? <button type="button" id="pilot-routine-library" class="pilot-auth-link">Créalo en tu biblioteca</button></p>
             <div id="pilot-progress-copy" class="pilot-progress-box" hidden>
               <p id="pilot-progress-copy-text"></p>
               <button type="button" id="pilot-progress-copy-button">Copiar con pesos sugeridos</button>
@@ -646,6 +694,15 @@
 
   function adopt(payload) {
     user = payload.user;
+    sessionCatalog = Array.isArray(payload.catalog) ? payload.catalog : [];
+    sessionDaily = payload.daily || null;
+    // La biblioteca propia nunca impide entrar.
+    try {
+      window.SLABCatalog?.add(sessionCatalog);
+    } catch (error) {
+      console.error('StrengthLab custom exercises not loaded', error?.name);
+    }
+    if (user?.role === 'coach') updateLibraryCount();
     confirmed.clear();
     for (const [key, entry] of Object.entries(payload.state || {})) confirmed.set(key, entry);
     document.getElementById('pilot-account-email').textContent = user.email;
@@ -3240,14 +3297,37 @@
     const meta = [session.exercises.length + (session.exercises.length === 1 ? ' ejercicio' : ' ejercicios')];
     if (sets.length) meta.push(sets.filter(set => set.done).length + ' de ' + sets.length + ' series');
     if (session.effort) meta.push('RPE de la sesión ' + session.effort);
-    if (session.sleep) meta.push('Sueño ' + session.sleep + ' h');
+    if (session.sleep) meta.push('Sueño ' + sleepText(session.sleep));
+    if (session.cardio?.length) meta.push('Cardio ' + session.cardio.reduce((total, item) => total + (item.minutes || 0), 0) + ' min');
     // Cada dato se queda junto («Sueño 7 h» no se parte entre dos líneas).
     summary.append(logNode('span', 'pilot-log-meta', meta.map(part => part.replace(/ /g, '\u00a0')).join(' · ')));
     const exercises = logNode('ol', 'pilot-log-exercises');
     exercises.append(...session.exercises.map(logExercise));
-    details.append(summary, exercises);
+    details.append(summary);
+    if (session.comment) {
+      const comment = logNode('blockquote', 'pilot-log-comment');
+      comment.append(logNode('span', 'pilot-log-comment-label', 'Comentario'), logNode('p', '', session.comment));
+      details.append(comment);
+    }
+    details.append(exercises);
+    if (session.cardio?.length) {
+      const cardio = logNode('ul', 'pilot-log-cardio');
+      cardio.setAttribute('aria-label', 'Cardio que anotó');
+      cardio.append(...session.cardio.map(entry => logNode('li', '', ['Cardio: ' + entry.type,
+        entry.minutes ? entry.minutes + ' min' : '', entry.km ? String(entry.km).replace('.', ',') + ' km' : '',
+        entry.intensity ? entry.intensity.toLowerCase() : ''].filter(Boolean).join(' · '))));
+      details.append(cardio);
+    }
     item.append(details);
     return item;
+  }
+
+  // «7 h», «7–8 h» (registros anteriores), «≤4 h» y «9+ h».
+  function sleepText(value) {
+    const text = String(value);
+    if (text === '4') return '≤4 h';
+    if (text === '9') return '9+ h';
+    return text.replace('-', '–') + ' h';
   }
 
   function showMoreSessions() {
@@ -3790,10 +3870,15 @@
     const { detail } = event;
     if (event.kind === 'joined') return [event.name + ' activó su cuenta', 'Ya puede entrar a su plan'];
     if (event.kind === 'app_opened') return [event.name + ' entró a la app', 'Primera vez hoy'];
+    if (event.kind === 'missed_streak') {
+      const since = typeof detail.since === 'string' ? ' desde el ' + longDate(detail.since) : '';
+      return [event.name + ' lleva ' + (detail.missed || 2) + ' sesiones sin registrar', 'Pendientes' + since + '. Un mensaje tuyo puede ayudar.'];
+    }
     const place = ['Mes ' + detail.month, 'Semana ' + detail.week, 'Día ' + detail.day];
     if (detail.title) place.push(detail.title);
     if (detail.mode === 'casa') place.push('Casa');
     if (event.kind === 'session_started') return [event.name + ' empezó a entrenar', place.join(' · ')];
+    if (event.kind === 'session_comment') return [event.name + ' te dejó un comentario', '«' + (detail.text || '') + '» · ' + place.join(' · ')];
     if (event.kind === 'exercise_swapped') {
       const reason = (detail.reason ? ' · ' + detail.reason : '') + (detail.detail ? ': ' + detail.detail : '');
       return [event.name + ' cambió un ejercicio', detail.from + ' → ' + detail.to + reason + ' · ' + place.join(' · ')];
@@ -4006,6 +4091,204 @@
     }
     await updatePushState();
     if (failure) pushStatus.textContent = failure;
+  });
+
+  /* ── Biblioteca propia del entrenador: ejercicios que se suman a la de todos ── */
+  const library = document.getElementById('pilot-library');
+  const libraryForm = document.getElementById('pilot-library-form');
+  const libraryList = document.getElementById('pilot-library-list');
+  const libraryEmpty = document.getElementById('pilot-library-empty');
+  const libraryStatus = document.getElementById('pilot-library-status');
+  const librarySave = document.getElementById('pilot-library-save');
+  const libraryCancel = document.getElementById('pilot-library-cancel');
+  let libraryItems = [];
+  let libraryVersion;
+  let libraryEditing = -1;
+  let libraryTarget = null;
+  let libraryBusy = false;
+  let lastRoutineName = null;
+  const libraryKey = name => String(name || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+
+  function updateLibraryCount() {
+    const count = document.getElementById('pilot-menu-library-count');
+    if (count) count.textContent = sessionCatalog.length
+      ? plural(sessionCatalog.length, 'ejercicio propio', 'ejercicios propios')
+      : 'Crea los que no están en la biblioteca';
+  }
+
+  function resetLibraryForm(name = '') {
+    libraryEditing = -1;
+    libraryForm.reset();
+    libraryForm.elements.nombre.value = name;
+    document.getElementById('pilot-library-form-title').textContent = 'Nuevo ejercicio';
+    librarySave.textContent = libraryTarget ? 'Añadir y usar en la rutina' : 'Añadir a la biblioteca';
+    libraryCancel.hidden = true;
+  }
+
+  function renderLibrary() {
+    document.getElementById('pilot-library-count').textContent = libraryItems.length ? '(' + libraryItems.length + ')' : '';
+    libraryEmpty.hidden = libraryItems.length > 0;
+    libraryList.replaceChildren(...libraryItems.map((item, index) => {
+      const row = document.createElement('li');
+      const text = document.createElement('div');
+      const name = document.createElement('strong');
+      name.textContent = item.nombre;
+      const meta = document.createElement('span');
+      meta.textContent = [item.musculo, { gimnasio: 'Gimnasio', casa: 'Casa', ambos: 'Gimnasio y casa' }[item.lugar],
+        item.video ? 'con video' : ''].filter(Boolean).join(' · ');
+      text.append(name, meta);
+      const edit = document.createElement('button');
+      edit.type = 'button';
+      edit.className = 'pilot-library-edit';
+      edit.textContent = 'Editar';
+      edit.setAttribute('aria-label', 'Editar ' + item.nombre);
+      edit.addEventListener('click', () => {
+        libraryEditing = index;
+        for (const field of ['nombre', 'musculo', 'lugar', 'video', 'nota']) libraryForm.elements[field].value = item[field] || (field === 'lugar' ? 'gimnasio' : '');
+        document.getElementById('pilot-library-form-title').textContent = 'Editar «' + item.nombre + '»';
+        librarySave.textContent = 'Guardar cambios';
+        libraryCancel.hidden = false;
+        libraryStatus.textContent = '';
+        libraryForm.elements.nombre.focus();
+      });
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.className = 'pilot-library-remove';
+      remove.textContent = 'Quitar';
+      remove.setAttribute('aria-label', 'Quitar ' + item.nombre);
+      remove.addEventListener('click', async () => {
+        if (libraryBusy || !window.confirm('¿Quitar «' + item.nombre + '» de tu biblioteca? Las rutinas que ya lo tienen no cambian.')) return;
+        const next = libraryItems.filter((_, position) => position !== index);
+        if (await saveLibrary(next, '«' + item.nombre + '» salió de tu biblioteca.')) resetLibraryForm();
+      });
+      row.append(text, edit, remove);
+      return row;
+    }));
+  }
+
+  async function openLibrary(prefill = '', target = null) {
+    if (libraryBusy) return;
+    libraryTarget = target;
+    if (coachMenu.open) coachMenu.close();
+    resetLibraryForm(prefill);
+    libraryStatus.textContent = 'Cargando tu biblioteca…';
+    if (!library.open) library.showModal();
+    libraryForm.elements[prefill ? 'musculo' : 'nombre'].focus();
+    try {
+      const data = await request('coach/exercises');
+      libraryItems = data.exercises;
+      libraryVersion = data.version;
+      libraryStatus.textContent = '';
+      renderLibrary();
+    } catch (error) {
+      if (isSessionChange(error)) {
+        lockAndReload();
+        return;
+      }
+      libraryStatus.textContent = 'No pudimos abrir tu biblioteca. Inténtalo de nuevo.';
+    }
+  }
+
+  async function saveLibrary(next, message) {
+    if (libraryVersion === undefined) return false;
+    libraryBusy = true;
+    librarySave.disabled = true;
+    libraryStatus.textContent = 'Guardando…';
+    try {
+      const data = await request('coach/exercises', 'PUT', { exercises: next, version: libraryVersion });
+      libraryItems = data.exercises;
+      libraryVersion = data.version;
+      sessionCatalog = libraryItems;
+      window.SLABCatalog?.add(libraryItems);
+      renderLibrary();
+      updateLibraryCount();
+      libraryStatus.textContent = message;
+      return true;
+    } catch (error) {
+      if (isSessionChange(error)) {
+        lockAndReload();
+        return false;
+      }
+      libraryStatus.textContent = error.code === 'state_conflict'
+        ? 'Tu biblioteca cambió en otro dispositivo. Ciérrala y vuelve a abrirla.'
+        : error.code === 'invalid_exercises'
+          ? 'Revisa el nombre, el grupo muscular y el video (el enlace debe empezar con https://).'
+          : 'No pudimos guardar. Revisa tu conexión e inténtalo de nuevo.';
+      return false;
+    } finally {
+      libraryBusy = false;
+      librarySave.disabled = false;
+    }
+  }
+
+  libraryForm.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (libraryBusy) return;
+    const field = name => libraryForm.elements[name].value.replace(/\s+/g, ' ').trim();
+    const item = { nombre: field('nombre'), musculo: field('musculo'), lugar: field('lugar') || 'gimnasio' };
+    const video = field('video');
+    const note = libraryForm.elements.nota.value.trim();
+    if (video) item.video = video;
+    if (note) item.nota = note;
+    if (item.nombre.length < 2) {
+      libraryStatus.textContent = 'Escribe el nombre del ejercicio.';
+      libraryForm.elements.nombre.focus();
+      return;
+    }
+    if (!item.musculo) {
+      libraryStatus.textContent = 'Elige el grupo muscular: así aparece en las sugerencias y en la técnica.';
+      libraryForm.elements.musculo.focus();
+      return;
+    }
+    if (video && !/^https:\/\//i.test(video)) {
+      libraryStatus.textContent = 'El enlace del video debe empezar con https://';
+      libraryForm.elements.video.focus();
+      return;
+    }
+    const editing = libraryItems[libraryEditing];
+    const key = libraryKey(item.nombre);
+    const taken = (window.SLAB_CATALOG?.exercises || []).some(exercise => libraryKey(exercise.nombre) === key) &&
+      (!editing || libraryKey(editing.nombre) !== key);
+    if (taken) {
+      libraryStatus.textContent = '«' + item.nombre + '» ya está en la biblioteca.';
+      libraryForm.elements.nombre.focus();
+      return;
+    }
+    const next = editing ? libraryItems.map((current, index) => index === libraryEditing ? item : current) : [...libraryItems, item];
+    const saved = await saveLibrary(next, editing ? 'Guardamos «' + item.nombre + '».' : '«' + item.nombre + '» ya está en tu biblioteca y en la de tus clientes.');
+    if (!saved) return;
+    // Abierta desde el editor de rutina: el ejercicio nuevo queda en esa fila.
+    if (!editing && libraryTarget?.isConnected) {
+      const target = libraryTarget;
+      library.close();
+      target.value = item.nombre;
+      target.dispatchEvent(new Event('input', { bubbles: true }));
+      target.dispatchEvent(new Event('change', { bubbles: true }));
+      target.focus();
+      return;
+    }
+    resetLibraryForm();
+  });
+  libraryCancel.addEventListener('click', () => {
+    resetLibraryForm();
+    libraryStatus.textContent = '';
+  });
+  library.addEventListener('close', () => { libraryTarget = null; });
+  document.getElementById('pilot-library-close').addEventListener('click', () => library.close());
+  library.addEventListener('click', event => {
+    if (event.target === library) library.close();
+  });
+  document.getElementById('pilot-menu-library').addEventListener('click', () => openLibrary());
+  routineExercises.addEventListener('focusin', event => {
+    if (event.target.name === 'name') lastRoutineName = event.target;
+  });
+  document.getElementById('pilot-routine-library').addEventListener('click', () => {
+    // Si el último nombre escrito no está en la biblioteca, se usa para el ejercicio nuevo.
+    const input = lastRoutineName?.isConnected ? lastRoutineName : null;
+    const typed = input?.value.trim() || '';
+    const known = typed && (window.SLAB_CATALOG?.exercises || []).some(exercise => libraryKey(exercise.nombre) === libraryKey(typed));
+    const empty = Array.from(routineExercises.querySelectorAll('[name="name"]')).find(field => !field.value.trim());
+    openLibrary(known ? '' : typed, input && !known ? input : empty || null);
   });
 
   async function refreshClients(successMessage) {
@@ -4293,6 +4576,14 @@
     return flush().then(() => !pending.has(key));
   }
 
+  async function forgetReminderDevice() {
+    try {
+      const registration = 'serviceWorker' in navigator && 'PushManager' in window ? await navigator.serviceWorker.getRegistration() : null;
+      const subscription = registration && await registration.pushManager.getSubscription();
+      if (subscription) await request('push', 'DELETE', { endpoint: subscription.endpoint });
+    } catch {}
+  }
+
   // La rutina en la barra de notificaciones es de la cuenta activa: se quita al salir o cambiar de cuenta.
   async function clearWorkoutNotice() {
     try {
@@ -4311,8 +4602,9 @@
       saveBeforeExit();
       await flush();
       if (pending.size && !window.confirm('Hay cambios sin sincronizar. ¿Quieres cerrar sesión y descartarlos?')) return;
-      // Al cerrar sesión, este dispositivo deja de recibir los avisos del entrenador.
+      // Al cerrar sesión, este dispositivo deja de recibir los avisos del entrenador o los recordatorios.
       if (user?.role === 'coach') await forgetPushDevice();
+      else await forgetReminderDevice();
       await clearWorkoutNotice();
       const {switchedTo} = await request('logout', 'POST');
       accountChanged(switchedTo?.email ?? null);
@@ -4348,6 +4640,14 @@
     get,
     set,
     reveal: revealApp,
+    catalog: () => sessionCatalog,
+    daily: () => (viewing ? null : sessionDaily),
+    // Recordatorio diario en el teléfono del cliente.
+    push: {
+      key: async () => (await request('push')).publicKey,
+      save: subscription => request('push', 'PUT', { subscription }),
+      forget: endpoint => request('push', 'DELETE', { endpoint }),
+    },
     onExitSave(save, hasChanges) {
       saveBeforeExit = save;
       hasAppChanges = hasChanges;

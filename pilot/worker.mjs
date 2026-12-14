@@ -1,4 +1,4 @@
-import { handlePilotApi } from './api.mjs';
+import { handlePilotApi, sendReminders } from './api.mjs';
 import { appAsset } from './assets.mjs';
 import { runWeeklyRollover } from './weekly-plans.mjs';
 
@@ -8,8 +8,13 @@ const inlineMedia = __PILOT_MEDIA__;
 const publicMedia = 'https://raw.githubusercontent.com/Renzo-Bello/reigstro-cargas-slab/e892b137896321c8bb803ccd9c15f0ad14a0fe76/';
 
 export default {
+  // Cada hora (triggers.crons): semana nueva de las rutinas, recordatorios del día a los clientes
+  // y alertas al entrenador. Cada tarea corre aunque la otra falle.
   async scheduled(event, env, ctx) {
     ctx.waitUntil(runWeeklyRollover(env.DB, event.scheduledTime));
+    ctx.waitUntil(sendReminders(env, new Date(event.scheduledTime)).catch(error => {
+      console.error('StrengthLab reminders failed', error?.name);
+    }));
   },
 
   async fetch(request, env, ctx) {
