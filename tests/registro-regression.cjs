@@ -504,3 +504,29 @@ test('swapping a busy machine keeps the coach targets, drops the weights, and ca
   assert.equal(press.seriesAnterioresVariante, undefined);
   assert.deepEqual([press.series[0].peso, press.series[0].done, press.series[1].targetPeso], ['40', true, '160'], 'what was logged and planned comes back');
 });
+
+test('each swap card shows the muscles, the equipment it needs and the last load', () => {
+  const detail = fs.readFileSync(require('node:path').join(__dirname, '../assets/exercise-detail.js'), 'utf8');
+  const c = vm.createContext({
+    findExercise: name => ({nombre: name, musculo: 'Pierna', muscleProfile: 'squat'}),
+    exerciseMuscles: () => [['Cuádriceps', 'Glúteo mayor', 'Aductores'], ['Core']],
+    getPrevSeriesData: name => name === 'Sentadilla goblet'
+      ? [{warmup: true, peso: '10', reps: '10'}, {peso: '24', reps: '8'}]
+      : [],
+  });
+  c.window = c;
+  vm.runInContext(detail, c);
+  vm.runInContext(section('  function swapOptionInfo(', '  // Foto del ejercicio en la biblioteca'), c);
+
+  const goblet = c.swapOptionInfo('Sentadilla goblet');
+  assert.equal(goblet.muscles, 'Cuádriceps · Glúteo mayor', 'the two main muscles');
+  assert.deepEqual([...goblet.gear], ['Mancuerna', 'Kettlebell'], 'equipment without the «(opción)» note');
+  assert.equal(goblet.last, '24 kg × 8', 'warm-ups are skipped');
+
+  const hack = c.swapOptionInfo('Sentadilla hack');
+  assert.deepEqual([...hack.gear], ['Máquina hack']);
+  assert.equal(hack.last, '');
+
+  c.window.SLABExerciseDetail = {equipmentFor() { throw new Error('broken'); }};
+  assert.deepEqual([...c.swapOptionInfo('Sentadilla hack').gear], [], 'a broken equipment list never blocks the swap');
+});

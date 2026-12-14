@@ -824,43 +824,67 @@ body.light-mode :is(#view-registro, #pilot-preview-screen) .coach-brief-title { 
 /* Hoja para elegir la alternativa: encima del modo entrenamiento. */
 .exercise-action-modal { z-index: 9000; }
 .exercise-action-start[hidden], .exercise-action-start button[hidden], .exercise-variant-panel[hidden] { display: none; }
-.swap-options { display: grid; gap: 8px; margin: 0 0 18px; }
+/* Pautado → elegido, arriba de las alternativas. */
+.swap-compare { display: grid; grid-template-columns: minmax(0, 1fr) 28px minmax(0, 1fr); align-items: center; gap: 6px; margin: 4px 0 16px; padding: 12px; border: 1px solid var(--border); border-radius: 16px; background: var(--dark-2); }
+.swap-compare-tile { display: grid; justify-items: center; gap: 8px; min-width: 0; text-align: center; }
+.swap-compare-photo { display: grid; place-items: center; width: 72px; height: 72px; overflow: hidden; border-radius: 16px; background: #fff; color: var(--gold); }
+.swap-compare-photo img { width: 100%; height: 100%; object-fit: cover; }
+.swap-compare-photo.is-icon { background: var(--card-alt, var(--card)); }
+.swap-compare-photo.is-icon svg { width: 34px; height: 34px; }
+.swap-compare-photo.is-empty { border: 1.5px dashed var(--border-hover); background: transparent; color: var(--text-dim); font: 600 26px var(--font-display); }
+.swap-compare-tile.is-to:not(.is-empty) .swap-compare-photo { box-shadow: 0 0 0 2px var(--gold); }
+.swap-compare-tile.is-from .swap-compare-photo { opacity: .75; }
+.swap-compare-text { display: grid; gap: 2px; min-width: 0; }
+.swap-compare-text small { color: var(--text-dim); font: 500 9.5px var(--font-mono); letter-spacing: .08em; text-transform: uppercase; }
+.swap-compare-tile.is-to:not(.is-empty) .swap-compare-text small { color: var(--gold); }
+.swap-compare-text strong { font-size: 12.5px; line-height: 1.25; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.swap-compare-tile.is-empty .swap-compare-text strong { color: var(--text-dim); font-weight: 500; }
+.swap-compare-arrow { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--gold-glow); color: var(--gold); }
+.swap-icon { display: inline-grid; place-items: center; flex: none; }
+
+/* Alternativas: tarjetas con foto grande, músculos, equipo y la carga de la última vez. */
+.swap-options { display: grid; grid-template-columns: repeat(auto-fill, minmax(136px, 1fr)); gap: 10px; margin: 0 0 14px; }
 .exercise-variant-panel .swap-option {
   position: relative;
-  display: grid;
-  grid-template-columns: 56px minmax(0, 1fr);
-  align-items: center;
-  gap: 12px;
-  min-height: 72px;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
   margin: 0;
-  padding: 8px 12px 8px 8px;
+  overflow: hidden;
   border: 1px solid var(--border);
-  border-radius: 14px;
+  border-radius: 16px;
   background: var(--dark-2);
   color: var(--text);
   font-size: 14px;
   font-weight: 400;
   cursor: pointer;
+  transition: border-color .15s ease, opacity .15s ease, transform .15s ease;
 }
+.exercise-variant-panel .swap-option:active { transform: scale(.98); }
 .exercise-variant-panel .swap-option.is-original { border-style: dashed; border-color: var(--border-hover); }
 .exercise-variant-panel :is(.swap-option, .swap-reason) input { position: absolute; width: 1px; height: 1px; min-height: 0; margin: 0; padding: 0; opacity: 0; pointer-events: none; }
-.exercise-variant-panel .swap-option:has(input:checked) { border-color: var(--gold); background: var(--gold-glow); box-shadow: inset 0 0 0 1px var(--gold); }
+.exercise-variant-panel .swap-option:has(input:checked) { border-color: var(--gold); border-style: solid; background: var(--gold-glow); box-shadow: inset 0 0 0 1px var(--gold); }
+.exercise-variant-panel .swap-options:has(input:checked) .swap-option:not(:has(input:checked)) { opacity: .62; }
 .swap-option:has(input:focus-visible), .swap-reason:has(input:focus-visible) { outline: 2px solid var(--gold); outline-offset: 2px; }
-.swap-option-photo {
-  display: grid;
-  place-items: center;
-  width: 56px;
-  height: 56px;
-  overflow: hidden;
-  border-radius: 10px;
-  background: var(--card);
-  color: var(--gold);
-  font: 600 20px var(--font-display);
-}
-.swap-option-photo img { width: 100%; height: 100%; object-fit: cover; }
-.swap-option-info { display: grid; gap: 3px; min-width: 0; }
-.swap-option-info strong { font-size: 14px; line-height: 1.3; overflow-wrap: anywhere; }
-.swap-option-info small { color: var(--text-dim); font-size: 11px; line-height: 1.4; }
+.swap-option-photo { display: grid; place-items: center; width: 100%; aspect-ratio: 4 / 3; overflow: hidden; background: #fff; color: var(--gold); }
+.swap-option-photo img { width: 100%; height: 100%; object-fit: contain; }
+.swap-option-photo.is-icon { background: var(--card-alt, var(--card)); }
+.swap-option-photo.is-icon svg { width: 44px; height: 44px; }
+.swap-option-check { position: absolute; top: 8px; right: 8px; width: 26px; height: 26px; border: 1.5px solid rgba(23, 20, 14, .25); border-radius: 50%; background: rgba(255, 255, 255, .9); color: transparent; transition: background .15s ease, color .15s ease; }
+.swap-option:has(input:checked) .swap-option-check { border-color: var(--gold); background: var(--gold); color: #17140e; }
+.swap-option-badge { position: absolute; top: 8px; left: 8px; padding: 3px 8px; border-radius: 999px; background: #17140e; color: var(--gold); font: 600 9.5px var(--font-mono); letter-spacing: .06em; text-transform: uppercase; }
+.swap-option-info { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 4px; min-width: 0; padding: 10px 11px 12px; }
+.swap-option-info strong { font-size: 13.5px; line-height: 1.25; overflow-wrap: anywhere; }
+.swap-option-info small { color: var(--text-dim); font-size: 11px; line-height: 1.35; }
+.swap-option-gear { display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; margin-top: 2px; }
+.swap-option-gear span { min-width: 0; max-width: 100%; padding: 3px 7px; overflow: hidden; border: 1px solid var(--border-hover); border-radius: 999px; color: var(--text-mid); font-size: 10px; line-height: 1.3; text-overflow: ellipsis; white-space: nowrap; }
+.swap-option-info .swap-option-last { color: var(--gold); font: 500 10.5px var(--font-mono); }
+
+/* Lo que se mantiene al cambiar. */
+.swap-keep { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 10px; align-items: start; margin: 0 0 18px; padding: 12px 14px; border-radius: 14px; background: var(--gold-glow); color: var(--gold); }
+.exercise-variant-panel .swap-keep p { margin: 0; color: var(--text-mid); font-size: 12px; line-height: 1.5; }
+.swap-keep-facts { grid-column: 2; display: flex; flex-wrap: wrap; gap: 5px; }
+.swap-keep-facts span { padding: 3px 8px; border-radius: 999px; background: var(--dark-2); color: var(--text); font: 500 10.5px var(--font-mono); }
 .swap-reasons { min-width: 0; margin: 0; padding: 0; border: 0; }
 .swap-reasons[hidden] { display: none; }
 .exercise-variant-panel .swap-reasons legend { margin: 0 0 8px; padding: 0; color: var(--text-mid); font-size: 11px; font-weight: 600; }
@@ -870,6 +894,7 @@ body.light-mode :is(#view-registro, #pilot-preview-screen) .coach-brief-title { 
   display: inline-flex;
   margin: 0;
   align-items: center;
+  gap: 6px;
   min-height: 40px;
   padding: 0 14px;
   border: 1px solid var(--border-hover);
@@ -881,6 +906,8 @@ body.light-mode :is(#view-registro, #pilot-preview-screen) .coach-brief-title { 
   cursor: pointer;
 }
 .exercise-variant-panel .swap-reason:has(input:checked) { border-color: var(--gold); background: var(--gold); color: #17140e; font-weight: 600; }
+.exercise-variant-panel .swap-reason .swap-icon { color: var(--gold); }
+.exercise-variant-panel .swap-reason:has(input:checked) .swap-icon { color: #17140e; }
 .exercise-variant-panel .swap-reasons textarea { margin-top: 10px; }
 .exercise-variant-panel .exercise-variant-actions {
   position: sticky;
