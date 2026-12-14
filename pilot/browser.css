@@ -3068,3 +3068,60 @@ body.light-mode .pilot-overview-value {
     transition: none;
   }
 }
+
+.pilot-weekly {
+  width: min(620px, 100vw);
+}
+
+.pilot-weekly .pilot-menu-body {
+  gap: 14px;
+}
+
+.pilot-weekly .pilot-menu-head p,
+.pilot-weekly .pilot-weekly-day p,
+.pilot-weekly #pilot-weekly-status {
+  margin: 0;
+}
+
+.pilot-weekly-field {
+  display: grid;
+  gap: 6px;
+}
+
+#pilot-weekly-days {
+  display: grid;
+  gap: 12px;
+}
+
+.pilot-weekly-day {
+  display: grid;
+  gap: 8px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.pilot-weekly-day h3 {
+  margin: 0;
+}
+
+.pilot-weekly-day ul {
+  display: grid;
+  gap: 6px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.pilot-weekly-set {
+  display: block;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.pilot-weekly-footer {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 6px;
+}

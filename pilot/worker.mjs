@@ -1,5 +1,6 @@
 import { handlePilotApi } from './api.mjs';
 import { appAsset } from './assets.mjs';
+import { runWeeklyRollover } from './weekly-plans.mjs';
 
 const inlineAssets = __PILOT_ASSETS__;
 const inlineMedia = __PILOT_MEDIA__;
@@ -7,6 +8,10 @@ const inlineMedia = __PILOT_MEDIA__;
 const publicMedia = 'https://raw.githubusercontent.com/Renzo-Bello/reigstro-cargas-slab/e892b137896321c8bb803ccd9c15f0ad14a0fe76/';
 
 export default {
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(runWeeklyRollover(env.DB, event.scheduledTime));
+  },
+
   async fetch(request, env, ctx) {
     const { pathname } = new URL(request.url);
     if (pathname.startsWith('/api/')) return handlePilotApi(request, env, ctx);

@@ -1,6 +1,10 @@
 import { demoAccounts } from './fixtures.mjs';
 import { clientLogView, dayNumber, daySwaps, exerciseHistory, planDay } from './client-log.mjs';
 
+import {
+  approveWeeklyPlan, canEditRoutine, chileWeek, hasEntry, weeklyPlan, weeklySnapshots, writeWeeklyPlan,
+} from './weekly-plans.mjs';
+
 const encoder = new TextEncoder();
 const sessionSeconds = 7 * 24 * 60 * 60;
 const inviteSeconds = 48 * 60 * 60;
@@ -295,7 +299,8 @@ async function sessionView(db, tokenHash) {
 function clientVisibleState(state) {
   const months = readUnlocked(state[unlockKey]?.value);
   for (const [key, entry] of Object.entries(state)) {
-    if (planQuarter(key)) entry.value = visiblePlanValue(key, entry.value, months);
+    if (key.startsWith('slab-weekly-review-')) delete state[key];
+    else if (planQuarter(key)) entry.value = visiblePlanValue(key, entry.value, months);
   }
   return state;
 }
@@ -746,7 +751,7 @@ async function putState(request, env, url, ctx) {
       version < 0 || version === Number.MAX_SAFE_INTEGER) {
     throw invalid('invalid_state', 'El cambio requiere una clave, un texto y una versión válidos.');
   }
-  if (key === unlockKey) {
+  if (key === unlockKey || key.startsWith('slab-weekly-review-')) {
     throw new ApiError(403, 'state_forbidden', 'Este ajuste lo cambia tu entrenador.');
   }
   // De un plan se lee lo guardado: conserva los meses bloqueados y dice qué días empezó o terminó.
@@ -843,25 +848,6 @@ function routineSlot(input) {
   }
   const key = 'slab-registro-plan' + (quarter > 1 ? '-t' + quarter : '') + (mode === 'casa' ? '-casa' : '');
   return { clientId, key, dayKey: `m${month}w${week}d${day}`, slot: { mode, quarter, month, week, day } };
-}
-
-function hasEntry(value) {
-  return value !== null && value !== undefined && String(value).trim() !== '';
-}
-
-function canEditRoutine(plan, dayKey) {
-  const exercises = plan[dayKey];
-  const balance = plan[dayKey + '_session'];
-  if (balance && (typeof balance !== 'object' || Object.values(balance).some(hasEntry))) return false;
-  if (exercises === undefined) return true;
-  if (!Array.isArray(exercises)) return false;
-  return !exercises.some(exercise => {
-    if (!exercise || exercise.hecho || exercise.cambioVariante || exercise.seriesAnterioresVariante ||
-        [exercise.nota, exercise.peso, exercise.reps, exercise.rpeReal].some(hasEntry)) return true;
-    if (exercise.series === undefined) return false;
-    return !Array.isArray(exercise.series) || exercise.series.some(set =>
-      !set || set.done || [set.peso, set.reps, set.rpeReal].some(hasEntry));
-  });
 }
 
 // Un ejercicio del plan tal como lo edita el entrenador.
@@ -1137,6 +1123,37 @@ async function coachRoutineImport(request, env, url) {
   if (saved.length) planVersion = await writeClientPlan(request, db, url, coach, clientId, key, plan, version);
   if (schedule) await writeSchedule(db, coach, clientId, schedule);
   return json({ saved, skipped, version: planVersion, schedule });
+}
+
+async function coachWeeklyPlan(request, env, url) {
+  const db = env.DB;
+  const coach = await requireSession(request, db, url, 'coach');
+  const writing = request.method === 'POST';
+  const input = writing ? await readJson(request) : Object.fromEntries(url.searchParams);
+  const clientId = readClientId(input.clientId);
+  const period = input.period ?? 'next';
+  if (!['current', 'next'].includes(period) || (writing && !['approve', 'prepare'].includes(input.action))) {
+    throw invalid('invalid_weekly_plan', 'Elige la semana y la acción.');
+  }
+  const { today, week } = chileWeek(Date.now(), period);
+  const snapshot = (await weeklySnapshots(db, week, clientId)).get(clientId);
+  if (!snapshot) throw new ApiError(404, 'client_not_found', 'La cuenta no está activa.');
+  const proposal = await weeklyPlan(snapshot, week, today);
+  const result = proposal.result;
+  if (!writing) return json(result);
+
+  if (input.week !== week || input.signature !== result.signature) {
+    throw new ApiError(409, 'weekly_conflict', 'La rutina cambió. Vuelve a revisarla antes de guardar.');
+  }
+  if (!result.days.some(day => day.exercises.length) || !['ready', 'preview'].includes(result.status)) {
+    throw new ApiError(409, 'weekly_unavailable', 'Esta semana todavía requiere preparar la rutina en el editor.');
+  }
+  const approved = input.action === 'approve' || result.approved;
+  const changes = input.action === 'approve' ? approveWeeklyPlan(week, proposal) : proposal.changes;
+  if (!await writeWeeklyPlan(db, clientId, snapshot, week, changes, coach.token_hash)) {
+    throw new ApiError(409, 'weekly_conflict', 'La rutina cambió. Vuelve a revisarla antes de guardar.');
+  }
+  return json({ ...result, approved, status: 'ready' });
 }
 
 // Guarda un ajuste del cliente que decide el entrenador. La escritura misma comprueba
@@ -1827,6 +1844,7 @@ const routes = new Map([
   ['/api/coach/activity', ['GET', coachActivity]],
   ['/api/coach/events', ['GET, PUT', coachEvents]],
   ['/api/coach/push', ['GET, PUT, DELETE', coachPush]],
+  ['/api/coach/weekly-plan', ['GET, POST', coachWeeklyPlan]],
   ['/api/coach/routine', ['GET, PUT', coachRoutine]],
   ['/api/coach/routine-import', ['PUT', coachRoutineImport]],
   ['/api/coach/schedule', ['PUT', coachSchedule]],

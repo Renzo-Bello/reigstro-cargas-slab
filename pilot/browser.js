@@ -251,6 +251,7 @@
             <div class="pilot-log-actions">
               <button type="button" id="pilot-log-view" class="pilot-secondary">Vista registro</button>
               <button type="button" id="pilot-log-export" class="pilot-secondary" disabled>Descargar CSV</button>
+              <button type="button" id="pilot-log-weekly" class="pilot-secondary">Revisar semana</button>
               <button type="button" id="pilot-log-routine">Asignar rutina</button>
               <button type="button" id="pilot-log-close">Volver a clientes</button>
             </div>
@@ -266,6 +267,30 @@
             <button type="button" id="pilot-log-more" hidden>Ver más entrenamientos</button>
           </section>
         </section>
+        <dialog id="pilot-weekly" class="pilot-coach-menu pilot-weekly" aria-labelledby="pilot-weekly-title">
+          <div class="pilot-menu-body">
+            <header class="pilot-menu-head">
+              <div>
+                <h2 id="pilot-weekly-title">Revisar semana</h2>
+                <p id="pilot-weekly-client"></p>
+              </div>
+              <form method="dialog"><button class="pilot-menu-close" aria-label="Cerrar revisión">×</button></form>
+            </header>
+            <label class="pilot-weekly-field">Semana
+              <select id="pilot-weekly-period">
+                <option value="next">Próxima semana</option>
+                <option value="current">Semana actual</option>
+              </select>
+            </label>
+            <p id="pilot-weekly-status" role="status"></p>
+            <button id="pilot-weekly-retry" type="button" hidden>Volver a cargar</button>
+            <div id="pilot-weekly-days"></div>
+            <div class="pilot-weekly-footer">
+              <button id="pilot-weekly-assign" class="pilot-secondary" type="button" hidden>Abrir editor de rutinas</button>
+              <button id="pilot-weekly-approve" type="button" hidden>Aprobar rutina</button>
+            </div>
+          </div>
+        </dialog>
         <section id="pilot-coach-routine" aria-labelledby="pilot-routine-title" hidden>
           <div class="pilot-routine-header">
             <div>
@@ -1592,7 +1617,8 @@
       const extra = [];
       if (client.status === 'active') {
         main.push(clientAction('Ver registros', client.email, button => openLog(client, button)),
-          clientAction('Asignar rutina', client.email, button => openRoutine(client, button)));
+          clientAction('Asignar rutina', client.email, button => openRoutine(client, button)),
+          clientAction('Revisar semana', client.email, button => openWeekly(client, button)));
         extra.push(viewApp(), alias());
         (passwordRequested ? main : extra).push(recovery());
         extra.push(access());
@@ -2850,15 +2876,19 @@
     }
   });
 
-  function openRoutine(client, button) {
-    if (routineBusy || !leaveRoutineEdits()) return;
+  function openRoutine(client, button, slot, { confirmed = false } = {}) {
+    if (routineBusy || (!confirmed && !leaveRoutineEdits())) return;
     logTicket++;
     logSection.hidden = true;
     routineClient = client;
     routineTrigger = button;
     document.getElementById('pilot-routine-client').textContent = clientName(client);
     routineSlot.reset();
+    if (slot) {
+      for (const name of ['mode', 'quarter', 'month', 'week']) routineSlot.elements[name].value = slot[name];
+    }
     fillDaySelect();
+    if (slot) routineSlot.elements.day.value = slot.day;
     scheduleDraft = scheduledDays();
     scheduleStatus.textContent = '';
     renderSchedule();
@@ -2890,6 +2920,147 @@
     routineForm.hidden = true;
     (routineTrigger?.isConnected ? routineTrigger : coachInvite.querySelector('input')).focus();
   });
+  const weeklyDialog = document.getElementById('pilot-weekly');
+  const weeklyPeriod = document.getElementById('pilot-weekly-period');
+  const weeklyStatus = document.getElementById('pilot-weekly-status');
+  const weeklyDays = document.getElementById('pilot-weekly-days');
+  const weeklyApprove = document.getElementById('pilot-weekly-approve');
+  const weeklyRetry = document.getElementById('pilot-weekly-retry');
+  const weeklyAssign = document.getElementById('pilot-weekly-assign');
+  const weeklyDateFormat = new Intl.DateTimeFormat('es-CL', { day: 'numeric', month: 'long', timeZone: 'UTC' });
+  const weeklyDayFormat = new Intl.DateTimeFormat('es-CL', { weekday: 'long', timeZone: 'UTC' });
+  let weeklyClient;
+  let weeklyTrigger;
+  let weeklyTicket = 0;
+  let weeklyBusy = false;
+  let weeklyData;
+
+  function renderWeekly(data) {
+    weeklyData = data;
+    const first = Date.parse(data.week + 'T00:00:00Z');
+    const range = weeklyDateFormat.format(first) + ' al ' + weeklyDateFormat.format(first + 6 * 86400000);
+    const status = {
+      ready: data.approved ? 'Rutina aprobada.' : 'Rutina lista para revisar.',
+      preview: 'Copia sugerida con los registros disponibles hasta hoy.',
+      locked: 'El mes de esta semana está bloqueado. Puedes habilitarlo en el editor.',
+      no_calendar: 'El calendario de este cliente no incluye esta semana.',
+      no_source: 'Todavía falta una rutina anterior que se pueda copiar.',
+      protected: 'Esta semana contiene registros o cambios que requieren revisión en el editor.',
+    };
+    weeklyStatus.textContent = range + ' · ' + status[data.status];
+    weeklyAssign.hidden = ['ready', 'preview'].includes(data.status);
+    weeklyApprove.hidden = data.approved || !['ready', 'preview'].includes(data.status) ||
+      !data.days.some(day => day.exercises.length);
+    weeklyDays.replaceChildren(...data.days.map(day => {
+      const card = logNode('section', 'pilot-weekly-day');
+      const label = weeklyDayFormat.format(new Date(day.date + 'T00:00:00Z')) + ' · ' +
+        (day.mode === 'casa' ? 'Casa' : 'Gimnasio') + (day.title ? ' · ' + day.title : '');
+      const heading = logNode('h3', '', label);
+      card.append(heading);
+      if (day.locked) card.append(logNode('p', 'pilot-weekly-set', 'Mes bloqueado para el cliente'));
+      const list = logNode('ul');
+      for (const exercise of day.exercises) {
+        const item = logNode('li');
+        item.append(logNode('strong', '', exercise.nombre));
+        const targets = exercise.series.map(set => [
+          set.targetReps && set.targetReps + ' reps', set.targetPeso && set.targetPeso + ' kg',
+          set.rpe && exercise.coachEffort.toUpperCase() + ' ' + set.rpe, set.coachType,
+        ].filter(Boolean).join(' · '));
+        const unique = new Set(targets);
+        const text = unique.size === 1 ? exercise.series.length + ' × ' + targets[0] : targets.map(
+          (target, index) => (index + 1) + '. ' + (target || 'Sin meta'),
+        ).join('  /  ');
+        if (text) item.append(logNode('span', 'pilot-weekly-set', text));
+        list.append(item);
+      }
+      card.append(list);
+      if (day.editable) {
+        const edit = logNode('button', 'pilot-secondary', data.status === 'preview' ? 'Preparar y editar día' : 'Editar día');
+        edit.type = 'button';
+        edit.addEventListener('click', () => updateWeekly('prepare', day));
+        card.append(edit);
+      } else {
+        card.append(logNode('p', 'pilot-weekly-set', 'Día con registros guardados'));
+      }
+      return card;
+    }));
+  }
+
+  async function loadWeekly() {
+    const ticket = ++weeklyTicket;
+    weeklyData = null;
+    weeklyStatus.textContent = 'Cargando la semana…';
+    weeklyDays.replaceChildren();
+    weeklyApprove.hidden = weeklyRetry.hidden = weeklyAssign.hidden = true;
+    try {
+      const params = new URLSearchParams({ clientId: weeklyClient.id, period: weeklyPeriod.value });
+      const data = await request('coach/weekly-plan?' + params);
+      if (ticket === weeklyTicket && weeklyDialog.open) renderWeekly(data);
+    } catch (error) {
+      if (ticket !== weeklyTicket || !weeklyDialog.open) return;
+      if (isSessionChange(error)) return lockAndReload();
+      weeklyStatus.textContent = 'No pudimos cargar la semana.';
+      weeklyRetry.hidden = false;
+    }
+  }
+
+  async function updateWeekly(action, slot) {
+    if (weeklyBusy || !weeklyData || (slot && !leaveRoutineEdits())) return;
+    if (slot && weeklyData.status === 'ready') {
+      weeklyDialog.close();
+      openRoutine(weeklyClient, weeklyTrigger, slot, { confirmed: true });
+      return;
+    }
+    weeklyBusy = true;
+    weeklyPeriod.disabled = weeklyApprove.disabled = true;
+    weeklyDays.querySelectorAll('button').forEach(button => { button.disabled = true; });
+    const ticket = weeklyTicket;
+    weeklyStatus.textContent = 'Guardando la semana…';
+    try {
+      const data = await request('coach/weekly-plan', 'POST', {
+        clientId: weeklyClient.id, period: weeklyPeriod.value, week: weeklyData.week,
+        signature: weeklyData.signature, action,
+      });
+      if (ticket !== weeklyTicket || !weeklyDialog.open) return;
+      renderWeekly(data);
+      if (slot) {
+        weeklyDialog.close();
+        openRoutine(weeklyClient, weeklyTrigger, slot, { confirmed: true });
+      }
+    } catch (error) {
+      if (ticket !== weeklyTicket || !weeklyDialog.open) return;
+      if (isSessionChange(error)) return lockAndReload();
+      if (error.status === 409) {
+        await loadWeekly();
+        if (weeklyDialog.open) weeklyStatus.textContent += ' La semana cambió. Revisa los datos antes de guardar.';
+      } else weeklyStatus.textContent = 'No pudimos guardar la semana. Inténtalo de nuevo.';
+    } finally {
+      weeklyBusy = false;
+      weeklyPeriod.disabled = weeklyApprove.disabled = false;
+      weeklyDays.querySelectorAll('button').forEach(button => { button.disabled = false; });
+    }
+  }
+
+  function openWeekly(client, button) {
+    if (weeklyBusy) return;
+    weeklyClient = client;
+    weeklyTrigger = button;
+    document.getElementById('pilot-weekly-client').textContent = clientName(client);
+    weeklyPeriod.value = 'next';
+    weeklyDialog.showModal();
+    loadWeekly();
+  }
+
+  weeklyPeriod.addEventListener('change', loadWeekly);
+  weeklyRetry.addEventListener('click', loadWeekly);
+  weeklyApprove.addEventListener('click', () => updateWeekly('approve'));
+  weeklyAssign.addEventListener('click', () => {
+    weeklyDialog.close();
+    openRoutine(weeklyClient, weeklyTrigger);
+  });
+  weeklyDialog.addEventListener('close', () => { weeklyTicket++; });
+  document.getElementById('pilot-log-weekly').addEventListener('click', event => openWeekly(logClient, event.currentTarget));
+
   /* ── Ficha del cliente: lo que registró en cada entrenamiento frente a lo pautado ── */
   const logSection = document.getElementById('pilot-coach-log');
   const logHeading = document.getElementById('pilot-log-title');
