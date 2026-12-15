@@ -1,5 +1,5 @@
 import { handlePilotApi, sendReminders } from './api.mjs';
-import { appAsset } from './assets.mjs';
+import { appAsset, videoResponse } from './assets.mjs';
 import { runWeeklyRollover } from './weekly-plans.mjs';
 
 const inlineAssets = __PILOT_ASSETS__;
@@ -23,6 +23,10 @@ export default {
     if (request.method !== 'GET' && request.method !== 'HEAD') return new Response(null, { status: 405 });
     const asset = appAsset(pathname);
     if (!asset) return new Response('No encontrado.', { status: 404 });
+    if (env.ASSETS && asset.key.startsWith('assets/videos/')) {
+      const file = await env.ASSETS.fetch(request);
+      return asset.contentType === 'video/mp4' ? videoResponse(file, request.method, request.headers) : file;
+    }
     if (Object.hasOwn(inlineAssets, asset.key)) {
       return new Response(request.method === 'HEAD' ? null : inlineAssets[asset.key], {
         headers: {

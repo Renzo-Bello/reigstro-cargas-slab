@@ -7,6 +7,41 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 const root = path.join(__dirname, '..');
+test('narrated tutorials include a streamable movie, Spanish captions, and an external fallback', async () => {
+  const { appAsset } = await import('../pilot/assets.mjs');
+  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  const examples = html.split('\n').filter(line => line.includes('tutorial: {file:'));
+  assert.ok(examples.some(line => line.includes("nombre: 'Peso muerto'")));
+  for (const entry of examples) {
+    const [, key] = entry.match(/tutorial: \{file: '([a-z0-9-]+)'/);
+    const base = '/assets/videos/' + key;
+    const video = appAsset(base + '.mp4');
+    const track = appAsset(base + '.vtt');
+    assert.equal(video.contentType, 'video/mp4');
+    assert.match(track.contentType, /^text\/vtt/);
+    assert.match(entry, /videoUrl: 'https:\/\//);
+    const bytes = fs.readFileSync(path.join(root, video.key));
+    assert.equal(bytes.toString('ascii', 4, 8), 'ftyp');
+    assert.ok(bytes.includes('soun') && bytes.includes('vide'));
+    assert.ok(bytes.indexOf('moov') < bytes.indexOf('mdat'));
+    assert.match(fs.readFileSync(path.join(root, track.key), 'utf8'), /^WEBVTT[\s\S]+-->/);
+  }
+});
+
+test('video playback handles mobile probes, seeking, suffixes and invalid offsets', async () => {
+  const { videoResponse } = await import('../pilot/assets.mjs');
+  const get = range => videoResponse(new Response('0123456789'), 'GET', new Headers({ range }));
+  for (const [range, content] of [['bytes=0-1','01'], ['bytes=6-','6789'], ['bytes=-2','89'], ['bytes=8-12','89']]) {
+    const response = await get(range);
+    assert.equal(response.status, 206);
+    assert.equal(response.headers.get('accept-ranges'), 'bytes');
+    assert.equal(await response.text(), content);
+  }
+  assert.equal((await get('bytes=0-1')).headers.get('content-range'), 'bytes 0-1/10');
+  assert.equal((await get('bytes=10-')).status, 416);
+  assert.equal((await get('')).status, 200);
+});
+
 function load() {
   const context = vm.createContext({});
   vm.runInContext(fs.readFileSync(path.join(root, 'assets/exercise-detail.js'), 'utf8'), context);

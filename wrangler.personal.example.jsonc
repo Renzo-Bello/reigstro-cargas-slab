@@ -3,7 +3,9 @@
   "account_id": "TU_ID_DE_CUENTA_CLOUDFLARE",
   "main": "dist/server/index.js",
   "assets": {
-    "directory": "./dist/public"
+    "directory": "./dist/public",
+    "binding": "ASSETS",
+    "run_worker_first": ["/assets/videos/*"]
   },
   "compatibility_date": "2026-11-01",
   "workers_dev": true,

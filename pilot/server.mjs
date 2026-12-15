@@ -7,7 +7,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 
 import { handlePilotApi, sendReminders } from './api.mjs';
-import { appAsset } from './assets.mjs';
+import { appAsset, videoResponse } from './assets.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const dataDir = resolve(process.env.PILOT_DATA_DIR || resolve(root, '.pilot-data'));
@@ -95,9 +95,10 @@ async function route(incoming) {
   if (!asset) return new Response('No encontrado.', { status: 404 });
   try {
     const body = await readFile(resolve(root, asset.key));
-    return new Response(method === 'HEAD' ? null : body, {
+    const file = new Response(method === 'HEAD' ? null : body, {
       headers: { 'Content-Type': asset.contentType, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' },
     });
+    return asset.contentType === 'video/mp4' ? videoResponse(file, method, new Headers(incoming.headers)) : file;
   } catch (error) {
     if (error.code !== 'ENOENT' && error.code !== 'EISDIR') throw error;
     return new Response('No encontrado.', { status: 404 });

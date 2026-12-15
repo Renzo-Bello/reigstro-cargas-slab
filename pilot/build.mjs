@@ -28,15 +28,20 @@ const publicFolder = new URL('dist/public/', root);
 await rm(publicFolder, { recursive: true, force: true });
 let inlineMedia = {};
 if (staticMedia) {
+  for (const entry of await readdir(new URL('assets/videos/', root), { withFileTypes: true })) {
+    if (entry.isFile() && /\.(mp4|vtt)$/.test(entry.name)) mediaFiles.push('assets/videos/' + entry.name);
+  }
   await Promise.all(mediaFiles.map(async key => {
     const target = new URL(key, publicFolder);
     await mkdir(new URL('.', target), { recursive: true });
     await copyFile(new URL(key, root), target);
   }));
-  // Cloudflare aplica estas cabeceras a los archivos estáticos (solo fotos e íconos).
+  // Cloudflare aplica estas cabeceras a los archivos estáticos.
   await writeFile(new URL('_headers', publicFolder),
     '/*\n  Cache-Control: public, max-age=3600\n  X-Content-Type-Options: nosniff\n');
 } else {
+  // El Worker sin alojamiento estático conserva los enlaces externos del catálogo.
+  inlineAssets['index.html'] = inlineAssets['index.html'].replace(' data-video-root="assets/videos/"', '');
   inlineMedia = Object.fromEntries(await Promise.all(mediaFiles.map(async key => [
     key, (await readFile(new URL(key, root))).toString('base64'),
   ])));

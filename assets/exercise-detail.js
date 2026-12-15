@@ -703,7 +703,11 @@
         video.target = '_blank';
         video.rel = 'noopener noreferrer';
         video.innerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="5,3 19,12 5,21"/></svg>';
-        video.appendChild(document.createTextNode(' Ver la técnica en video'));
+        video.appendChild(document.createTextNode(' ' + (options.videoLabel || 'Ver la técnica en video')));
+        if (options.playVideo) {
+          video.setAttribute('aria-haspopup', 'dialog');
+          video.onclick = options.playVideo;
+        }
         technique.appendChild(video);
       }
       host.appendChild(technique);

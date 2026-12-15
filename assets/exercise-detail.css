@@ -285,6 +285,54 @@
   font: 600 13px var(--font-body);
   text-decoration: none;
 }
+#tecnicaDetailModal .exd-video-link[aria-haspopup="dialog"] {
+  background: var(--gold);
+  color: #17140f;
+  border-color: var(--gold);
+  font-weight: 700;
+}
+#tecnicaPlayer {
+  margin: auto;
+  padding: 0;
+  width: min(96vw, 480px, (100vh - 76px) * 9 / 16);
+  width: min(96vw, 480px, (100dvh - 76px) * 9 / 16);
+  max-height: 96dvh;
+  border: 1px solid var(--border-hover);
+  border-radius: 18px;
+  color: #fff;
+  background: #101821;
+  font: 16px var(--font-body);
+}
+#tecnicaPlayer::backdrop { background: rgb(0 0 0 / 85%); }
+#tecnicaPlayer .exd-player-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 6px 4px 16px;
+}
+#tecnicaPlayer button {
+  width: 44px;
+  height: 44px;
+  color: white;
+  font-size: 18px;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+}
+#tecnicaPlayer video { display: block; width: 100%; aspect-ratio: 9 / 16; background: #000; }
+#tecnicaPlayer video::cue {
+  color: white;
+  background: rgb(16 24 33 / 97%);
+  font: 600 clamp(12px, min(3.7vw, 1.8vh), 20px) sans-serif;
+}
+#tecnicaPlayer p { padding: 16px; }
+#tecnicaPlayer a { color: var(--gold); }
+#tecnicaPlayer:has(p:not([hidden])) video { display: none; }
+@media (orientation: landscape) and (max-height: 550px) {
+  #tecnicaPlayer { width: 52vh; }
+  #tecnicaPlayer .exd-player-head { position: fixed; top: 8px; right: 8px; }
+  #tecnicaPlayer strong { position: absolute; clip-path: inset(100%); }
+}
 #tecnicaDetailModal .exd-cards {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
