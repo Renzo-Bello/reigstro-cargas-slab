@@ -187,6 +187,10 @@ test('every physical piece of equipment used by the catalog has its own image', 
   }
   const photoFor = (name, label) => D.equipmentPhotoPath(D.equipmentFor(name).find(entry => entry[1] === label)?.[0]);
   assert.equal(photoFor('Press banca', 'Banco con soportes'), 'assets/equipment/banco-con-soportes.webp');
+  assert.equal(photoFor('Curl predicador en máquina', 'Máquina de curl predicador'), 'assets/equipment/maquina-curl-predicador.webp');
+  assert.equal(photoFor('Caminata inclinada en cinta', 'Cinta de correr'), 'assets/equipment/cinta-de-correr.webp');
+  assert.equal(photoFor('Remo en polea', 'Agarre en V para polea'), 'assets/equipment/agarre-v-polea.webp');
+  assert.equal(photoFor('Remo agarre abierto', 'Barra larga para polea'), 'assets/equipment/barra-larga-polea.webp');
   assert.equal(photoFor('Step Up con mancuernas', 'Escalón de gimnasio o cajón bajo'), 'assets/equipment/escalon-gimnasio.webp');
   assert.equal(photoFor('Crunch abdominal en máquina', 'Máquina de crunch abdominal'), 'assets/equipment/maquina-crunch-abdominal.webp');
   assert.equal(photoFor('Remo unilateral en polea', 'Manilla individual para polea'), 'assets/equipment/manilla-individual-polea.webp');

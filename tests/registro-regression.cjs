@@ -164,7 +164,44 @@ test('each catalog exercise has a unique local photo and at least one primary mu
     assert.ok(fs.existsSync(path.join(__dirname, '..', photo)), photo);
     photos.add(photo);
   }
-  assert.equal(photos.size, 88);
+  assert.equal(photos.size, 133);
+});
+
+test('coach suggestions, assigned names and every exercise swap have photos in the library', () => {
+  const c = vm.createContext({window: {}, trainingMode: 'gimnasio', document: {getElementById: () => null}});
+  vm.runInContext(section('  var EXERCISE_REPLACEMENT_GROUPS', '  /* ── Cambio de ejercicio') +
+    section('  var EXERCISE_DB = [', '  function searchExerciseDB(') +
+    section('  function searchExerciseDB(', '\n  /*') +
+    section('  function findExercise(', '  function exerciseMuscles(') +
+    section('  function getExerciseImgUrl(', '  var STORAGE_KEY ='), c);
+  const coach = fs.readFileSync(require('node:path').join(__dirname, '../pilot/browser.js'), 'utf8');
+  const extras = vm.runInNewContext(coach.slice(coach.indexOf('  const extraCore ='), coach.indexOf('  // Un nombre propio')) +
+    '({extraCore, cardioByMode})');
+  for (const [mode, names] of Object.entries(extras.cardioByMode)) {
+    c.trainingMode = mode;
+    const available = c.availableExercises().map(ex => ex.nombre);
+    for (const name of [...extras.extraCore, ...names]) {
+      assert.ok(available.includes(name), mode + ' · ' + name);
+      assert.ok(c.getExerciseImgUrl(name), name);
+    }
+  }
+  for (const name of new Set(c.EXERCISE_REPLACEMENT_GROUPS.flat())) {
+    assert.ok(c.getExerciseImgUrl(name), name);
+    for (const swap of c.getExerciseReplacements(name)) assert.ok(c.getExerciseImgUrl(swap), swap);
+  }
+  c.trainingMode = 'gimnasio';
+  for (const [name, target] of [
+    ['Adductores', 'Aductor'], ['Bicicleta', 'Bicicleta estática'],
+    ['Caminata inclinada', 'Caminata inclinada en cinta'], ['Curl biceps Martillo', 'Curl martillo'],
+    ['Dominadas lastradas en cluster', 'Dominadas lastradas'], ['Dominadas pronadas', 'Dominadas'],
+    ['Sentadilla libre', 'Sentadilla con barra'], ['Vuelos laterales', 'Vuelos laterales con mancuernas'],
+    ['Vuelos Laterales Mancuerna', 'Vuelos laterales con mancuernas']
+  ]) {
+    assert.equal(c.findExercise(name).nombre, target);
+    assert.ok(c.searchExerciseDB(name).includes(c.findExercise(target)), name);
+    assert.notEqual(c.exerciseCatalogKey(name), c.exerciseCatalogKey(target), 'keep separate logs for ' + name);
+  }
+  assert.equal(c.getExerciseImgUrl('Movimiento propio sin foto'), '');
 });
 
 test('Step Up uses the same catalog entry for spelling variants in assigned routines', () => {

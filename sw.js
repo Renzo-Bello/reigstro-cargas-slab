@@ -1,4 +1,4 @@
-const CACHE_NAME = 'strengthlab-pilot-shell-v45';
+const CACHE_NAME = 'strengthlab-pilot-shell-v46';
 const APP_SHELL = [
   './',
   './index.html',
@@ -27,8 +27,8 @@ const APP_SHELL = [
   './assets/tecnica-plus.css?v=tecnica-1',
   './assets/tecnica-plus.js?v=tecnica-1',
   './assets/muscle-atlas-data.js?v=20261125-atlas',
-  './assets/exercise-muscles.js?v=correcciones-1',
-  './assets/exercise-detail.js?v=correcciones-1',
+  './assets/exercise-muscles.js?v=fotos-1',
+  './assets/exercise-detail.js?v=fotos-1',
   './assets/registro-dia.js?v=dias-2',
   './assets/home-content.js',
   './favicon-32.png',
