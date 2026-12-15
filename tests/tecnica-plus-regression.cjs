@@ -38,17 +38,17 @@ test('the searched words are highlighted in the original text', () => {
   assert.deepEqual(plain(logic.highlightParts('Sentadilla', '')), [{ text: 'Sentadilla', hit: false }]);
 });
 
-test('quick filters: routine, favourites, video, home and equipment', () => {
+test('quick filters: routine, video, home and equipment', () => {
   const { logic, detail } = load();
   const key = name => logic.fold(name);
   const ctx = {
-    key, plan: ['sentadilla'], favs: ['press banca'], home: ['flexiones'],
+    key, plan: ['sentadilla'], home: ['flexiones'],
     gear: name => detail.equipmentFor(name).map(item => item[0]),
   };
   const ex = (nombre, videoUrl) => ({ nombre, videoUrl });
   assert.ok(logic.matchesFilter('rutina', ex('Sentadilla'), ctx));
   assert.ok(!logic.matchesFilter('rutina', ex('Press banca'), ctx));
-  assert.ok(logic.matchesFilter('favoritos', ex('Press banca'), ctx));
+  assert.ok(!logic.FILTERS.some(item => item.id === 'favoritos'), 'favourites were removed');
   assert.ok(logic.matchesFilter('video', ex('Sentadilla', 'https://youtube.com/x'), ctx));
   assert.ok(!logic.matchesFilter('video', ex('Sentadilla', '  '), ctx));
   assert.ok(logic.matchesFilter('casa', ex('Flexiones'), ctx));
@@ -67,12 +67,9 @@ test('quick filters: routine, favourites, video, home and equipment', () => {
     ['Press banca con mancuernas'], 'smart matches join what the list already found');
 });
 
-test('favourites toggle, recents stay short and the sheet steps through the list', () => {
+test('recents stay short and the sheet steps through the list', () => {
   const { logic } = load();
   const key = name => logic.fold(name);
-  assert.deepEqual(plain(logic.toggleName(['Sentadilla'], 'Press banca', key)), ['Press banca', 'Sentadilla']);
-  assert.deepEqual(plain(logic.toggleName(['Press banca', 'Sentadilla'], 'press banca', key)), ['Sentadilla']);
-
   let recent = [];
   for (let i = 1; i <= 10; i++) recent = logic.pushRecent(recent, 'Ejercicio ' + i, key);
   recent = logic.pushRecent(recent, 'Ejercicio 5', key);
@@ -95,7 +92,7 @@ test('the technique list calls the extras without depending on them', () => {
   assert.match(body, /if\(hooks\)exercises=hooks\.refine\(/, 'filters only apply when the extras loaded');
   assert.match(html, /if \(window\.SLABTecnicaPlus\) window\.SLABTecnicaPlus\.opened\(/);
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  for (const file of ['assets/tecnica-plus.js?v=tecnica-1', 'assets/tecnica-plus.css?v=tecnica-1']) {
+  for (const file of ['assets/tecnica-plus.js?v=tecnica-2', 'assets/tecnica-plus.css?v=tecnica-2']) {
     assert.ok(html.includes(file), file + ' is loaded');
     assert.ok(sw.includes('./' + file), file + ' works offline');
   }

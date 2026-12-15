@@ -26,7 +26,6 @@
 .tp-filter svg { color: var(--gold); }
 .tp-filter[aria-pressed="true"] { border-color: var(--gold); background: var(--gold); color: #17140e; font-weight: 600; }
 .tp-filter[aria-pressed="true"] svg { color: #17140e; }
-.tp-filter[data-filter="favoritos"][aria-pressed="true"] svg { fill: currentColor; }
 .tp-filter:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 
 /* Tu próxima sesión y vistos hace poco. */
@@ -62,21 +61,8 @@
 .tp-strip.is-recent .tp-card-photo { width: 84px; height: 84px; border-radius: 50%; }
 .tp-strip.is-recent .tp-card-name { font-size: 11px; font-weight: 500; color: var(--text-mid); }
 
-/* Lista: lo buscado resaltado y la estrella de los favoritos. */
+/* Lista: lo buscado resaltado. */
 mark.tp-hit { padding: 0 1px; border-radius: 3px; background: var(--gold-glow); color: var(--gold); }
-.tp-row-fav { display: inline-grid; place-items: center; margin-left: 6px; color: var(--gold); vertical-align: -1px; }
-.tp-row-fav svg { fill: currentColor; }
-
-/* Ficha: favorito junto a cerrar. */
-.tp-fav {
-  display: grid; flex: none; place-items: center; width: 36px; height: 36px;
-  border: 1px solid var(--border); border-radius: 50%; background: var(--card-alt); color: var(--text-dim); cursor: pointer;
-  transition: color .15s ease, border-color .15s ease, transform .15s ease;
-}
-.tp-fav:hover, .tp-fav:focus-visible { border-color: var(--gold); color: var(--gold); outline: none; }
-.tp-fav.is-on { border-color: var(--gold); color: var(--gold); }
-.tp-fav.is-on svg { fill: currentColor; }
-.tp-fav:active { transform: scale(.9); }
 
 /* Ficha: alternativas. */
 .tp-alts { margin: 22px 0 4px; padding-top: 18px; border-top: 1px solid var(--border); }
@@ -106,5 +92,5 @@ mark.tp-hit { padding: 0 1px; border-radius: 3px; background: var(--gold-glow); 
 .tp-nav-where { color: var(--text-dim); font: 500 10px var(--font-mono); white-space: nowrap; }
 
 @media (prefers-reduced-motion: reduce) {
-  .tp-filter, .tp-card-photo, .tp-fav { transition: none; }
+  .tp-filter, .tp-card-photo { transition: none; }
 }

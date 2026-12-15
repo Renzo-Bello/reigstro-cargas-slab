@@ -1,12 +1,11 @@
 /* Técnica más interactiva.
-   Lista: filtros rápidos (tu rutina, favoritos, con video, en casa y por equipo), tu próxima
+   Lista: filtros rápidos (tu rutina, con video, en casa y por equipo), tu próxima
    sesión para repasar la técnica, vistos hace poco y búsqueda con sinónimos y resaltado.
-   Ficha: favorito, anterior/siguiente (botones, flechas o deslizando) y alternativas.
+   Ficha: anterior/siguiente (botones, flechas o deslizando) y alternativas.
    La app expone lo que necesita en window.SLABTecnica (index.html). */
 (function (root) {
   'use strict';
 
-  var FAVS_KEY = 'slab-tecnica-favoritos';
   var RECENT_KEY = 'slab-tecnica-recientes';
   var MAX_RECENT = 8;
 
@@ -107,7 +106,6 @@
   var FILTERS = [
     {id: 'todos', label: 'Todos'},
     {id: 'rutina', label: 'En tu rutina'},
-    {id: 'favoritos', label: 'Favoritos', icon: '<path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/>'},
     {id: 'video', label: 'Con video', icon: '<path d="M8 5.5v13l10-6.5z"/>'},
     {id: 'casa', label: 'En casa'},
     {id: 'maquina', label: 'Máquina'},
@@ -117,17 +115,15 @@
   ];
   var EMPTY_TEXT = {
     rutina: 'Tu entrenador todavía no te asigna ejercicios en este plan.',
-    favoritos: 'Aún no tienes favoritos. Abre un ejercicio y toca la estrella para guardarlo aquí.',
     video: 'Ningún ejercicio de esta búsqueda tiene video todavía.',
     casa: 'No hay ejercicios para casa con esta búsqueda.'
   };
 
-  // ctx: {plan: [claves], favs: [claves], home: [claves], gear: function(nombre) → tipos, key}
+  // ctx: {plan: [claves], home: [claves], gear: function(nombre) → tipos, key}
   function matchesFilter(id, ex, ctx) {
     var key = ctx.key(ex.nombre);
     if (id === 'todos') return true;
     if (id === 'rutina') return ctx.plan.indexOf(key) >= 0;
-    if (id === 'favoritos') return ctx.favs.indexOf(key) >= 0;
     if (id === 'video') return !!(ex.videoUrl && String(ex.videoUrl).trim());
     if (id === 'casa') return ctx.home.indexOf(key) >= 0;
     return gearKinds(ctx.gear(ex.nombre)).indexOf(id) >= 0;
@@ -146,11 +142,6 @@
     return id && id !== 'todos' ? list.filter(function (ex) { return matchesFilter(id, ex, ctx); }) : list;
   }
 
-  function toggleName(list, name, key) {
-    var k = key(name);
-    var without = list.filter(function (item) { return key(item) !== k; });
-    return without.length === list.length ? [name].concat(list) : without;
-  }
   function pushRecent(list, name, key) {
     var k = key(name);
     return [name].concat(list.filter(function (item) { return key(item) !== k; })).slice(0, MAX_RECENT);
@@ -166,7 +157,7 @@
   var logic = {
     fold: fold, queryWords: queryWords, matchesWords: matchesWords, highlightParts: highlightParts,
     gearKinds: gearKinds, matchesFilter: matchesFilter, refineList: refineList,
-    toggleName: toggleName, pushRecent: pushRecent, neighbors: neighbors, FILTERS: FILTERS
+    pushRecent: pushRecent, neighbors: neighbors, FILTERS: FILTERS
   };
 
   /* ── En la app ── */
@@ -215,14 +206,12 @@
     return {
       key: key, gear: gearTypes, haystack: haystack,
       plan: api ? api.planNames().map(key) : [],
-      favs: readList(FAVS_KEY).map(key),
       home: api ? api.home().map(key) : []
     };
   }
   function svg(paths, size) {
     return '<svg width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + paths + '</svg>';
   }
-  var STAR = '<path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/>';
   function el(tag, className, text) {
     var node = doc.createElement(tag);
     if (className) node.className = className;
@@ -274,13 +263,6 @@
           if (!part.hit) return doc.createTextNode(part.text);
           return el('mark', 'tp-hit', part.text);
         }));
-      }
-      if (readList(FAVS_KEY).map(key).indexOf(key(ex.nombre)) >= 0) {
-        var star = el('span', 'tp-row-fav');
-        star.innerHTML = svg(STAR, 14);
-        star.title = 'Favorito';
-        if (name) name.appendChild(star); else row.appendChild(star);
-        row.setAttribute('aria-label', row.getAttribute('aria-label') + ' (favorito)');
       }
       // Desde la lista, la ficha recorre los ejercicios en el orden que se ven.
       row.addEventListener('click', function () { navList = listedNames(); }, true);
@@ -395,23 +377,16 @@
     root.renderTecnica = wrapped;
   }
 
-  /* ── Ficha: favorito, anterior/siguiente y alternativas ── */
+  /* ── Ficha: anterior/siguiente y alternativas ── */
 
   var detail = null;
   function ensureDetailUi() {
-    if (detail && detail.fav.isConnected) return detail;
+    if (detail && detail.nav.isConnected) return detail;
     var modal = doc.getElementById('tecnicaDetailModal');
     if (!modal) return null;
-    var heading = modal.querySelector('.exd-heading');
-    var close = doc.getElementById('tecnicaDetailClose');
     var sheet = modal.querySelector('.tecnica-detail-sheet');
     var resumen = doc.getElementById('exdResumen');
-    if (!heading || !close || !sheet || !resumen) return null;
-
-    var fav = el('button', 'tp-fav');
-    fav.type = 'button';
-    fav.innerHTML = svg(STAR, 18);
-    heading.insertBefore(fav, close);
+    if (!sheet || !resumen) return null;
 
     var alts = el('section', 'tp-alts');
     alts.hidden = true;
@@ -447,16 +422,8 @@
       if (quick && Math.abs(dx) > 70 && Math.abs(dy) < Math.abs(dx) * 0.5) (dx < 0 ? next : prev).click();
     }, {passive: true});
 
-    detail = {modal: modal, sheet: sheet, fav: fav, alts: alts, nav: nav, prev: prev, next: next, where: where};
+    detail = {modal: modal, sheet: sheet, alts: alts, nav: nav, prev: prev, next: next, where: where};
     return detail;
-  }
-
-  function paintFav(name) {
-    var on = readList(FAVS_KEY).map(key).indexOf(key(name)) >= 0;
-    detail.fav.classList.toggle('is-on', on);
-    detail.fav.setAttribute('aria-pressed', String(on));
-    detail.fav.setAttribute('aria-label', on ? 'Quitar de favoritos' : 'Guardar en favoritos');
-    detail.fav.title = on ? 'En tus favoritos' : 'Guardar en favoritos';
   }
 
   function paintAlternatives(name) {
@@ -524,21 +491,6 @@
     var recent = pushRecent(readList(RECENT_KEY), name, key);
     if (recent.join('\n') !== readList(RECENT_KEY).join('\n')) saveList(RECENT_KEY, recent);
 
-    paintFav(name);
-    detail.fav.onclick = function () {
-      var next = toggleName(readList(FAVS_KEY), name, key);
-      saveList(FAVS_KEY, next);
-      // pilot.set guarda en la memoria al instante; se vuelve a leer para pintar.
-      setTimeout(function () {
-        paintFav(name);
-        if (fromList) rerender();
-      }, 0);
-      if (app().toast) {
-        var on = next.map(key).indexOf(key(name)) >= 0;
-        try { app().toast(on ? 'Guardado en favoritos' : 'Quitado de favoritos', 'ok', 1800); } catch (error) {}
-      }
-      if (navigator.vibrate) { try { navigator.vibrate(8); } catch (error) {} }
-    };
     paintAlternatives(name);
     paintNav(name);
     if (navigating && detail.sheet.animate && !(root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches)) {
