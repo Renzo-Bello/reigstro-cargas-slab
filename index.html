@@ -3047,6 +3047,7 @@ nav.tabs button:focus-visible {outline:2px solid var(--gold);outline-offset:-3px
 <link rel="stylesheet" href="assets/engagement.css?v=adherencia-1">
 <link rel="stylesheet" href="assets/registro.css?v=dias-4">
 <link rel="stylesheet" href="assets/exercise-detail.css?v=guias-2">
+<link rel="stylesheet" href="assets/tecnica-plus.css?v=tecnica-1">
 </head>
 <body>
 <main id="pilot-auth" aria-labelledby="pilot-auth-title">
@@ -9981,15 +9982,18 @@ nav.tabs button:focus-visible {outline:2px solid var(--gold);outline-offset:-3px
         muscles.flat().some(function(label) { return replacementKey(label).includes(query); }) ||
         (query === 'abdomen' && muscle.includes('core'));
     }):db;
+    var hooks=window.SLABTecnicaHooks, filtered=!!(hooks&&hooks.active());
+    if(hooks)exercises=hooks.refine(exercises,rawQuery,db);
     var countEl=document.getElementById('tecnicaCount');
-    if(countEl)countEl.textContent=exercises.length+' ejercicio'+(exercises.length!==1?'s':'')+(query?' encontrados':' en la biblioteca');
-    if(!exercises.length){var empty=document.createElement('div');empty.className='tecnica-empty';empty.textContent='No encontramos ejercicios para “'+rawQuery+'”.';
+    if(countEl)countEl.textContent=exercises.length+' ejercicio'+(exercises.length!==1?'s':'')+((query||filtered)?' encontrado'+(exercises.length!==1?'s':''):' en la biblioteca');
+    if(!exercises.length){var empty=document.createElement('div');empty.className='tecnica-empty';empty.textContent=(hooks&&hooks.emptyText(rawQuery))||'No encontramos ejercicios para “'+rawQuery+'”.';
       var clear=document.createElement('button');
       clear.type='button';
       clear.textContent='Ver todos los ejercicios';
       clear.onclick=function(){
         var input=document.getElementById('tecnicaSearch');
         input.value='';
+        if(hooks)hooks.reset();
         window.renderTecnica('');
         input.focus();
       };
@@ -10026,7 +10030,7 @@ nav.tabs button:focus-visible {outline:2px solid var(--gold);outline-offset:-3px
         toggle.classList.toggle('is-open', open);
       }
       toggle.onclick = function() { setOpen(content.hidden); };
-      setOpen(!!query);
+      setOpen(!!query||filtered);
       var description=document.createElement('p');description.className='tecnica-group-description';description.textContent=group.description;content.appendChild(description);
       var exerciseList=document.createElement('div');exerciseList.className='tecnica-list';
       group.items.forEach(function(ex){
@@ -10042,6 +10046,7 @@ nav.tabs button:focus-visible {outline:2px solid var(--gold);outline-offset:-3px
         var action = document.createElement('span'); action.className = 'tecnica-row-action'; action.textContent = '›';
         action.setAttribute('aria-hidden', 'true');
         row.append(imageWrap, copy, action); exerciseList.appendChild(row);
+        if(hooks)hooks.decorate(row,ex,rawQuery);
       });
       content.appendChild(exerciseList);section.append(content);list.append(section);
     });
@@ -10118,6 +10123,7 @@ nav.tabs button:focus-visible {outline:2px solid var(--gold);outline-offset:-3px
     modal.classList.add('open');
     modal.querySelector('.tecnica-detail-sheet').scrollTop = 0;
     document.getElementById('tecnicaDetailClose').focus({preventScroll: true});
+    if (window.SLABTecnicaPlus) window.SLABTecnicaPlus.opened(entry.nombre || ex.nombre, options);
   }
   function closeTecnicaDetail() {
     var modal = document.getElementById('tecnicaDetailModal');
@@ -10173,6 +10179,40 @@ nav.tabs button:focus-visible {outline:2px solid var(--gold);outline-offset:-3px
       _tecnicaSearchTimer = setTimeout(function() { if (typeof window.renderTecnica === "function") window.renderTecnica(q); }, 180);
     });
     _tecnicaSearchBound = true;
+  };
+
+  // Lo que usa assets/tecnica-plus.js: catálogo, fotos, la rutina del cliente y sus preferencias.
+  function planDayNames(m, w, d) {
+    return (STATE.data[dayKey(m, w, d)] || []).map(function(ex) { return ex && (ex.nombre || '').trim(); }).filter(Boolean);
+  }
+  window.SLABTecnica = {
+    exercises: function() { return EXERCISE_DB; },
+    find: findExercise,
+    photo: getExerciseImgUrl,
+    muscles: exerciseMuscles,
+    key: replacementKey,
+    icon: EXERCISE_ICON,
+    toast: showToast,
+    open: function(name, options) { var entry = findExercise(name); openTecnicaDetail(entry || {nombre: name}, options); },
+    alternatives: getExerciseReplacements,
+    home: function() { return HOME_EXERCISES.slice(); },
+    get: function(key) { return pilot ? pilot.get(key) : null; },
+    set: function(key, value) { return slabSetItem(key, value); },
+    // Todos los ejercicios del plan que tiene abierto (trimestre y modo actuales).
+    planNames: function() {
+      var names = [];
+      for (var m = 1; m <= 3; m++) for (var w = 1; w <= 4; w++) for (var d = 1; d <= 5; d++) names = names.concat(planDayNames(m, w, d));
+      return names;
+    },
+    // Su próxima sesión de esta semana (o la primera con ejercicios), para repasar la técnica antes.
+    nextSession: function() {
+      var pos = todayPlanPosition() || initialTrainingPosition();
+      if (!pos) return null;
+      var names = planDayNames(pos.month, pos.week, pos.day);
+      return names.length ? {week: (pos.month - 1) * 4 + pos.week, day: pos.day, title: dayTitle(pos.month, pos.week, pos.day), names: names} : null;
+    },
+    // El día que tiene abierto en Registro: la ficha recorre sus ejercicios en orden.
+    currentDay: function() { return planDayNames(STATE.month, STATE.week, STATE.day); }
   };
 
 
@@ -10463,6 +10503,7 @@ nav.tabs button:focus-visible {outline:2px solid var(--gold);outline-offset:-3px
   } catch(e) {}
 })();
 </script>
+<script src="assets/tecnica-plus.js?v=tecnica-1"></script>
 <script src="assets/app-enhancements.js?v=interfaz-1"></script>
 </body>
 </html>
