@@ -3307,6 +3307,7 @@ body.light-mode .pilot-overview-value {
 @media (min-width: 1000px) {
   .pilot-coach-empty.pilot-roster {
     display: block;
+    place-items: normal;
     min-height: 0;
     padding: 20px 22px 16px;
     border: 1px solid var(--border);
@@ -3368,9 +3369,9 @@ body.light-mode .pilot-overview-value {
 }
 .pilot-roster-table td[data-level="alert"] .pilot-roster-stack small { color: var(--red, #e5675c); }
 /* Columnas que no se cortan: la semana del plan y lo que dice la rutina. */
-.pilot-roster-table td:nth-child(2),
-.pilot-roster-table td:nth-child(5) { white-space: nowrap; }
-.pilot-roster-table td:nth-child(6) { min-width: 150px; line-height: 1.3; }
+.pilot-roster-table td:nth-child(4) { white-space: nowrap; }
+.pilot-roster-table td:nth-child(5) { min-width: 130px; line-height: 1.3; }
+.pilot-roster-table td:nth-child(6) { min-width: 120px; line-height: 1.3; }
 .pilot-auth-card .pilot-roster-name {
   width: auto;
   min-height: 0;
@@ -3423,3 +3424,248 @@ body.light-mode .pilot-overview-value {
   color: var(--text-mid);
   font-size: 13px;
 }
+
+/* ── Editor de rutinas: ficha del cliente y las 12 semanas ── */
+.pilot-routine-card {
+  display: grid;
+  gap: 14px;
+  margin: 4px 0 18px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--card);
+}
+.pilot-routine-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+}
+.pilot-routine-fact {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--card-alt);
+}
+.pilot-routine-fact > span {
+  color: var(--text-mid);
+  font: 600 10px/1.2 var(--font-mono);
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+.pilot-routine-fact strong { color: var(--text); font: 600 15px/1.3 var(--font-body); }
+.pilot-routine-fact small { color: var(--text-mid); font-size: 12px; line-height: 1.35; }
+.pilot-routine-fact[data-level="ok"] strong { color: var(--gold); }
+.pilot-routine-fact[data-level="warn"] strong { color: var(--amber); }
+.pilot-routine-fact[data-level="alert"] strong { color: var(--red, #e5675c); }
+.pilot-weeks-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+.pilot-weeks-title { margin: 0; color: var(--text); font: 600 13px var(--font-body); }
+.pilot-weeks-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 0; color: var(--text-mid); font-size: 11px; }
+.pilot-weeks-legend span::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 5px;
+  border-radius: 50%;
+  background: var(--dot);
+}
+.pilot-weeks {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 5px;
+}
+@media (max-width: 640px) {
+  .pilot-weeks { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+}
+[data-status="complete"] { --dot: var(--gold); }
+[data-status="partial"] { --dot: var(--amber); }
+[data-status="missed"] { --dot: var(--red, #e5675c); }
+[data-status="planned"] { --dot: var(--text-mid); }
+[data-status="locked"] { --dot: var(--border-hover); }
+.pilot-auth-card .pilot-week {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+  width: auto;
+  min-height: 54px;
+  padding: 7px 2px 6px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--card-alt);
+  color: var(--text-mid);
+  box-shadow: none;
+  font: 600 12px var(--font-mono);
+  cursor: pointer;
+}
+.pilot-auth-card .pilot-week[data-status="complete"] { border-color: rgba(201, 169, 110, .55); color: var(--gold); }
+.pilot-auth-card .pilot-week[data-status="empty"] { color: var(--text-dim); border-style: dashed; }
+.pilot-auth-card .pilot-week[aria-pressed="true"] { border-color: var(--gold); background: var(--gold-glow); color: var(--text); box-shadow: 0 0 0 1px var(--gold) inset; }
+.pilot-auth-card .pilot-week[data-current="true"] { outline: 2px solid var(--text); outline-offset: 1px; }
+.pilot-week-dots { display: flex; flex-wrap: wrap; justify-content: center; gap: 3px; min-height: 6px; }
+.pilot-week-dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--dot); }
+.pilot-week-now {
+  position: absolute;
+  top: -8px;
+  left: 50%;
+  padding: 0 5px;
+  border-radius: 6px;
+  background: var(--text);
+  color: var(--card);
+  font: 700 9px/14px var(--font-body);
+  text-transform: uppercase;
+  transform: translateX(-50%);
+}
+
+/* Días y meses del cliente: plegables. */
+#pilot-schedule-box > summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  list-style: none;
+  cursor: pointer;
+}
+#pilot-schedule-box > summary::-webkit-details-marker { display: none; }
+#pilot-schedule-box > summary::after { content: "Cambiar"; color: var(--gold); font: 600 12px var(--font-body); }
+#pilot-schedule-box[open] > summary::after { content: "Cerrar"; }
+#pilot-schedule-box[open] > summary { margin-bottom: 10px; }
+.pilot-schedule-brief { color: var(--text-mid); font-size: 13px; margin-right: auto; }
+#pilot-schedule-box:not([open]) { gap: 0; }
+
+/* Ejercicios: sugeridos arriba, todos por grupo y buscador. */
+.pilot-suggest-search { display: grid; gap: 4px; margin: 8px 0 10px; color: var(--text-mid); font-size: 12px; }
+.pilot-suggest-search input { min-height: 40px; }
+.pilot-suggest-group.is-picked { margin-bottom: 8px; padding: 10px; border: 1px solid rgba(201, 169, 110, .4); border-radius: 12px; }
+.pilot-suggest-fold { border-top: 1px solid var(--border); }
+.pilot-suggest-fold > summary {
+  padding: 10px 2px;
+  color: var(--text);
+  font: 600 13px var(--font-body);
+  cursor: pointer;
+}
+.pilot-suggest-fold > .pilot-suggest-group { padding-bottom: 10px; }
+.pilot-suggest-fold .pilot-suggest-label { display: none; }
+#pilot-coach-routine .pilot-suggest-chip { display: inline-flex; align-items: center; gap: 7px; }
+#pilot-coach-routine .pilot-suggest-chip[hidden] { display: none; }
+.pilot-suggest-photo {
+  width: 26px;
+  height: 26px;
+  margin-left: -6px;
+  border-radius: 50%;
+  object-fit: cover;
+  background: #fff;
+}
+
+/* Foto del ejercicio en cada fila y en la vista del cliente. */
+.pilot-routine-photo {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border-radius: 10px;
+  object-fit: cover;
+  background: #fff;
+}
+.pilot-routine-photo[hidden] { display: none; }
+.pilot-preview-photo {
+  display: block;
+  width: 100%;
+  max-height: 160px;
+  margin-bottom: 8px;
+  border-radius: 12px;
+  object-fit: contain;
+  background: #fff;
+}
+
+/* Nota por serie. */
+.pilot-set-row.pilot-set-line { grid-template-areas: "num weight reps effort" ". type type type" ". note note note"; }
+.pilot-set-line .pilot-set-note { grid-area: note; }
+@container (min-width: 520px) {
+  .pilot-set-row.pilot-set-line { grid-template-areas: "num type weight reps effort" ". note note note note"; }
+}
+.pilot-auth-card .pilot-set-note-add {
+  width: auto;
+  min-height: 30px;
+  margin-left: 6px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--gold);
+  box-shadow: none;
+  font: 600 12px var(--font-body);
+}
+.pilot-preview-screen .lg-set-note {
+  margin: 6px 0 0;
+  padding: 6px 9px;
+  border-left: 2px solid var(--gold);
+  border-radius: 0 8px 8px 0;
+  background: rgba(201, 169, 110, .08);
+  color: var(--text);
+  font: 400 12.5px/1.4 var(--font-body);
+}
+.pilot-preview-screen .lg-set-note > span { display: block; color: var(--gold); font: 600 9.5px/1.3 var(--font-body); letter-spacing: .06em; text-transform: uppercase; }
+
+/* Resumen al final del editor. */
+.pilot-routine-summary {
+  display: grid;
+  gap: 14px;
+  margin: 22px 0 8px;
+  padding: 18px;
+  border: 1px solid rgba(201, 169, 110, .45);
+  border-radius: 16px;
+  background: var(--card);
+}
+.pilot-routine-summary h3 { margin: 0; font: 600 18px var(--font-display); color: var(--text); }
+.pilot-routine-summary-text { margin: 0; color: var(--text); font-size: 15px; line-height: 1.5; }
+.pilot-summary-grid { overflow-x: auto; }
+.pilot-summary-table { border-collapse: separate; border-spacing: 3px; font: 600 11px var(--font-mono); }
+.pilot-summary-table caption { margin-bottom: 6px; color: var(--text-mid); font: 600 12px var(--font-body); text-align: left; }
+.pilot-summary-table th { padding: 2px 4px; color: var(--text-mid); font-weight: 600; text-align: center; white-space: nowrap; }
+.pilot-summary-table th[scope="row"] { text-align: left; }
+.pilot-summary-table th[data-current="true"] { color: var(--text); text-decoration: underline; }
+.pilot-summary-table td {
+  width: 26px;
+  height: 24px;
+  border-radius: 6px;
+  background: var(--card-alt);
+  color: var(--card);
+  text-align: center;
+}
+.pilot-summary-table td[data-status="complete"] { background: var(--gold); }
+.pilot-summary-table td[data-status="partial"] { background: var(--amber); }
+.pilot-summary-table td[data-status="missed"] { background: var(--red, #e5675c); }
+.pilot-summary-table td[data-status="planned"] { background: var(--card-alt); color: var(--text-mid); box-shadow: 0 0 0 1px var(--border-hover) inset; }
+.pilot-summary-table td[data-status="locked"] { color: var(--text-mid); }
+.pilot-summary-table td[data-status="empty"] { background: transparent; box-shadow: 0 0 0 1px var(--border) inset; }
+.pilot-summary-notes { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; }
+.pilot-summary-note { display: grid; align-content: start; gap: 4px; padding: 12px; border-radius: 12px; background: var(--card-alt); }
+.pilot-summary-note > strong { color: var(--text); font: 600 13px var(--font-body); }
+.pilot-summary-note > small { color: var(--text-mid); font-size: 12px; }
+.pilot-summary-note blockquote { margin: 4px 0 0; color: var(--text); font-size: 14px; line-height: 1.45; }
+
+/* Encuestas semanales (registros y resumen). */
+.pilot-log-checkins { margin: 16px 0; }
+.pilot-log-checkins h3 { margin: 0 0 8px; }
+.pilot-checkin-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.pilot-checkin { display: grid; gap: 6px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--card); }
+.pilot-summary-note .pilot-checkin { padding: 0; border: 0; background: none; }
+.pilot-checkin-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 10px; font-size: 13px; }
+.pilot-checkin-head strong { color: var(--text); }
+.pilot-checkin-score { color: var(--text-mid); font-weight: 600; }
+.pilot-checkin-score[data-level="ok"] { color: var(--gold); }
+.pilot-checkin-score[data-level="alert"] { color: var(--red, #e5675c); }
+.pilot-checkin-answers { display: flex; flex-wrap: wrap; gap: 5px; margin: 0; padding: 0; list-style: none; }
+.pilot-checkin-answers li { padding: 3px 8px; border-radius: 999px; background: var(--card-alt); color: var(--text-mid); font-size: 12px; }
+.pilot-checkin-answers li[data-low="true"] { background: rgba(229, 103, 92, .14); color: var(--red, #e5675c); font-weight: 600; }
+.pilot-checkin-comment { margin: 0; color: var(--text); font-size: 13.5px; line-height: 1.45; }
+.pilot-roster-table .pilot-roster-actions { flex-direction: column; align-items: stretch; }

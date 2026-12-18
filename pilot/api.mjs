@@ -1,5 +1,5 @@
 import { demoAccounts } from './fixtures.mjs';
-import { clientLogView, dayNumber, daySwaps, exerciseHistory, planDay } from './client-log.mjs';
+import { checkinKey, clientLogView, dayNumber, daySwaps, exerciseHistory, planDay, weeklyCheckins } from './client-log.mjs';
 import { dailyMessage, localClock, missedNotice, reminderKey, reminderPrefs } from './reminders.mjs';
 
 import {
@@ -803,7 +803,7 @@ async function putState(request, env, url, ctx) {
   }
   // De un plan se lee lo guardado: conserva los meses bloqueados y dice qué días empezó o terminó.
   const planKey = planQuarter(key) > 0;
-  const current = planKey && version > 0 ? await db.prepare(`
+  const current = (planKey || key === checkinKey) && version > 0 ? await db.prepare(`
     SELECT value FROM pilot_state WHERE user_id = ? AND key = ? AND version = ?
   `).bind(user.id, key, version).first() : null;
   if (planKey && version > 0 && !current) throw new ApiError(409, 'state_conflict', 'El registro cambió en otra sesión.');
@@ -828,6 +828,7 @@ async function putState(request, env, url, ctx) {
     throw new ApiError(409, 'state_conflict', 'El registro cambió en otra sesión.');
   }
   if (planKey) await recordNotices(env, url, ctx, user.id, sessionNotices(key, current?.value, stored));
+  if (key === checkinKey) await recordNotices(env, url, ctx, user.id, checkinNotices(current?.value, stored));
   return json({ version: result.version });
 }
 
@@ -901,8 +902,9 @@ function routineSlot(input) {
 function routineExercise(exercise) {
   const targets = (Array.isArray(exercise.series) ? exercise.series : []).filter(Boolean).map(set => ({
     reps: set?.targetReps || '', weight: set?.targetPeso || '', rpe: set?.rpe || '', type: set?.coachType || '',
+    note: typeof set?.coachNote === 'string' ? set.coachNote : '',
   }));
-  const first = targets[0] || { reps: '', weight: '', rpe: '', type: '' };
+  const first = targets[0] || { reps: '', weight: '', rpe: '', type: '', note: '' };
   const view = {
     name: exercise.nombre,
     sets: targets.length || boundedInteger(exercise.sets, 12) || 1,
@@ -916,7 +918,8 @@ function routineExercise(exercise) {
     rir: exercise.coachRir || '',
   };
   // Series con metas distintas (Top set de 6, back off de 6–8; RIR 1, 2): se devuelven una a una.
-  if (targets.some(set => set.reps !== first.reps || set.weight !== first.weight || set.rpe !== first.rpe || set.type !== first.type)) {
+  if (targets.some(set => set.reps !== first.reps || set.weight !== first.weight || set.rpe !== first.rpe ||
+      set.type !== first.type || set.note)) {
     view.series = targets;
   }
   return view;
@@ -1002,9 +1005,11 @@ function setTarget(input, effort) {
   const weight = typeof input?.weight === 'string' ? input.weight.trim().replace(',', '.') : null;
   const rpe = typeof input?.rpe === 'string' ? input.rpe.trim().replace(',', '.') : null;
   const type = input?.type === undefined || input.type === '' ? '' : setTypes.includes(input.type) ? input.type : null;
+  const note = optionalText(input?.note, 200);
+  if (note === null) return null;
   if (!reps || weight === null || (weight !== '' && (!/^\d{1,4}(?:\.\d{1,2})?$/.test(weight) || Number(weight) > 9999)) ||
       rpe === null || (rpe !== '' && !effortPatterns[effort].test(rpe)) || type === null) return null;
-  return { reps, weight, rpe: rpe === '' ? '' : String(Number(rpe)), type };
+  return { reps, weight, rpe: rpe === '' ? '' : String(Number(rpe)), type, note };
 }
 
 function nativeRoutine(exercises) {
@@ -1017,7 +1022,7 @@ function nativeRoutine(exercises) {
     const effort = row?.effort === undefined || row.effort === 'rpe' ? 'rpe' : row.effort === 'rir' ? 'rir' : null;
     // Con `series`, cada serie trae su propia meta; sin ella, todas repiten la del ejercicio.
     const target = set => setTarget(set, effort);
-    const targets = !sets || !effort ? null : row?.series === undefined ? Array(sets).fill(target({ ...row, type: '' }))
+    const targets = !sets || !effort ? null : row?.series === undefined ? Array(sets).fill(target({ ...row, type: '', note: '' }))
       : Array.isArray(row.series) && row.series.length === sets ? row.series.map(target) : null;
     const rir = optionalText(row?.rir, 4);
     const restText = optionalText(row?.rest === undefined || row?.rest === null ? '' : String(row.rest), 4);
@@ -1036,6 +1041,7 @@ function nativeRoutine(exercises) {
         peso: '', reps: '', rpe: target.rpe, rpeReal: '', done: false, warmup: target.type === 'Calentamiento',
       };
       if (target.type) set.coachType = target.type;
+      if (target.note) set.coachNote = target.note;
       return set;
     });
     const exercise = { nombre: name, assigned: true, nota: '', hecho: false, rirMode: effort === 'rir', series };
@@ -1401,7 +1407,7 @@ async function clientLogState(db, tokenHash, clientId) {
     SELECT client.id, state.key, state.value FROM pilot_users client
     LEFT JOIN pilot_state state ON state.user_id = client.id AND (
       state.key LIKE 'slab-registro-plan%' OR state.key LIKE 'slab-start-date%' OR
-      state.key IN ('${trainingDaysKey}', '${unlockKey}'))
+      state.key IN ('${trainingDaysKey}', '${unlockKey}', '${checkinKey}'))
     WHERE client.id = ? AND client.role = 'client' AND ${activeCoachSession}
   `).bind(clientId, tokenHash).all();
   if (!results.length) return null;
@@ -1431,7 +1437,7 @@ async function coachActivity(request, env, url) {
     SELECT client.id, state.key, state.value FROM pilot_users client
     LEFT JOIN pilot_state state ON state.user_id = client.id AND (
       state.key LIKE 'slab-registro-plan%' OR state.key LIKE 'slab-start-date%' OR
-      state.key IN ('${trainingDaysKey}', '${unlockKey}'))
+      state.key IN ('${trainingDaysKey}', '${unlockKey}', '${checkinKey}'))
     WHERE client.role = 'client' AND client.status = 'active' AND ${activeCoachSession}
   `).bind(coach.token_hash).all();
   const states = new Map();
@@ -1660,6 +1666,17 @@ function sessionNotices(key, before, after) {
   return days > 2 ? [] : notices;
 }
 
+// Una encuesta semanal nueva (o con comentario nuevo) avisa una vez por semana.
+function checkinNotices(before, after) {
+  const previous = new Map(weeklyCheckins(before).map(entry => [entry.week, entry]));
+  return weeklyCheckins(after).slice(0, 2).filter(entry => !previous.has(entry.week) ||
+    (entry.comment && entry.comment !== previous.get(entry.week).comment)).map(entry => ({
+    kind: 'weekly_checkin',
+    dedupe: 'checkin:' + entry.week + (previous.has(entry.week) ? ':' + entry.comment.slice(0, 40) : ''),
+    detail: { week: entry.week, score: entry.score, low: entry.low.slice(0, 5), text: entry.comment.slice(0, 200) },
+  }));
+}
+
 async function recordNotices(env, url, ctx, clientId, notices) {
   if (!notices.length) return;
   const db = env.DB;
@@ -1693,6 +1710,7 @@ function noticeText(kind, name, detail) {
       body: (since ? 'Desde el ' + since + '. ' : '') + 'Un mensaje tuyo puede ayudar a que retome.',
     };
   }
+  if (kind === 'weekly_checkin') return { title: name + ' respondió la encuesta semanal', body: checkinText(detail) };
   const place = ['Mes ' + detail.month, 'Semana ' + detail.week, 'Día ' + detail.day];
   if (detail.title) place.push(detail.title);
   if (detail.mode === 'casa') place.push('Casa');
@@ -1703,6 +1721,15 @@ function noticeText(kind, name, detail) {
     title: name + ' terminó su entrenamiento',
     body: place.join(' · ') + (detail.exercises ? ' · ' + detail.done + ' de ' + detail.exercises + ' ejercicios' : ''),
   };
+}
+
+// «Se siente bien (4,2 de 5) · Sueño: mal · «Me duele la rodilla»»
+function checkinText(detail) {
+  const score = typeof detail.score === 'number' ? detail.score : null;
+  const feeling = score === null ? '' : (score >= 4 ? 'Se siente bien' : score >= 3 ? 'Se siente normal' : 'No se siente bien') +
+    ' (' + String(score).replace('.', ',') + ' de 5)';
+  return [feeling, ...(Array.isArray(detail.low) ? detail.low : []), detail.text ? '«' + detail.text + '»' : '']
+    .filter(Boolean).join(' · ');
 }
 
 function parseDetail(value) {

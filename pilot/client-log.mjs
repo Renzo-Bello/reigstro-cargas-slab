@@ -33,6 +33,45 @@ function parse(value) {
   }
 }
 
+// Encuesta semanal del cliente: cada respuesta de 1 (peor) a 5 (mejor), por lunes de la semana.
+export const checkinKey = 'slab-weekly-checkin';
+export const checkinQuestions = [
+  { key: 'animo', label: 'Ánimo', options: ['Muy mal', 'Mal', 'Normal', 'Bien', 'Muy bien'] },
+  { key: 'energia', label: 'Energía', options: ['Muy baja', 'Baja', 'Normal', 'Buena', 'Muy buena'] },
+  { key: 'sueno', label: 'Sueño', options: ['Muy mal', 'Mal', 'Regular', 'Bien', 'Muy bien'] },
+  { key: 'estres', label: 'Estrés', options: ['Muy alto', 'Alto', 'Normal', 'Bajo', 'Muy bajo'] },
+  { key: 'molestias', label: 'Dolor o molestias', options: ['Mucho', 'Bastante', 'Algo', 'Poco', 'Nada'] },
+];
+
+// Las encuestas guardadas, de la más reciente a la más antigua; ignora lo que no tenga forma válida.
+export function weeklyCheckins(value) {
+  const stored = parse(value);
+  if (!stored || typeof stored !== 'object' || Array.isArray(stored)) return [];
+  const list = [];
+  for (const [week, entry] of Object.entries(stored)) {
+    if (dayNumber(week) === null || !entry || typeof entry !== 'object') continue;
+    const answers = {};
+    for (const question of checkinQuestions) {
+      const answer = Number(entry[question.key]);
+      if (Number.isInteger(answer) && answer >= 1 && answer <= 5) answers[question.key] = answer;
+    }
+    const values = Object.values(answers);
+    const comment = text(entry.comentario, 500);
+    if (!values.length && !comment) continue;
+    list.push({
+      week,
+      answers,
+      score: values.length ? Math.round(values.reduce((sum, item) => sum + item, 0) / values.length * 10) / 10 : null,
+      // Lo que salió bajo (1 o 2) para avisarle al entrenador.
+      low: checkinQuestions.filter(question => answers[question.key] <= 2)
+        .map(question => question.label + ': ' + question.options[answers[question.key] - 1].toLowerCase()),
+      comment,
+      at: dayNumber(entry.at) === null ? null : entry.at,
+    });
+  }
+  return list.sort((a, b) => b.week.localeCompare(a.week));
+}
+
 function text(value, maximum = 500) {
   if (value === null || value === undefined || typeof value === 'object') return '';
   const result = String(value).trim();
@@ -225,6 +264,8 @@ export function clientLogView(state, todayValue) {
   }
 
   const sessions = [];
+  // Calendario del plan para el editor: cada día con rutina y cómo le fue (semana 1 a 36).
+  const calendar = [];
   // assignedUntil: última semana del plan (1 a 36) con rutina que el cliente ya ve; lockedReady: hay
   // semanas con rutina en meses que aún no desbloqueas; currentWeek: semana del plan en la que va hoy.
   const summary = { lastDate: null, logged: 0, week: { done: 0, planned: 0 }, due: { done: 0, partial: 0, planned: 0 },
@@ -238,6 +279,14 @@ export function clientLogView(state, todayValue) {
       const planWeek = (position.quarter - 1) * 12 + (position.month - 1) * 4 + position.week;
       if (position.locked) summary.lockedReady = true;
       else if (summary.assignedUntil === null || planWeek > summary.assignedUntil) summary.assignedUntil = planWeek;
+    }
+    if (position.modes.some(entry => entry.exercises.length)) {
+      calendar.push({
+        week: (position.quarter - 1) * 12 + (position.month - 1) * 4 + position.week,
+        day: position.day,
+        status: status !== 'none' ? status : position.locked ? 'locked'
+          : position.date !== null && position.date < today ? 'missed' : 'planned',
+      });
     }
     const base = {
       quarter: position.quarter,
@@ -310,9 +359,19 @@ export function clientLogView(state, todayValue) {
   let missedStreak = 0;
   while (missedStreak < timeline.past.length && timeline.past[missedStreak].status === 'none') missedStreak++;
   const brief = item => item && { date: dayString(item.date), day: item.day, title: item.title, status: item.status };
+  // La encuesta de esta semana (lunes) o, si falta, la última respondida.
+  const checkins = weeklyCheckins(state[checkinKey]);
+  const latest = checkins[0];
+  const checkin = latest ? {
+    week: latest.week, thisWeek: latest.week === dayString(weekStart), score: latest.score, low: latest.low,
+    comment: latest.comment.slice(0, 200),
+  } : null;
+  calendar.sort((a, b) => a.week - b.week || a.day - b.day);
   return {
     today: dayString(today),
-    summary: { ...summary, lastDate: summary.lastDate === null ? null : dayString(summary.lastDate), missedStreak },
+    summary: { ...summary, lastDate: summary.lastDate === null ? null : dayString(summary.lastDate), missedStreak, checkin },
+    calendar,
+    checkins: checkins.slice(0, 12),
     // Ritmo para los recordatorios: hoy, lo próximo y cuántas pautadas seguidas quedaron sin registrar.
     rhythm: {
       today: brief(timeline.today),

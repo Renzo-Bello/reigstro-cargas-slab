@@ -195,7 +195,7 @@ test('the client list gets the summary of every active client in one request', a
   assert.deepEqual(result.body.activity[ana.id], single.body.summary);
   assert.deepEqual(result.body.activity[ana.id], {
     lastDate: '2026-12-07', logged: 1, week: { done: 1, planned: 2 }, due: { done: 1, partial: 0, planned: 2 },
-    assignedUntil: 2, lockedReady: false, currentWeek: 2, missedStreak: 1,
+    assignedUntil: 2, lockedReady: false, currentWeek: 2, missedStreak: 1, checkin: null,
   });
   assert.ok(pending.body.client.id);
 

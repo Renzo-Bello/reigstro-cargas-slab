@@ -93,6 +93,7 @@ function prescription(exercise) {
     series: assigned.map(set => ({
       targetReps: String(set.targetReps ?? ''), targetPeso: String(set.targetPeso ?? ''),
       rpe: String(set.rpe ?? ''), coachType: set.coachType || (set.warmup ? 'Calentamiento' : ''),
+      ...(set.coachNote ? { coachNote: String(set.coachNote) } : {}),
     })),
   };
 }

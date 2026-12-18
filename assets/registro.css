@@ -209,3 +209,40 @@ body.light-mode #undoToast button {color:#765823}
   .home .home-day.is-today,.lg-card.complete-animate {animation:none}
   #journeyFill,.home-week-bar i,.rest-bar-fill,.lg-set,.lg-check,.week-day {transition:none}
 }
+
+/* Nota del coach en una serie concreta. */
+.lg-set-note {margin:2px 0 6px;padding:6px 9px;border-left:2px solid var(--gold);border-radius:0 8px 8px 0;background:rgba(201,169,110,.08);color:var(--text);font:400 12.5px/1.4 var(--font-body)}
+.lg-set-note > span {display:block;margin-bottom:1px;color:var(--gold);font:600 9.5px/1.3 var(--font-body);letter-spacing:.06em;text-transform:uppercase}
+
+/* Encuesta semanal: tarjeta en Inicio, botón al terminar la sesión y hoja con las preguntas. */
+.home-checkin .home-card-heading span {color:var(--gold);font:600 10px/1.2 var(--font-mono);letter-spacing:.08em;text-transform:uppercase}
+.home-checkin.is-done .home-card-heading span {color:var(--text-mid)}
+.home-checkin-text {margin:8px 0 14px;color:var(--text-mid);font-size:13px;line-height:1.5}
+.home-checkin .home-primary {margin-top:0;justify-content:center}
+.home-checkin .home-secondary {width:100%}
+.sc-checkin-survey {display:grid;gap:3px;width:100%;margin:14px 0 4px;padding:13px 14px;border:1px solid var(--gold);border-radius:12px;background:rgba(201,169,110,.08);color:var(--text);text-align:left;cursor:pointer}
+.sc-checkin-survey strong {color:var(--gold);font:600 13px var(--font-body)}
+.sc-checkin-survey span {color:var(--text-mid);font-size:12px}
+.checkin-sheet {width:min(480px,100vw);max-height:92dvh;margin:auto auto 0;padding:0;border:1px solid var(--border);border-radius:20px 20px 0 0;background:var(--card);color:var(--text)}
+@media (min-width:640px) {.checkin-sheet {margin:auto;border-radius:20px}}
+.checkin-sheet::backdrop {background:rgba(0,0,0,.6)}
+.checkin-sheet form {display:grid;gap:16px;padding:22px 18px calc(18px + env(safe-area-inset-bottom))}
+.checkin-head h2 {margin:0;font:600 22px var(--font-display);color:var(--text)}
+.checkin-head p {margin:4px 0 0;color:var(--text-mid);font-size:13px}
+.checkin-question {margin:0;padding:0;border:0;min-width:0}
+.checkin-question legend {margin-bottom:8px;padding:0;color:var(--text);font:600 14px var(--font-body)}
+.checkin-options {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.checkin-option {position:relative;display:grid;justify-items:center;gap:3px;padding:8px 2px;border:1px solid var(--border);border-radius:12px;background:var(--card-alt);color:var(--text-mid);font-size:10.5px;line-height:1.2;text-align:center;cursor:pointer}
+.checkin-option input {position:absolute;opacity:0;pointer-events:none}
+.checkin-face {font-size:22px;line-height:1;filter:grayscale(.6)}
+.checkin-option:has(input:checked) {border-color:var(--gold);background:rgba(201,169,110,.14);color:var(--text)}
+.checkin-option:has(input:checked) .checkin-face {filter:none}
+.checkin-option:has(input:focus-visible) {outline:2px solid var(--gold);outline-offset:2px}
+.checkin-comment {display:grid;gap:6px;color:var(--text);font:600 14px var(--font-body)}
+.checkin-comment textarea {width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid var(--border);border-radius:12px;background:var(--card-alt);color:var(--text);font:400 14px/1.4 var(--font-body);resize:vertical}
+.checkin-status {margin:0;color:var(--amber,#E8A020);font-size:13px}
+.checkin-status:empty {display:none}
+.checkin-actions {display:grid;grid-template-columns:1fr 2fr;gap:10px}
+.checkin-actions button {min-height:48px;border-radius:12px;font:600 14px var(--font-body);cursor:pointer}
+.checkin-cancel {border:1px solid var(--border);background:transparent;color:var(--text-mid)}
+.checkin-send {border:0;background:var(--gold);color:var(--dark,#111)}

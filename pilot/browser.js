@@ -312,6 +312,10 @@
           <button type="button" id="pilot-log-retry" hidden>Volver a intentarlo</button>
           <div id="pilot-log-summary" class="pilot-log-summary" hidden></div>
           <p id="pilot-log-alert" class="pilot-log-alert" hidden></p>
+          <section id="pilot-log-checkins" class="pilot-log-checkins" aria-labelledby="pilot-log-checkins-title" hidden>
+            <h3 id="pilot-log-checkins-title">Encuestas semanales</h3>
+            <ol id="pilot-log-checkin-list" class="pilot-checkin-list"></ol>
+          </section>
           <section id="pilot-log-sessions" class="pilot-log-sessions" aria-labelledby="pilot-log-list-title" hidden>
             <h3 id="pilot-log-list-title">Entrenamientos</h3>
             <p class="pilot-log-hint">Lo más reciente primero. Toca un día para ver cada serie: lo que pautaste y lo que hizo.</p>
@@ -351,13 +355,21 @@
             </div>
             <button id="pilot-routine-close" type="button">Volver a clientes</button>
           </div>
+          <section class="pilot-routine-card" aria-label="Resumen del cliente">
+            <div id="pilot-routine-facts" class="pilot-routine-facts"></div>
+            <div class="pilot-weeks-bar">
+              <p class="pilot-weeks-title">Semanas del trimestre <span id="pilot-weeks-quarter"></span></p>
+              <p class="pilot-weeks-legend" aria-hidden="true"><span data-status="complete">Hecho</span><span data-status="partial">A medias</span><span data-status="missed">Sin registrar</span><span data-status="planned">Con rutina</span></p>
+            </div>
+            <div id="pilot-weeks" class="pilot-weeks" role="group" aria-label="Elige una semana del trimestre"></div>
+          </section>
           <div class="pilot-import-shortcut">
             <p><b>¿Tienes la rutina en Word o PDF?</b> Súbela y se arma el mes completo, semana a semana.</p>
             <button type="button" id="pilot-import-open">Importar documento</button>
           </div>
           <div class="pilot-routine-setup">
-          <section class="pilot-schedule pilot-step" aria-labelledby="pilot-schedule-title">
-            <h3 id="pilot-schedule-title" class="pilot-routine-step"><span class="pilot-step-num" aria-hidden="true">1</span>Días de su semana</h3>
+          <details id="pilot-schedule-box" class="pilot-schedule pilot-step">
+            <summary><h3 id="pilot-schedule-title" class="pilot-routine-step"><span class="pilot-step-num" aria-hidden="true">1</span>Días y meses del cliente</h3><span id="pilot-schedule-brief" class="pilot-schedule-brief"></span></summary>
             <p class="pilot-schedule-hint">Sin días de la semana fijos: el cliente hace el Día 1, 2, 3… cuando pueda dentro de la semana.</p>
             <div id="pilot-schedule-days" class="pilot-schedule-days" role="group" aria-labelledby="pilot-schedule-title"></div>
             <p id="pilot-schedule-status" class="pilot-schedule-status" role="status"></p>
@@ -368,7 +380,7 @@
               </label>
               <p id="pilot-unlock-status" class="pilot-schedule-status" role="status"></p>
             </div>
-          </section>
+          </details>
           <form id="pilot-routine-slot" class="pilot-step">
             <h3 class="pilot-routine-step"><span class="pilot-step-num" aria-hidden="true">2</span>Semana y día</h3>
             <fieldset class="pilot-routine-fields">
@@ -405,7 +417,11 @@
             </div>
             <section id="pilot-routine-suggest" class="pilot-suggest" aria-labelledby="pilot-routine-suggest-hint" hidden>
               <p id="pilot-routine-suggest-hint" class="pilot-suggest-hint"></p>
+              <label class="pilot-suggest-search">Buscar ejercicio
+                <input id="pilot-routine-suggest-search" type="search" autocomplete="off" placeholder="Ej.: remo, sentadilla, polea">
+              </label>
               <div id="pilot-routine-suggest-groups"></div>
+              <p id="pilot-routine-suggest-none" class="pilot-suggest-hint" hidden>Ningún ejercicio coincide. Escríbelo en una fila o créalo en tu biblioteca.</p>
             </section>
             <section id="pilot-routine-extras" class="pilot-suggest" aria-label="Core, abdomen y cardio">
               <p class="pilot-suggest-hint">También puedes sumar core, abdomen o cardio.</p>
@@ -438,6 +454,12 @@
               <div id="pilot-preview-screen" class="pilot-preview-screen" hidden></div>
             </section>
           </form>
+          <section id="pilot-routine-summary" class="pilot-routine-summary" aria-labelledby="pilot-routine-summary-title" hidden>
+            <h3 id="pilot-routine-summary-title">Resumen</h3>
+            <p id="pilot-routine-summary-text" class="pilot-routine-summary-text"></p>
+            <div id="pilot-routine-summary-grid" class="pilot-summary-grid"></div>
+            <div id="pilot-routine-summary-notes" class="pilot-summary-notes"></div>
+          </section>
           <section id="pilot-import" class="pilot-import" aria-labelledby="pilot-import-title">
             <h3 id="pilot-import-title">Importar rutina desde Word, PDF o Excel</h3>
             <p class="pilot-import-hint">Sube el documento y se arma el mes completo: 4 semanas desde la semana elegida arriba (modo, trimestre, mes y semana). Para que una semana suba, separa con / el valor de cada semana: RPE 7 / 7,5 / 8 / 8,5.</p>
@@ -487,7 +509,7 @@
             <table class="pilot-roster-table">
               <thead><tr>
                 <th scope="col">Cliente</th><th scope="col">Último entreno</th><th scope="col">Esta semana</th>
-                <th scope="col">Cumplimiento</th><th scope="col">Va en</th><th scope="col">Rutina</th>
+                <th scope="col">Va en</th><th scope="col">Rutina</th><th scope="col">Cómo se siente</th>
                 <th scope="col" aria-label="Acciones"></th>
               </tr></thead>
               <tbody id="pilot-roster-rows"></tbody>
@@ -571,6 +593,8 @@
   const routineSuggest = document.getElementById('pilot-routine-suggest');
   const routineSuggestHint = document.getElementById('pilot-routine-suggest-hint');
   const routineSuggestGroups = document.getElementById('pilot-routine-suggest-groups');
+  const routineSuggestSearch = document.getElementById('pilot-routine-suggest-search');
+  const routineSuggestNone = document.getElementById('pilot-routine-suggest-none');
   const routineExtraGroups = document.getElementById('pilot-routine-extra-groups');
   const scheduleDays = document.getElementById('pilot-schedule-days');
   const scheduleStatus = document.getElementById('pilot-schedule-status');
@@ -1446,6 +1470,19 @@
     return { text: 'Rutina hasta ' + planWeekLabel(until), level: 'ok' };
   }
 
+  // Última encuesta semanal: «Bien · 4,2» y, debajo, lo que salió bajo o la semana.
+  const checkinWord = score => score >= 4.5 ? 'Muy bien' : score >= 3.5 ? 'Bien' : score >= 2.5 ? 'Normal' : score >= 1.5 ? 'Mal' : 'Muy mal';
+  const scoreText = score => String(score).replace('.', ',');
+  const checkinWeekFormat = new Intl.DateTimeFormat('es-CL', { day: 'numeric', month: 'long', timeZone: 'UTC' });
+  const checkinWeekText = week => checkinWeekFormat.format(Date.parse(week + 'T00:00:00Z'));
+  function feelingState(checkin) {
+    if (!checkin) return { text: 'Sin encuesta', detail: 'Aún no responde ninguna', level: '' };
+    const when = checkin.thisWeek ? 'Esta semana' : 'Semana del ' + checkinWeekText(checkin.week);
+    const text = checkin.score === null ? 'Dejó un comentario' : checkinWord(checkin.score) + ' · ' + scoreText(checkin.score);
+    const level = checkin.score !== null && checkin.score < 2.5 ? 'alert' : checkin.low.length ? 'warn' : checkin.score >= 3.5 ? 'ok' : '';
+    return { text, detail: checkin.low.length ? checkin.low.join(' · ') : when, level };
+  }
+
   // Tabla de la derecha: una fila por cliente con lo importante, en el orden y filtro de la lista.
   function rosterCell(content, level) {
     const cell = document.createElement('td');
@@ -1494,8 +1531,8 @@
       actions.append(action('Rutina', button => openRoutine(client, button)));
 
       if (client.status !== 'active') {
-        row.append(rosterCell('—'), rosterCell('—'), rosterCell('—'), rosterCell('Aún no empieza'),
-          rosterCell('Asígnala antes de que active su cuenta', 'warn'), rosterCell(actions));
+        row.append(rosterCell('—'), rosterCell('—'), rosterCell('Aún no empieza'),
+          rosterCell('Asígnala antes de que active su cuenta', 'warn'), rosterCell('—'), rosterCell(actions));
         return row;
       }
       if (!entry || entry.failed) {
@@ -1528,15 +1565,27 @@
         bar.append(document.createElement('span'));
         week.append(bar);
       }
-      row.append(rosterCell(week));
-
+      // Debajo, el cumplimiento total: entrenamientos completos de los pautados hasta hoy.
       const due = summary.due.planned;
       const rate = due ? summary.due.done / due : null;
-      row.append(rosterCell(rate === null ? '—' : Math.round(rate * 100) + '% (' + summary.due.done + ' de ' + due + ')',
-        rate === null ? '' : rate >= .8 ? 'ok' : rate >= .5 ? 'warn' : 'alert'));
+      if (rate !== null) {
+        const total = document.createElement('small');
+        total.textContent = 'Total ' + Math.round(rate * 100) + '% (' + summary.due.done + ' de ' + due + ')';
+        week.append(total);
+      }
+      row.append(rosterCell(week, rate === null ? '' : rate >= .8 ? 'ok' : rate >= .5 ? 'warn' : 'alert'));
       row.append(rosterCell(summary.currentWeek ? planWeekLabel(summary.currentWeek) : 'Aún no empieza'));
       const routine = routineState(summary);
-      row.append(rosterCell(routine.text, routine.level), rosterCell(actions));
+      const feeling = feelingState(summary.checkin);
+      const mood = document.createElement('div');
+      mood.className = 'pilot-roster-stack';
+      mood.append(feeling.text);
+      if (feeling.detail) {
+        const detail = document.createElement('small');
+        detail.textContent = feeling.detail;
+        mood.append(detail);
+      }
+      row.append(rosterCell(routine.text, routine.level), rosterCell(mood, feeling.level), rosterCell(actions));
       return row;
     }));
   }
@@ -2194,7 +2243,7 @@
       if (row.querySelector('[name="detail"]').checked) {
         exercise.series = setRows(row).slice(0, exercise.sets).map(set => {
           const field = key => set.querySelector('[name="' + key + '"]').value.trim();
-          return { reps: field('setReps'), weight: field('setWeight'), rpe: field('setRpe'), type: field('setType') };
+          return { reps: field('setReps'), weight: field('setWeight'), rpe: field('setRpe'), type: field('setType'), note: field('setNote') };
         });
         const first = exercise.series[0] || { reps: '', weight: '', rpe: '', type: '' };
         Object.assign(exercise, { reps: first.reps, weight: first.weight, rpe: first.rpe });
@@ -2248,6 +2297,25 @@
     return null;
   }
 
+  // La foto que ve el cliente de cada ejercicio (la misma búsqueda de la app, con sus alias).
+  function photoFor(name) {
+    const catalog = window.SLAB_CATALOG;
+    if (!name || !catalog) return '';
+    if (typeof catalog.photoFor === 'function') return catalog.photoFor(name) || '';
+    return catalog.exercises.find(ex => plainText(ex.nombre) === plainText(name))?.photo || '';
+  }
+  function photoNode(name, className) {
+    const src = photoFor(name);
+    if (!src) return null;
+    const image = document.createElement('img');
+    image.className = className;
+    image.src = src;
+    image.alt = '';
+    image.loading = 'lazy';
+    image.decoding = 'async';
+    return image;
+  }
+
   // Mismo criterio que la app del cliente: en casa solo los ejercicios de la lista de casa.
   function catalogFor(mode) {
     const catalog = window.SLAB_CATALOG;
@@ -2286,8 +2354,11 @@
       chip.type = 'button';
       chip.className = 'pilot-suggest-chip';
       chip.dataset.name = name;
+      chip.dataset.search = plainText(name);
       if (kind) chip.dataset.kind = kind;
-      chip.textContent = name;
+      const photo = photoNode(name, 'pilot-suggest-photo');
+      if (photo) chip.append(photo);
+      chip.append(document.createTextNode(name));
       return chip;
     }));
     box.append(title, chips);
@@ -2310,22 +2381,59 @@
     }
   }
 
+  // Siempre todo el catálogo: arriba lo que calza con el tipo de día y abajo cada grupo muscular.
   function renderSuggestions() {
     const type = dayTypeOf(currentDayTitle());
     const mode = routineLocation?.mode === 'casa' ? 'casa' : 'gimnasio';
-    const options = type ? catalogFor(mode).filter(dayTypes[type]) : [];
-    routineSuggest.hidden = !options.length;
-    routineSuggestHint.textContent = options.length
-      ? 'Ejercicios de ' + type.toLowerCase() + ' para ' + mode + '. Toca uno para añadirlo.'
-      : '';
+    const all = catalogFor(mode);
+    const matched = type ? all.filter(dayTypes[type]) : [];
+    routineSuggest.hidden = !all.length;
+    routineSuggestHint.textContent = (matched.length
+      ? 'Arriba, los sugeridos para ' + type.toLowerCase() + '; abajo, todos los ejercicios de ' + mode + '.'
+      : 'Todos los ejercicios de ' + mode + ', por grupo muscular.') + ' Toca uno para añadirlo.';
     // El peso muerto figura en Espalda, pero en un día de pierna se muestra con Pierna.
-    const groupOf = ex => ex.profile === 'deadlift' && type.startsWith('Pierna') ? 'Pierna' : ex.musculo;
-    routineSuggestGroups.replaceChildren(...groupOrder.map(group => {
-      const items = options.filter(ex => groupOf(ex) === group);
-      return items.length ? suggestionGroup(group, items.map(ex => ex.nombre)) : null;
-    }).filter(Boolean));
+    const groupOf = ex => ex.profile === 'deadlift' && type?.startsWith('Pierna') ? 'Pierna' : ex.musculo;
+    const groups = [...groupOrder, ...new Set(all.map(ex => ex.musculo).filter(group => !groupOrder.includes(group)))];
+    const nodes = [];
+    if (matched.length) {
+      const picked = suggestionGroup('Sugeridos para ' + type.toLowerCase(), matched.map(ex => ex.nombre));
+      picked.classList.add('is-picked');
+      nodes.push(picked);
+    }
+    for (const group of groups) {
+      const items = all.filter(ex => groupOf(ex) === group);
+      if (!items.length) continue;
+      const box = document.createElement('details');
+      box.className = 'pilot-suggest-fold';
+      box.dataset.group = group;
+      const summary = document.createElement('summary');
+      summary.textContent = group + ' (' + items.length + ')';
+      box.append(summary, suggestionGroup(group, items.map(ex => ex.nombre)));
+      nodes.push(box);
+    }
+    routineSuggestGroups.replaceChildren(...nodes);
     renderExtras(mode);
+    filterSuggestions();
     updateSuggestionState();
+  }
+
+  // El buscador filtra todos los grupos y abre los que tienen coincidencias.
+  function filterSuggestions() {
+    const query = plainText(routineSuggestSearch.value);
+    let shown = 0;
+    for (const chip of routineForm.querySelectorAll('#pilot-routine-suggest-groups .pilot-suggest-chip')) {
+      const hidden = Boolean(query) && !chip.dataset.search.includes(query);
+      chip.hidden = hidden;
+      if (!hidden && chip.closest('.pilot-suggest-fold')) shown++;
+    }
+    for (const fold of routineSuggestGroups.querySelectorAll('.pilot-suggest-fold')) {
+      const any = Array.from(fold.querySelectorAll('.pilot-suggest-chip')).some(chip => !chip.hidden);
+      fold.hidden = !any;
+      if (query) fold.open = any;
+    }
+    const picked = routineSuggestGroups.querySelector('.is-picked');
+    if (picked) picked.hidden = Boolean(query);
+    routineSuggestNone.hidden = !query || shown > 0;
   }
 
   function leaveRoutineEdits() {
@@ -2339,7 +2447,12 @@
 
   // Encabezado de cada tarjeta: «Ejercicio 2» y debajo el nombre («Press banca»).
   function showRowHeading(row) {
-    row.querySelector('.pilot-routine-exercise').textContent = row.querySelector('[name="name"]').value.trim();
+    const name = row.querySelector('[name="name"]').value.trim();
+    row.querySelector('.pilot-routine-exercise').textContent = name;
+    const image = row.querySelector('.pilot-routine-photo');
+    const src = photoFor(name);
+    if (src && image.getAttribute('src') !== src) image.src = src;
+    image.hidden = !src;
   }
 
   function numberRoutineRows() {
@@ -2381,12 +2494,14 @@
     weight: set.querySelector('[name="setWeight"]').value.trim(),
     rpe: set.querySelector('[name="setRpe"]').value,
     type: set.querySelector('[name="setType"]').value,
+    note: set.querySelector('[name="setNote"]').value.trim(),
   });
   const uniformTarget = row => ({
     reps: row.querySelector('[name="reps"]').value.trim(),
     weight: row.querySelector('[name="weight"]').value.trim(),
     rpe: row.querySelector('[name="rpe"]').value,
     type: '',
+    note: '',
   });
 
   function setRow(row, number, target) {
@@ -2400,12 +2515,14 @@
       <select name="setType" aria-label="Tipo de serie">${setTypeOptions}</select>
       <input name="setWeight" inputmode="decimal" maxlength="7" placeholder="—" aria-label="Peso objetivo (kg)">
       <input name="setReps" type="text" maxlength="12" required aria-label="Repeticiones objetivo">
-      <select name="setRpe" aria-label="${scale.toUpperCase()} objetivo">${effortOptions(scale, '—')}</select>`;
+      <select name="setRpe" aria-label="${scale.toUpperCase()} objetivo">${effortOptions(scale, '—')}</select>
+      <input name="setNote" class="pilot-set-note" type="text" maxlength="200" placeholder="Nota para la serie ${number} (opcional)" aria-label="Nota para la serie ${number}">`;
     set.querySelector('[name="setReps"]').placeholder = row.querySelector('[name="reps"]').placeholder;
     set.querySelector('[name="setType"]').value = target.type ?? '';
     set.querySelector('[name="setReps"]').value = target.reps ?? '';
     set.querySelector('[name="setWeight"]').value = target.weight ?? '';
     set.querySelector('[name="setRpe"]').value = target.rpe ?? '';
+    set.querySelector('[name="setNote"]').value = target.note ?? '';
     return set;
   }
 
@@ -2419,7 +2536,7 @@
     if (trim) for (const set of sets.slice(count)) set.remove();
     for (let index = sets.length; index < count; index++) {
       const last = setRows(row).at(-1);
-      box.append(setRow(row, index + 1, last ? setTargetOf(last) : uniformTarget(row)));
+      box.append(setRow(row, index + 1, last ? { ...setTargetOf(last), note: '' } : uniformTarget(row)));
     }
   }
 
@@ -2458,6 +2575,7 @@
       <legend></legend>
       <div class="pilot-routine-head">
         <span class="pilot-routine-number" aria-hidden="true"></span>
+        <img class="pilot-routine-photo" alt="" loading="lazy" decoding="async" hidden>
         <p class="pilot-routine-heading" aria-hidden="true"><span class="pilot-routine-position"></span><span class="pilot-routine-exercise"></span></p>
         <span class="pilot-routine-tools">
           <button type="button" class="pilot-routine-move" data-move="-1">↑</button>
@@ -2486,7 +2604,8 @@
             <select name="rpe"></select>
           </div>
         </div>
-        <p class="pilot-goal-hint pilot-routine-uniform">Marca «Distinto en cada serie» para pautar Top set, Back off, calentamiento o metas propias de cada serie.</p>
+        <p class="pilot-goal-hint pilot-routine-uniform">Marca «Distinto en cada serie» para pautar Top set, Back off, calentamiento o metas propias de cada serie.
+          <button type="button" class="pilot-set-note-add">+ Nota en una serie</button></p>
         <div class="pilot-progress" hidden>
           <p class="pilot-progress-last"></p>
           <p class="pilot-progress-next"><span class="pilot-progress-badge"></span><span class="pilot-progress-text"></span></p>
@@ -2495,7 +2614,7 @@
           <p class="pilot-progress-ok" hidden>✓ Ya tiene el peso sugerido</p>
         </div>
       </div>
-      <label class="pilot-routine-note">Indicación para el cliente <input name="note" type="text" maxlength="500" placeholder="Opcional"></label>
+      <label class="pilot-routine-note">Nota del ejercicio (la ve el cliente) <input name="note" type="text" maxlength="500" placeholder="Ej.: baja lento, 3 segundos"></label>
       <input name="tipo" type="hidden"><input name="rir" type="hidden">`;
     // Un descanso distinto (p. ej. 90 s de un Excel) se conserva como opción propia.
     const rest = String(exercise.rest ?? '');
@@ -2520,6 +2639,13 @@
     const button = event.target.closest('button');
     const row = button?.closest('.pilot-routine-row');
     if (!row || routineBusy) return;
+    if (button.classList.contains('pilot-set-note-add')) {
+      setDetail(row, true);
+      setRows(row)[0]?.querySelector('[name="setNote"]').focus();
+      updateRoutineButtons();
+      schedulePreview();
+      return;
+    }
     if (button.classList.contains('pilot-routine-remove')) {
       const next = row.nextElementSibling || row.previousElementSibling;
       row.remove();
@@ -2557,8 +2683,8 @@
       const targets = setRows(row).map(setTargetOf);
       const first = targets[0];
       const varied = targets.some(target => target.reps !== first.reps || target.weight !== first.weight ||
-        target.rpe !== first.rpe || target.type);
-      if (varied && !window.confirm('Todas las series quedarán iguales a la serie 1 y sin tipo. ¿Continuar?')) {
+        target.rpe !== first.rpe || target.type || target.note);
+      if (varied && !window.confirm('Todas las series quedarán iguales a la serie 1, sin tipo y sin notas por serie. ¿Continuar?')) {
         event.target.checked = true;
         return;
       }
@@ -2876,6 +3002,11 @@
       previewNode('span', 'set-sheet-rowlabel is-actual', 'Tu serie'),
       previewNode('span', 'set-sheet-box', '—'), previewNode('span', 'set-sheet-box', '—'), previewNode('span', 'set-sheet-box set-sheet-select', '—'));
     row.append(head, table);
+    if (set.note) {
+      const note = previewNode('p', 'lg-set-note');
+      note.append(previewNode('span', '', 'Nota del coach'), document.createTextNode(set.note));
+      row.append(note);
+    }
     return row;
   }
 
@@ -2892,6 +3023,8 @@
         reps: exercise.reps, weight: exercise.weight, rpe: exercise.rpe, type: '',
       }))).map(set => ({ ...set, reps: set.reps.replace(/\s*-\s*/, '–') }));
       const card = previewNode('article', 'pilot-preview-card');
+      const photo = photoNode(exercise.name, 'pilot-preview-photo');
+      if (photo) card.append(photo);
       card.append(previewNode('p', 'pilot-preview-index', 'Ejercicio ' + (index + 1)), previewNode('h4', 'pilot-preview-name', exercise.name));
       const brief = previewBrief(exercise, sets);
       if (brief) card.append(brief);
@@ -3036,6 +3169,8 @@
       const result = await request('coach/schedule', 'PUT', {clientId: routineClient.id, schedule: next});
       routineClient.schedule = result.schedule;
       scheduleStatus.textContent = 'Días guardados.';
+      renderRoutineFacts();
+      renderRoutineSummary();
       const shownDay = routineSlot.elements.day.value;
       fillDaySelect();
       if (routineSlot.elements.day.value !== shownDay && leaveRoutineEdits()) loadRoutine();
@@ -3080,6 +3215,7 @@
       const result = await request('coach/unlock', 'PUT', {clientId: routineClient.id, months});
       routineClient.unlocked = result.months;
       unlockStatus.textContent = 'Listo: el cliente ve hasta el Mes ' + result.months + '.';
+      loadRoutineLog();
       const label = clientList.querySelector('.pilot-client-unlock[data-client="' + CSS.escape(routineClient.id) + '"]');
       if (label) label.textContent = unlockedText(result.months);
     } catch (error) {
@@ -3092,6 +3228,248 @@
     }
   });
 
+  const routineFacts = document.getElementById('pilot-routine-facts');
+  const weeksBox = document.getElementById('pilot-weeks');
+  const weeksQuarter = document.getElementById('pilot-weeks-quarter');
+  const scheduleBox = document.getElementById('pilot-schedule-box');
+  const scheduleBrief = document.getElementById('pilot-schedule-brief');
+  const routineSummary = document.getElementById('pilot-routine-summary');
+  const routineSummaryTitle = document.getElementById('pilot-routine-summary-title');
+  const routineSummaryText = document.getElementById('pilot-routine-summary-text');
+  const routineSummaryGrid = document.getElementById('pilot-routine-summary-grid');
+  const routineSummaryNotes = document.getElementById('pilot-routine-summary-notes');
+  let routineLog = null;
+  let routineLogTicket = 0;
+  const statusWords = { complete: 'hecho', partial: 'a medias', missed: 'sin registrar', planned: 'con rutina', locked: 'mes bloqueado' };
+
+  // Semana del plan (1 a 36) → trimestre, mes del trimestre y semana del mes.
+  function planPlace(week) {
+    const quarter = Math.ceil(week / 12);
+    const inQuarter = (week - 1) % 12 + 1;
+    return { quarter, inQuarter, month: Math.ceil(inQuarter / 4), week: (inQuarter - 1) % 4 + 1 };
+  }
+  const routineSummaryData = () => routineLog?.summary || (routineClient && clientActivity.get(routineClient.id)?.summary) || null;
+
+  // Estado de una semana: hecha si todos sus días con rutina están completos.
+  function weekStatus(days) {
+    if (!days.length) return 'empty';
+    if (days.every(day => day.status === 'complete')) return 'complete';
+    if (days.some(day => day.status === 'complete' || day.status === 'partial')) return 'partial';
+    if (days.some(day => day.status === 'missed')) return 'missed';
+    return days.every(day => day.status === 'locked') ? 'locked' : 'planned';
+  }
+
+  function fact(label, value, detail, level) {
+    const box = document.createElement('div');
+    box.className = 'pilot-routine-fact';
+    if (level) box.dataset.level = level;
+    const name = document.createElement('span');
+    name.textContent = label;
+    const strong = document.createElement('strong');
+    strong.textContent = value;
+    box.append(name, strong);
+    if (detail) {
+      const small = document.createElement('small');
+      small.textContent = detail;
+      box.append(small);
+    }
+    return box;
+  }
+
+  function renderRoutineFacts() {
+    if (!routineClient) return;
+    const days = scheduledDays();
+    const summary = routineSummaryData();
+    const now = summary?.currentWeek ?? null;
+    const place = now ? planPlace(now) : null;
+    const routine = summary ? routineState(summary) : null;
+    const feeling = summary ? feelingState(summary.checkin) : null;
+    scheduleBrief.textContent = days.length + (days.length === 1 ? ' día' : ' días') + ' por semana · ' + unlockedText(clientUnlocked());
+    routineFacts.replaceChildren(
+      fact('Entrena', days.length + (days.length === 1 ? ' día por semana' : ' días por semana'),
+        days.length ? 'Día ' + days.join(', Día ') : 'Elige sus días abajo'),
+      fact('Va en', place ? 'Semana ' + place.inQuarter + ' de 12' : routineClient.status === 'invited' ? 'Aún no activa su cuenta' : 'Aún no empieza',
+        place ? 'Trimestre ' + place.quarter + ' · Mes ' + place.month + ' · Sem. ' + place.week : ''),
+      fact('Rutina', routine ? routine.text : 'Revisando…', '', routine?.level),
+      fact('Cómo se siente', feeling ? feeling.text : 'Revisando…', feeling?.detail || '', feeling?.level),
+    );
+  }
+
+  // Las 12 semanas del trimestre elegido: color según cumplimiento, la actual marcada; tocar una la abre.
+  function renderWeeks() {
+    if (!routineClient) return;
+    const quarter = Number(routineSlot.elements.quarter.value);
+    const selected = (Number(routineSlot.elements.month.value) - 1) * 4 + Number(routineSlot.elements.week.value);
+    const now = routineSummaryData()?.currentWeek ?? null;
+    weeksQuarter.textContent = quarter;
+    const calendar = routineLog?.calendar || [];
+    weeksBox.replaceChildren(...Array.from({ length: 12 }, (_, index) => {
+      const inQuarter = index + 1;
+      const week = (quarter - 1) * 12 + inQuarter;
+      const days = calendar.filter(day => day.week === week);
+      const status = weekStatus(days);
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'pilot-week';
+      button.dataset.week = String(inQuarter);
+      button.dataset.status = status;
+      if (week === now) button.dataset.current = 'true';
+      button.setAttribute('aria-pressed', String(inQuarter === selected));
+      const number = document.createElement('span');
+      number.className = 'pilot-week-num';
+      number.textContent = 'S' + inQuarter;
+      const dots = document.createElement('span');
+      dots.className = 'pilot-week-dots';
+      dots.setAttribute('aria-hidden', 'true');
+      for (const day of days) {
+        const dot = document.createElement('i');
+        dot.dataset.status = day.status;
+        dots.append(dot);
+      }
+      button.append(number, dots);
+      if (week === now) {
+        const here = document.createElement('span');
+        here.className = 'pilot-week-now';
+        here.textContent = 'Hoy';
+        button.append(here);
+      }
+      const done = days.filter(day => day.status === 'complete').length;
+      button.setAttribute('aria-label', 'Semana ' + inQuarter + ' (Mes ' + Math.ceil(inQuarter / 4) + ', semana ' + ((index % 4) + 1) + ')' +
+        (week === now ? ', semana actual' : '') + (days.length ? ': ' + done + ' de ' + days.length + ' días hechos' : ': sin rutina'));
+      return button;
+    }));
+  }
+
+  weeksBox.addEventListener('click', event => {
+    const button = event.target.closest('.pilot-week');
+    if (!button || routineBusy) return;
+    const inQuarter = Number(button.dataset.week);
+    const month = String(Math.ceil(inQuarter / 4));
+    const week = String((inQuarter - 1) % 4 + 1);
+    if (routineSlot.elements.month.value === month && routineSlot.elements.week.value === week) return;
+    routineSlot.elements.month.value = month;
+    routineSlot.elements.week.value = week;
+    routineSlot.dispatchEvent(new Event('change'));
+  });
+
+  // Resumen al final: semanas que lleva, cumplimiento, días hechos por semana, último comentario y encuesta.
+  function renderRoutineSummary() {
+    if (!routineClient || !routineLog) {
+      routineSummary.hidden = true;
+      return;
+    }
+    const name = clientName(routineClient);
+    const { summary, calendar = [], sessions = [], checkins = [] } = routineLog;
+    const quarter = Number(routineSlot.elements.quarter.value);
+    const now = summary.currentWeek;
+    const place = now ? planPlace(now) : null;
+    const weeksIn = !place ? 0 : place.quarter > quarter ? 12 : place.quarter < quarter ? 0 : place.inQuarter;
+    const due = summary.due;
+    const rate = due.planned ? Math.round(due.done / due.planned * 100) : null;
+    routineSummaryTitle.textContent = 'Resumen de ' + name;
+    routineSummaryText.textContent = (place
+      ? name + ' lleva ' + weeksIn + ' de 12 semanas del Trimestre ' + quarter
+      : name + ' aún no empieza su plan') +
+      (due.planned ? ', cumpliendo ' + due.done + ' de ' + due.planned + ' entrenamientos pautados (' + rate + '%)' : '') +
+      (summary.week.planned ? '. Esta semana: ' + summary.week.done + ' de ' + summary.week.planned + '.' : '.');
+
+    // Días hechos de cada semana: una fila por día de su semana y una columna por semana.
+    const days = [...new Set([...scheduledDays(), ...calendar.filter(day => planPlace(day.week).quarter === quarter).map(day => day.day)])].sort();
+    const table = document.createElement('table');
+    table.className = 'pilot-summary-table';
+    const caption = document.createElement('caption');
+    caption.textContent = 'Días cumplidos por semana';
+    const head = document.createElement('tr');
+    head.append(document.createElement('th'));
+    for (let week = 1; week <= 12; week++) {
+      const cell = document.createElement('th');
+      cell.scope = 'col';
+      cell.textContent = 'S' + week;
+      if ((quarter - 1) * 12 + week === now) cell.dataset.current = 'true';
+      head.append(cell);
+    }
+    const thead = document.createElement('thead');
+    thead.append(head);
+    const body = document.createElement('tbody');
+    for (const day of days) {
+      const row = document.createElement('tr');
+      const label = document.createElement('th');
+      label.scope = 'row';
+      label.textContent = 'Día ' + day;
+      row.append(label);
+      for (let week = 1; week <= 12; week++) {
+        const entry = calendar.find(item => item.week === (quarter - 1) * 12 + week && item.day === day);
+        const cell = document.createElement('td');
+        cell.dataset.status = entry ? entry.status : 'empty';
+        cell.textContent = entry ? { complete: '✓', partial: '½', missed: '✗', planned: '·', locked: '🔒' }[entry.status] : '';
+        cell.title = 'Semana ' + week + ', Día ' + day + ': ' + (entry ? statusWords[entry.status] : 'sin rutina');
+        row.append(cell);
+      }
+      body.append(row);
+    }
+    table.append(caption, thead, body);
+    routineSummaryGrid.replaceChildren(table);
+
+    const notes = [];
+    const commented = sessions.find(session => session.comment);
+    if (commented) {
+      const box = document.createElement('div');
+      box.className = 'pilot-summary-note';
+      const title = document.createElement('strong');
+      title.textContent = 'Último comentario después de entrenar';
+      const where = document.createElement('small');
+      where.textContent = (commented.date ? longDate(commented.date) + ' · ' : '') + 'Mes ' + commented.month + ' · Semana ' + commented.week + ' · Día ' + commented.day;
+      const quote = document.createElement('blockquote');
+      quote.textContent = '«' + commented.comment + '»';
+      box.append(title, where, quote);
+      notes.push(box);
+    }
+    const box = document.createElement('div');
+    box.className = 'pilot-summary-note';
+    const title = document.createElement('strong');
+    title.textContent = 'Última encuesta semanal';
+    box.append(title);
+    if (checkins.length) {
+      const list = document.createElement('ol');
+      list.className = 'pilot-checkin-list';
+      list.append(checkinItem(checkins[0]));
+      box.append(list);
+    } else {
+      const none = document.createElement('small');
+      none.textContent = 'Todavía no responde ninguna. Le aparece cada semana en el inicio de su app y al terminar un entrenamiento.';
+      box.append(none);
+    }
+    notes.push(box);
+    routineSummaryNotes.replaceChildren(...notes);
+    routineSummary.hidden = false;
+  }
+
+  // Ficha completa del cliente (calendario, sesiones y encuestas) para el editor.
+  async function loadRoutineLog() {
+    if (!routineClient || routineClient.status !== 'active') {
+      routineLog = null;
+      renderRoutineFacts();
+      renderWeeks();
+      renderRoutineSummary();
+      return;
+    }
+    const ticket = ++routineLogTicket;
+    const client = routineClient;
+    try {
+      const params = new URLSearchParams({ clientId: client.id, today: isoDay(new Date()) });
+      const log = await request('coach/client-log?' + params);
+      if (ticket !== routineLogTicket || client !== routineClient) return;
+      routineLog = log;
+      rememberActivity(client.id, log);
+    } catch (error) {
+      if (ticket !== routineLogTicket) return;
+      if (isSessionChange(error)) lockAndReload();
+    }
+    renderRoutineFacts();
+    renderWeeks();
+    renderRoutineSummary();
+  }
+
   function openRoutine(client, button, slot, { confirmed = false } = {}) {
     if (routineBusy || (!confirmed && !leaveRoutineEdits())) return;
     logTicket++;
@@ -3100,11 +3478,17 @@
     routineTrigger = button;
     document.getElementById('pilot-routine-client').textContent = clientName(client);
     routineSlot.reset();
+    routineLog = null;
+    const now = clientActivity.get(client.id)?.summary?.currentWeek;
+    if (!slot && now) {
+      const place = planPlace(now);
+      slot = { mode: 'gimnasio', quarter: place.quarter, month: place.month, week: place.week };
+    }
     if (slot) {
       for (const name of ['mode', 'quarter', 'month', 'week']) routineSlot.elements[name].value = slot[name];
     }
     fillDaySelect();
-    if (slot) routineSlot.elements.day.value = slot.day;
+    if (slot?.day) routineSlot.elements.day.value = slot.day;
     scheduleDraft = scheduledDays();
     scheduleStatus.textContent = '';
     renderSchedule();
@@ -3115,7 +3499,12 @@
     routineForm.hidden = true;
     routineEditor.hidden = false;
     routineHeading.focus();
+    scheduleBox.open = false;
+    renderRoutineFacts();
+    renderWeeks();
+    routineSummary.hidden = true;
     loadRoutine();
+    loadRoutineLog();
   }
 
   routineSlot.addEventListener('change', () => {
@@ -3125,6 +3514,11 @@
       return;
     }
     loadRoutine();
+  });
+  // Después del cambio (o de deshacerlo), las 12 semanas y el resumen siguen al día elegido.
+  routineSlot.addEventListener('change', () => {
+    renderWeeks();
+    renderRoutineSummary();
   });
   routineReload.addEventListener('click', () => {
     if (!routineBusy && leaveRoutineEdits()) loadRoutine();
@@ -3339,6 +3733,40 @@
     return tile;
   }
 
+  const logCheckins = document.getElementById('pilot-log-checkins');
+  const logCheckinList = document.getElementById('pilot-log-checkin-list');
+  const checkinLabels = [['animo', 'Ánimo', ['Muy mal', 'Mal', 'Normal', 'Bien', 'Muy bien']],
+    ['energia', 'Energía', ['Muy baja', 'Baja', 'Normal', 'Buena', 'Muy buena']],
+    ['sueno', 'Sueño', ['Muy mal', 'Mal', 'Regular', 'Bien', 'Muy bien']],
+    ['estres', 'Estrés', ['Muy alto', 'Alto', 'Normal', 'Bajo', 'Muy bajo']],
+    ['molestias', 'Dolor o molestias', ['Mucho', 'Bastante', 'Algo', 'Poco', 'Nada']]];
+
+  // Una encuesta: semana, cómo se siente y cada respuesta; lo bajo (1 o 2) resaltado.
+  function checkinItem(entry) {
+    const item = logNode('li', 'pilot-checkin');
+    const head = logNode('div', 'pilot-checkin-head');
+    head.append(logNode('strong', '', 'Semana del ' + checkinWeekText(entry.week)),
+      logNode('span', 'pilot-checkin-score', entry.score === null ? 'Solo comentario' : checkinWord(entry.score) + ' · ' + scoreText(entry.score) + ' de 5'));
+    if (entry.score !== null) head.lastChild.dataset.level = entry.score < 2.5 ? 'alert' : entry.score >= 3.5 ? 'ok' : '';
+    const answers = logNode('ul', 'pilot-checkin-answers');
+    for (const [key, label, options] of checkinLabels) {
+      const value = entry.answers[key];
+      if (!value) continue;
+      const answer = logNode('li', '', label + ': ' + options[value - 1].toLowerCase());
+      if (value <= 2) answer.dataset.low = 'true';
+      answers.append(answer);
+    }
+    item.append(head, answers);
+    if (entry.comment) item.append(logNode('blockquote', 'pilot-checkin-comment', '«' + entry.comment + '»'));
+    return item;
+  }
+
+  function renderLogCheckins(checkins) {
+    const list = Array.isArray(checkins) ? checkins : [];
+    logCheckins.hidden = !list.length;
+    logCheckinList.replaceChildren(...list.slice(0, 6).map(checkinItem));
+  }
+
   function renderLogSummary({ summary, today }) {
     const since = summary.lastDate ? dayIndex(today) - dayIndex(summary.lastDate) : null;
     const { week, due } = summary;
@@ -3504,6 +3932,7 @@
     logList.replaceChildren();
     logSummary.hidden = true;
     logAlert.hidden = true;
+    logCheckins.hidden = true;
     logSessions.hidden = true;
     logRetry.hidden = true;
     logExport.disabled = true;
@@ -3516,6 +3945,7 @@
       logData = log;
       rememberActivity(logClient.id, log);
       renderLogSummary(log);
+      renderLogCheckins(log.checkins);
       logSessions.hidden = !log.sessions.length;
       logExport.disabled = !log.sessions.some(session => session.status !== 'missed');
       showMoreSessions();
@@ -3623,6 +4053,7 @@
     renderSuggestions();
   });
   routineDayTitle.addEventListener('input', renderSuggestions);
+  routineSuggestSearch.addEventListener('input', filterSuggestions);
   // Tocar un ejercicio sugerido lo añade (en una fila vacía o al final). Tocarlo de
   // nuevo lo quita si aún no tiene datos; si ya los tiene, lleva a su fila.
   function onSuggestionClick(event) {
@@ -3692,6 +4123,7 @@
         ? 'Guardado. Tienes cambios nuevos sin guardar.'
         : exercises.length ? 'Rutina guardada para este día.' : 'Rutina retirada de este día.';
       loadActivity(true);
+      loadRoutineLog();
     } catch (error) {
       if (isSessionChange(error)) lockAndReload();
       else if (error.code === 'routine_logged' || error.code === 'state_conflict') {
@@ -3976,6 +4408,7 @@
       importPaste.open = false;
       await loadRoutine();
       loadActivity(true);
+      loadRoutineLog();
     } catch (error) {
       if (isSessionChange(error)) lockAndReload();
       else {
@@ -4035,6 +4468,11 @@
     if (event.kind === 'missed_streak') {
       const since = typeof detail.since === 'string' ? ' desde el ' + longDate(detail.since) : '';
       return [event.name + ' lleva ' + (detail.missed || 2) + ' sesiones sin registrar', 'Pendientes' + since + '. Un mensaje tuyo puede ayudar.'];
+    }
+    if (event.kind === 'weekly_checkin') {
+      const feeling = typeof detail.score === 'number' ? checkinWord(detail.score) + ' (' + scoreText(detail.score) + ' de 5)' : '';
+      return [event.name + ' respondió la encuesta semanal',
+        [feeling, ...(Array.isArray(detail.low) ? detail.low : []), detail.text ? '«' + detail.text + '»' : ''].filter(Boolean).join(' · ')];
     }
     const place = ['Mes ' + detail.month, 'Semana ' + detail.week, 'Día ' + detail.day];
     if (detail.title) place.push(detail.title);
