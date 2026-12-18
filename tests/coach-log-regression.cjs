@@ -102,6 +102,8 @@ test('the coach file sums up the last training, this week and the days due so fa
     lastDate: '2026-11-11', logged: 4,
     week: { done: 1, planned: 3 },
     due: { done: 2, partial: 2, planned: 5 },
+    // Rutina hasta la semana 2 del plan, que es la semana en curso; ninguna sesión pendiente seguida.
+    assignedUntil: 2, lockedReady: false, currentWeek: 2, missedStreak: 0,
   });
 });
 

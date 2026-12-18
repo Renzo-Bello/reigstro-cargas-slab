@@ -769,6 +769,26 @@ function clientPlanValue(user, key, value, current) {
   return JSON.stringify(merged);
 }
 
+// La app del cliente pregunta qué cambió sin recargar: sin `keys` devuelve solo las versiones;
+// con `keys` (separadas por coma), el valor que ve el cliente de esas claves.
+async function getState(request, env, url) {
+  const db = env.DB;
+  const user = await requireSession(request, db, url, 'client');
+  const wanted = (url.searchParams.get('keys') || '').split(',').filter(key => stateKeyPattern.test(key)).slice(0, 40);
+  if (!wanted.length) {
+    const { results } = await db.prepare('SELECT key, version FROM pilot_state WHERE user_id = ?').bind(user.id).all();
+    return json({ versions: Object.fromEntries(results.filter(row => !row.key.startsWith('slab-weekly-review-'))
+      .map(row => [row.key, row.version])) });
+  }
+  const { results } = await db.prepare('SELECT key, value, version FROM pilot_state WHERE user_id = ?').bind(user.id).all();
+  const visible = clientVisibleState(Object.fromEntries(results.map(({ key, value, version }) => [key, { value, version }])));
+  return json({ state: Object.fromEntries(wanted.filter(key => visible[key]).map(key => [key, visible[key]])) });
+}
+
+function stateRoute(request, env, url, ctx) {
+  return request.method === 'GET' ? getState(request, env, url) : putState(request, env, url, ctx);
+}
+
 async function putState(request, env, url, ctx) {
   const db = env.DB;
   const user = await requireSession(request, db, url, 'client');
@@ -1125,7 +1145,17 @@ async function coachRoutineImport(request, env, url) {
   }
   const schedule = trainingSchedule(input.schedule);
   const key = 'slab-registro-plan' + (quarter > 1 ? '-t' + quarter : '') + (input.mode === 'casa' ? '-casa' : '');
-  const { coach, stored } = await coachRoutineContext(request, db, tokenHash, clientId, key);
+  for (let attempt = 0; ; attempt++) {
+    const { coach, stored } = await coachRoutineContext(request, db, tokenHash, clientId, key);
+    try {
+      return await importIntoPlan(request, db, url, coach, clientId, key, stored, { first, weeks, days, schedule });
+    } catch (error) {
+      if (error?.code !== 'state_conflict' || attempt >= 3) throw error;
+    }
+  }
+}
+
+async function importIntoPlan(request, db, url, coach, clientId, key, stored, { first, weeks, days, schedule }) {
   const { plan, version } = parseClientPlan(stored);
   const saved = [];
   const skipped = [];
@@ -1299,25 +1329,48 @@ async function coachRoutine(request, env, url) {
     coachRoutineContext(request, db, tokenHash, clientId, key),
     reading ? clientLogState(db, tokenHash, clientId) : null,
   ]);
+  if (!reading) return saveCoachRoutine(request, db, url, tokenHash, input, { clientId, key, dayKey }, coach, stored);
   const { plan, version } = parseClientPlan(stored);
-  if (reading) {
-    const view = routineView(plan, dayKey, version);
-    if (!view.editable) return json(view);
-    const today = url.searchParams.get('today');
-    return json({
-      ...view,
-      previous: previousRoutine(plan, slot),
-      history: exerciseHistory(logState ?? {}, slot, dayNumber(today) === null ? undefined : today),
-    });
-  }
-  if (!canEditRoutine(plan, dayKey)) {
-    throw new ApiError(409, 'routine_logged', 'Este día ya tiene un entrenamiento registrado.');
-  }
+  const view = { ...routineView(plan, dayKey, version), daySign: await daySignature(plan, dayKey) };
+  if (!view.editable) return json(view);
+  const today = url.searchParams.get('today');
+  return json({
+    ...view,
+    previous: previousRoutine(plan, slot),
+    history: exerciseHistory(logState ?? {}, slot, dayNumber(today) === null ? undefined : today),
+  });
+}
+
+// Lo que el entrenador tiene abierto de un día: si sigue igual, su guardado vale aunque
+// el cliente haya registrado otros días del plan mientras tanto.
+function daySignature(plan, dayKey) {
+  return sha256(JSON.stringify([plan[dayKey] ?? null, plan[dayKey + '_title'] ?? null, plan[dayKey + '_session'] ?? null]));
+}
+
+async function saveCoachRoutine(request, db, url, tokenHash, input, { clientId, key, dayKey }, coach, stored) {
   const conflict = new ApiError(409, 'state_conflict', 'El plan cambió. Vuelve a cargar el día.');
-  if (input.version !== version) throw conflict;
   const assigned = nativeRoutine(input.exercises);
   const title = dayTitle(input.title);
   if (title === null) throw invalid('invalid_routine', 'El nombre del día admite hasta 40 caracteres.');
+  const knownDay = typeof input.daySign === 'string' ? input.daySign : null;
+  for (let attempt = 0; ; attempt++) {
+    const { plan, version } = parseClientPlan(stored);
+    if (!canEditRoutine(plan, dayKey)) {
+      throw new ApiError(409, 'routine_logged', 'Este día ya tiene un entrenamiento registrado.');
+    }
+    if (input.version !== version && (!knownDay || knownDay !== await daySignature(plan, dayKey))) throw conflict;
+    const saved = await writeRoutineDay(db, coach, clientId, key, plan, version, dayKey, assigned, title);
+    if (saved) return json({ ...routineView(plan, dayKey, saved.version), daySign: await daySignature(plan, dayKey) });
+    // El cliente guardó justo ahora: se vuelve a leer el plan y se intenta otra vez.
+    if (!knownDay || attempt >= 3) {
+      await requireSession(request, db, url, 'coach');
+      throw conflict;
+    }
+    ({ stored } = await coachRoutineContext(request, db, tokenHash, clientId, key));
+  }
+}
+
+async function writeRoutineDay(db, coach, clientId, key, plan, version, dayKey, assigned, title) {
   if (assigned.length) plan[dayKey] = assigned;
   else delete plan[dayKey];
   setDayTitle(plan, dayKey, title);
@@ -1336,11 +1389,7 @@ async function coachRoutine(request, env, url) {
         WHERE user_id = ? AND key = ? AND version = ? AND ${activeCoachSession}
         RETURNING version
       `).bind(serialized, clientId, key, version, coach.token_hash).first();
-  if (!saved) {
-    await requireSession(request, db, url, 'coach');
-    throw conflict;
-  }
-  return json(routineView(plan, dayKey, saved.version));
+  return saved || null;
 }
 
 // Ficha del cliente: lo que registró en cada entrenamiento frente a lo pautado.
@@ -2070,7 +2119,7 @@ const routes = new Map([
   ['/api/password/change', ['POST', changePassword]],
   ['/api/password/recover', ['POST', recoverPassword]],
   ['/api/onboarding', ['PUT', onboard]],
-  ['/api/state', ['PUT', putState]],
+  ['/api/state', ['GET, PUT', stateRoute]],
   ['/api/coach/clients', ['GET', coachClients]],
   ['/api/coach/client-log', ['GET', coachClientLog]],
   ['/api/coach/activity', ['GET', coachActivity]],

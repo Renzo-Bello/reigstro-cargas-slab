@@ -225,12 +225,20 @@ export function clientLogView(state, todayValue) {
   }
 
   const sessions = [];
-  const summary = { lastDate: null, logged: 0, week: { done: 0, planned: 0 }, due: { done: 0, partial: 0, planned: 0 } };
+  // assignedUntil: última semana del plan (1 a 36) con rutina que el cliente ya ve; lockedReady: hay
+  // semanas con rutina en meses que aún no desbloqueas; currentWeek: semana del plan en la que va hoy.
+  const summary = { lastDate: null, logged: 0, week: { done: 0, planned: 0 }, due: { done: 0, partial: 0, planned: 0 },
+    assignedUntil: null, lockedReady: false, currentWeek: null };
   const timeline = { today: null, next: null, past: [] };
   for (const position of positions.values()) {
     position.modes.sort((a, b) => (a.mode === 'gimnasio' ? 0 : 1) - (b.mode === 'gimnasio' ? 0 : 1));
     const status = position.modes.reduce((best, entry) => statusRank[entry.status] > statusRank[best] ? entry.status : best, 'none');
     const planned = !position.locked && position.date !== null && position.modes.some(entry => entry.exercises.length);
+    if (position.modes.some(entry => entry.exercises.length)) {
+      const planWeek = (position.quarter - 1) * 12 + (position.month - 1) * 4 + position.week;
+      if (position.locked) summary.lockedReady = true;
+      else if (summary.assignedUntil === null || planWeek > summary.assignedUntil) summary.assignedUntil = planWeek;
+    }
     const base = {
       quarter: position.quarter,
       month: (position.quarter - 1) * 3 + position.month,
@@ -293,6 +301,10 @@ export function clientLogView(state, todayValue) {
       if (next) exercise.next = next;
     }
   }
+  for (let quarter = 1; quarter <= 3 && summary.currentWeek === null; quarter++) {
+    const start = startOf(quarter);
+    if (start !== null && today >= start && today < start + 84) summary.currentWeek = (quarter - 1) * 12 + Math.floor((today - start) / 7) + 1;
+  }
   // Sesiones pautadas seguidas que quedaron sin registrar, de la más reciente hacia atrás.
   timeline.past.sort((a, b) => b.date - a.date);
   let missedStreak = 0;
@@ -300,7 +312,7 @@ export function clientLogView(state, todayValue) {
   const brief = item => item && { date: dayString(item.date), day: item.day, title: item.title, status: item.status };
   return {
     today: dayString(today),
-    summary: { ...summary, lastDate: summary.lastDate === null ? null : dayString(summary.lastDate) },
+    summary: { ...summary, lastDate: summary.lastDate === null ? null : dayString(summary.lastDate), missedStreak },
     // Ritmo para los recordatorios: hoy, lo próximo y cuántas pautadas seguidas quedaron sin registrar.
     rhythm: {
       today: brief(timeline.today),

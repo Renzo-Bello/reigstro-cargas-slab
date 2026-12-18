@@ -7,6 +7,11 @@
   const confirmed = new Map();
   const pending = new Map();
   const conflicts = new Set();
+  // Lo que tiene en memoria la app de cada plan: sus cambios se aplican sobre lo último guardado.
+  const appSeen = new Map();
+  const conflictTries = new Map();
+  const remoteListeners = new Set();
+  const isPlanKey = key => /^slab-registro-plan/.test(key);
   const accountChannel = typeof BroadcastChannel === 'function'
     ? new BroadcastChannel('strengthlab-pilot-account')
     : null;
@@ -473,7 +478,23 @@
             </div>
           </section>
         </section>
-        <p class="pilot-coach-empty">Elige un cliente de la lista y pulsa «Ver registros» o «Asignar rutina».</p>
+        <section class="pilot-coach-empty pilot-roster" id="pilot-roster" aria-labelledby="pilot-roster-title">
+          <div class="pilot-roster-head">
+            <h3 id="pilot-roster-title">Tus clientes de un vistazo</h3>
+            <p>Quién entrenó, cómo va su semana y hasta cuándo tiene rutina. Toca un nombre para ver sus registros.</p>
+          </div>
+          <div class="pilot-roster-scroll">
+            <table class="pilot-roster-table">
+              <thead><tr>
+                <th scope="col">Cliente</th><th scope="col">Último entreno</th><th scope="col">Esta semana</th>
+                <th scope="col">Cumplimiento</th><th scope="col">Va en</th><th scope="col">Rutina</th>
+                <th scope="col" aria-label="Acciones"></th>
+              </tr></thead>
+              <tbody id="pilot-roster-rows"></tbody>
+            </table>
+          </div>
+          <p id="pilot-roster-empty" class="pilot-roster-empty" hidden>Ningún cliente coincide con la búsqueda o el filtro.</p>
+        </section>
         </div>
       </section>
       <button type="button" id="pilot-auth-retry" hidden>Reintentar</button>
@@ -521,6 +542,8 @@
   const clientEmptyText = clientEmpty.querySelector('p');
   const overview = document.getElementById('pilot-overview');
   const overviewTime = document.getElementById('pilot-overview-time');
+  const rosterRows = document.getElementById('pilot-roster-rows');
+  const rosterEmpty = document.getElementById('pilot-roster-empty');
   const overviewTiles = Object.fromEntries([...overview.querySelectorAll('[data-overview]')].map(tile => [tile.dataset.overview, tile]));
   const clientSortSelect = document.getElementById('pilot-client-sort');
   const resetClientFilters = document.getElementById('pilot-reset-client-filters');
@@ -538,6 +561,8 @@
   let routineTrigger;
   let routineLocation;
   let routineVersion;
+  // Huella del día abierto: si solo cambiaron otros días del plan, el guardado sigue valiendo.
+  let routineDay;
   let routineOriginal = [];
   let routineOriginalTitle = '';
   const routineDayType = document.getElementById('pilot-routine-daytype');
@@ -1400,6 +1425,122 @@
     return { text: 'Entrenó ' + (since <= 0 ? 'hoy' : since === 1 ? 'ayer' : 'hace ' + since + ' días') + week, attention: false };
   }
 
+  // Semana del plan (1 a 36) como la ve el cliente: «Mes 2 · Sem. 1».
+  const planWeekLabel = week => 'Mes ' + Math.ceil(week / 4) + ' · Sem. ' + ((week - 1) % 4 + 1);
+
+  // Hasta cuándo tiene rutina asignada frente a la semana en la que va.
+  function routineState(summary) {
+    const until = summary.assignedUntil ?? null;
+    const now = summary.currentWeek ?? null;
+    if (until === null) {
+      return summary.lockedReady
+        ? { text: 'Rutina lista en un mes bloqueado: desbloquéalo', level: 'alert' }
+        : { text: 'Sin rutina asignada', level: 'alert' };
+    }
+    const left = now === null ? null : until - now;
+    if (left !== null && left < 0) return { text: 'Su rutina terminó en ' + planWeekLabel(until), level: 'alert' };
+    if (left === 0) {
+      return { text: summary.lockedReady ? 'Rutina hasta esta semana: desbloquea el mes siguiente' : 'Rutina solo hasta esta semana', level: 'alert' };
+    }
+    if (left === 1) return { text: 'Rutina hasta ' + planWeekLabel(until) + ' · queda 1 semana', level: 'warn' };
+    return { text: 'Rutina hasta ' + planWeekLabel(until), level: 'ok' };
+  }
+
+  // Tabla de la derecha: una fila por cliente con lo importante, en el orden y filtro de la lista.
+  function rosterCell(content, level) {
+    const cell = document.createElement('td');
+    if (content instanceof Node) cell.append(content);
+    else cell.textContent = content;
+    if (level) cell.dataset.level = level;
+    return cell;
+  }
+
+  function renderRoster() {
+    if (!rosterRows) return;
+    const shown = new Set([...clientList.children].filter(item => !item.hidden).map(item => item.dataset.client));
+    const clients = listedClients.filter(client => shown.has(client.id) && client.status !== 'suspended').sort(clientOrder);
+    rosterEmpty.hidden = clients.length > 0 || !listedClients.length;
+    rosterRows.replaceChildren(...clients.map(client => {
+      const row = document.createElement('tr');
+      row.dataset.status = client.status;
+      const who = document.createElement('div');
+      who.className = 'pilot-roster-who';
+      const open = document.createElement('button');
+      open.type = 'button';
+      open.className = 'pilot-roster-name';
+      open.textContent = clientName(client);
+      open.addEventListener('click', () => (client.status === 'active' ? openLog(client, open) : openRoutine(client, open)));
+      who.append(open);
+      if (client.status === 'invited') {
+        const note = document.createElement('small');
+        note.textContent = 'Invitación pendiente';
+        who.append(note);
+      }
+      row.append(rosterCell(who));
+
+      const entry = clientActivity.get(client.id);
+      const actions = document.createElement('div');
+      actions.className = 'pilot-roster-actions';
+      const action = (label, run) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'pilot-secondary';
+        button.textContent = label;
+        button.setAttribute('aria-label', label + ' de ' + clientName(client));
+        button.addEventListener('click', () => run(button));
+        return button;
+      };
+      if (client.status === 'active') actions.append(action('Registros', button => openLog(client, button)));
+      actions.append(action('Rutina', button => openRoutine(client, button)));
+
+      if (client.status !== 'active') {
+        row.append(rosterCell('—'), rosterCell('—'), rosterCell('—'), rosterCell('Aún no empieza'),
+          rosterCell('Asígnala antes de que active su cuenta', 'warn'), rosterCell(actions));
+        return row;
+      }
+      if (!entry || entry.failed) {
+        const waiting = entry?.failed ? 'Sin datos' : '…';
+        row.append(rosterCell(waiting), rosterCell(waiting), rosterCell(waiting), rosterCell(waiting), rosterCell(waiting), rosterCell(actions));
+        return row;
+      }
+      const { summary, today } = entry;
+      const since = summary.lastDate ? dayIndex(today) - dayIndex(summary.lastDate) : null;
+      const last = document.createElement('div');
+      last.className = 'pilot-roster-stack';
+      last.append(since === null ? (summary.logged ? 'Sin fecha' : 'Nunca') : since <= 0 ? 'Hoy' : since === 1 ? 'Ayer' : 'Hace ' + since + ' días');
+      if (summary.missedStreak >= 2) {
+        const missed = document.createElement('small');
+        missed.textContent = summary.missedStreak + ' sesiones seguidas sin registrar';
+        last.append(missed);
+      }
+      const idle = since === null ? summary.due.planned > 0 : since > 7;
+      row.append(rosterCell(last, idle || summary.missedStreak >= 2 ? 'alert' : since !== null && since <= 2 ? 'ok' : ''));
+
+      const { done, planned } = summary.week;
+      const week = document.createElement('div');
+      week.className = 'pilot-roster-stack';
+      week.append(planned ? done + ' de ' + planned : 'Sin sesiones');
+      if (planned) {
+        const bar = document.createElement('span');
+        bar.className = 'pilot-roster-bar';
+        bar.style.setProperty('--week', String(Math.min(1, done / planned)));
+        bar.setAttribute('aria-hidden', 'true');
+        bar.append(document.createElement('span'));
+        week.append(bar);
+      }
+      row.append(rosterCell(week));
+
+      const due = summary.due.planned;
+      const rate = due ? summary.due.done / due : null;
+      row.append(rosterCell(rate === null ? '—' : Math.round(rate * 100) + '% (' + summary.due.done + ' de ' + due + ')',
+        rate === null ? '' : rate >= .8 ? 'ok' : rate >= .5 ? 'warn' : 'alert'));
+      row.append(rosterCell(summary.currentWeek ? planWeekLabel(summary.currentWeek) : 'Aún no empieza'));
+      const routine = routineState(summary);
+      row.append(rosterCell(routine.text, routine.level), rosterCell(actions));
+      return row;
+    }));
+  }
+
   function showActivity(clientId) {
     const item = clientList.querySelector('[data-client="' + CSS.escape(clientId) + '"]');
     const entry = clientActivity.get(clientId);
@@ -1413,8 +1554,16 @@
       return;
     }
     const { text, attention } = activityText(entry.summary, entry.today);
+    const routine = routineState(entry.summary);
     line.textContent = text;
-    item.dataset.attention = String(attention);
+    // Sin rutina para lo que viene también es algo que revisar.
+    item.dataset.attention = String(attention || routine.level === 'alert');
+    const plan = item.querySelector('.pilot-client-plan');
+    if (plan) {
+      plan.hidden = false;
+      plan.textContent = routine.text;
+      plan.dataset.level = routine.level;
+    }
     // La barra de la semana: entrenamientos completos de los que tenía programados.
     const { done, planned } = entry.summary.week;
     meter.hidden = !planned;
@@ -1439,6 +1588,7 @@
     renderOverview();
     filterClients();
     sortClients();
+    renderRoster();
   }
 
   // La actividad de todos los clientes llega en una sola petición. Sin `force`, solo se
@@ -1504,7 +1654,7 @@
     overviewTile('trained', known ? trained + ' de ' + active.length : '…', 'Desde el lunes');
     const review = [...clientList.children].filter(item => item.dataset.status === 'active' &&
       (item.dataset.attention === 'true' || item.dataset.recovery === 'true')).length;
-    overviewTile('attention', known ? String(review) : '…', review ? 'Sin entrenar o con pedidos' : 'Todo al día');
+    overviewTile('attention', known ? String(review) : '…', review ? 'Sin entrenar, sin rutina o con pedidos' : 'Todo al día');
     overviewTiles.attention.dataset.alert = String(known && review > 0);
     overviewTile('week', !known ? '…' : planned ? Math.round(done / planned * 100) + '%' : '—',
       planned ? done + ' de ' + plural(planned, 'entrenamiento', 'entrenamientos') : 'Sin rutina esta semana',
@@ -1600,6 +1750,8 @@
         : clientFilter === 'attention' ? 'No hay clientes que necesiten revisión.'
         : 'No hay clientes en este filtro.';
     }
+    // La tabla de la derecha sigue la misma búsqueda y el mismo filtro.
+    renderRoster();
   }
 
   function renderClients(clients) {
@@ -1646,6 +1798,12 @@
       unlocked.dataset.client = client.id;
       unlocked.textContent = unlockedText(client.unlocked);
       facts.append(activity, unlocked);
+      if (client.status === 'active') {
+        const plan = document.createElement('span');
+        plan.className = 'pilot-client-plan';
+        plan.hidden = true;
+        facts.append(plan);
+      }
       item.append(top, facts);
       if (client.status === 'active') {
         const week = document.createElement('span');
@@ -2782,6 +2940,7 @@
 
   function showRoutineDay(payload, messageText) {
     routineVersion = payload.editable ? payload.version : undefined;
+    routineDay = payload.daySign;
     routineForm.hidden = !payload.editable;
     // Al guardar, la respuesta no trae el historial: se conserva el del día abierto.
     if (payload.history) routineHistory = new Map(payload.history.map(entry => [entry.key, entry]));
@@ -3520,17 +3679,19 @@
     const exercises = routineRows();
     if (!exercises.length && routineOriginal.length && !window.confirm('¿Quitar todos los ejercicios asignados a este día?')) return;
     const title = currentDayTitle();
-    const plan = {clientId:routineClient.id, ...routineLocation, version:routineVersion, exercises, title};
+    const plan = {clientId:routineClient.id, ...routineLocation, version:routineVersion, daySign:routineDay, exercises, title};
     routineStatus.textContent = 'Guardando rutina…';
     setRoutineSaving(true);
     try {
       const payload = await request('coach/routine', 'PUT', plan);
       routineVersion = payload.editable ? payload.version : undefined;
+      routineDay = payload.daySign;
       routineOriginal = exercises;
       routineOriginalTitle = title;
       routineStatus.textContent = routineDirty()
         ? 'Guardado. Tienes cambios nuevos sin guardar.'
         : exercises.length ? 'Rutina guardada para este día.' : 'Rutina retirada de este día.';
+      loadActivity(true);
     } catch (error) {
       if (isSessionChange(error)) lockAndReload();
       else if (error.code === 'routine_logged' || error.code === 'state_conflict') {
@@ -3538,7 +3699,7 @@
         routineReload.hidden = false;
         routineStatus.textContent = error.code === 'routine_logged'
           ? 'Se guardó un entrenamiento en este día. Elige otro día para asignar la rutina.'
-          : 'El plan cambió mientras lo editabas. Vuelve a cargar este día.';
+          : 'El cliente cambió este mismo día mientras lo editabas. Vuelve a cargarlo para ver lo nuevo.';
       } else {
         routineStatus.textContent = error.status === 400
           ? 'Revisa nombres, series y repeticiones (8, 8–12, 12/lado o 30 s) y el descanso (15 a 600 segundos).'
@@ -3814,6 +3975,7 @@
       resetImport(text, { clearText: true });
       importPaste.open = false;
       await loadRoutine();
+      loadActivity(true);
     } catch (error) {
       if (isSessionChange(error)) lockAndReload();
       else {
@@ -4445,7 +4607,7 @@
     if (isoDay(new Date()) !== activityDay || Date.now() - activityLoadedAt > activityMaxAge) loadActivity(true);
   }
   document.addEventListener('visibilitychange', refreshStaleActivity);
-  setInterval(refreshStaleActivity, 5 * 60 * 1000);
+  setInterval(refreshStaleActivity, 60 * 1000);
   async function copyCoachMessage(field, status) {
     try {
       await navigator.clipboard.writeText(field.value);
@@ -4527,6 +4689,117 @@
         : 'Cambios pendientes de sincronizar.';
   }
 
+  // Un día con series hechas o anotadas es del cliente: su registro nunca se pierde.
+  function loggedDay(exercises) {
+    const filled = value => value !== null && value !== undefined && String(value).trim() !== '';
+    return Array.isArray(exercises) && exercises.some(exercise => exercise && (exercise.hecho ||
+      [exercise.nota, exercise.peso, exercise.reps, exercise.rpeReal].some(filled) ||
+      (Array.isArray(exercise.series) && exercise.series.some(set => set && (set.done || [set.peso, set.reps, set.rpeReal].some(filled))))));
+  }
+
+  // Une dos versiones de un plan, día por día, frente a la versión de la que salieron las dos.
+  // Lo que cambió solo un lado se queda; si cambiaron los dos el mismo día, gana el registro del
+  // cliente cuando ya anotó algo y, si no, la rutina nueva del entrenador.
+  function mergePlans(baseText, mineText, theirsText) {
+    let base;
+    let mine;
+    let theirs;
+    try {
+      base = JSON.parse(baseText ?? '{}') || {};
+      mine = JSON.parse(mineText);
+      theirs = JSON.parse(theirsText);
+    } catch {
+      return mineText;
+    }
+    if (!mine || !theirs || typeof mine !== 'object' || typeof theirs !== 'object' || Array.isArray(mine) || Array.isArray(theirs)) return mineText;
+    const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+    const merged = {};
+    const keys = [...new Set([...Object.keys(mine), ...Object.keys(theirs), ...Object.keys(base)])];
+    const pick = key => {
+      if (same(mine[key], base[key])) return theirs[key];
+      if (same(theirs[key], base[key]) || same(mine[key], theirs[key])) return mine[key];
+      const day = /^(m\d+w\d+d\d+)(?:_title|_session)?$/.exec(key);
+      if (!day) return mine[key];
+      if (key.endsWith('_title')) return theirs[key];
+      return loggedDay(mine[day[1]]) || key.endsWith('_session') ? mine[key] : theirs[key];
+    };
+    for (const key of keys) {
+      const value = pick(key);
+      if (value !== undefined) merged[key] = value;
+    }
+    if (same(merged, theirs)) return theirsText;
+    if (same(merged, mine)) return mineText;
+    return JSON.stringify(merged);
+  }
+
+  function notifyRemote(keys) {
+    if (!keys.length) return;
+    for (const listener of remoteListeners) {
+      try { listener(keys); } catch (error) { console.error('StrengthLab remote change listener failed', error?.name); }
+    }
+  }
+
+  // El servidor tiene otra versión: se trae, se une con lo pendiente y se vuelve a enviar.
+  async function resolveConflict(key) {
+    const tries = (conflictTries.get(key) || 0) + 1;
+    conflictTries.set(key, tries);
+    if (tries > 4) return false;
+    let latest;
+    try {
+      latest = (await request('state?keys=' + encodeURIComponent(key))).state?.[key];
+    } catch (error) {
+      if (isSessionChange(error)) lockAndReload();
+      return false;
+    }
+    if (!latest || !user) return false;
+    const base = confirmed.get(key)?.value ?? null;
+    const mine = pending.get(key)?.value;
+    confirmed.set(key, latest);
+    if (mine === undefined) return true;
+    let merged;
+    if (isPlanKey(key)) merged = mergePlans(base, mine, latest.value);
+    else if (latest.value === base) merged = mine;
+    else return false;
+    if (merged === latest.value) pending.delete(key);
+    else pending.set(key, {value: merged});
+    if (isPlanKey(key)) notifyRemote([key]);
+    return true;
+  }
+
+  // Al volver a la app (o cada minuto con la app abierta) trae lo que cambió el entrenador.
+  let remoteCheckAt = 0;
+  let remoteChecking = false;
+  async function checkRemote(force) {
+    if (viewing || remoteChecking || user?.role !== 'client' || !user?.onboarded || document.visibilityState === 'hidden') return;
+    if (!force && Date.now() - remoteCheckAt < 20000) return;
+    remoteChecking = true;
+    remoteCheckAt = Date.now();
+    const expected = user;
+    try {
+      const {versions} = await request('state');
+      const changed = Object.entries(versions || {})
+        .filter(([key, version]) => version > (confirmed.get(key)?.version ?? 0) && !pending.has(key))
+        .map(([key]) => key);
+      if (!changed.length || user !== expected) return;
+      const {state} = await request('state?keys=' + changed.map(encodeURIComponent).join(','));
+      if (user !== expected) return;
+      const updated = [];
+      for (const [key, entry] of Object.entries(state || {})) {
+        if (pending.has(key) || entry.version <= (confirmed.get(key)?.version ?? 0)) continue;
+        confirmed.set(key, entry);
+        conflicts.delete(key);
+        updated.push(key);
+      }
+      notifyRemote(updated);
+    } catch (error) {
+      if (user === expected && isSessionChange(error)) lockAndReload();
+    } finally {
+      remoteChecking = false;
+    }
+  }
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkRemote(true); });
+  window.setInterval(() => checkRemote(false), 60_000);
+
   async function sendPending() {
     while (user?.onboarded) {
       const candidate = Array.from(pending).find(([key]) => !conflicts.has(key));
@@ -4537,6 +4810,7 @@
         const response = await request('state', 'PUT', {key, value: snapshot.value, version});
         if (!user) return;
         confirmed.set(key, { value: snapshot.value, version: response.version });
+        conflictTries.delete(key);
         if (pending.get(key) === snapshot) pending.delete(key);
       } catch (error) {
         if (isSessionChange(error)) {
@@ -4544,7 +4818,7 @@
           return;
         }
         if (error.status !== 409) return;
-        conflicts.add(key);
+        if (!(await resolveConflict(key))) conflicts.add(key);
       }
     }
   }
@@ -4560,17 +4834,32 @@
   }
 
   function get(key) {
-    return pending.get(key)?.value ?? confirmed.get(key)?.value ?? null;
+    const value = pending.get(key)?.value ?? confirmed.get(key)?.value ?? null;
+    if (isPlanKey(key)) appSeen.set(key, value);
+    return value;
   }
 
   function set(key, value) {
-    const serialized = typeof value === 'string' ? value : JSON.stringify(value);
+    let serialized = typeof value === 'string' ? value : JSON.stringify(value);
     // Vista registro del entrenador: lo que se toque queda en esta pantalla y no se guarda.
     if (viewing) {
       confirmed.set(key, {value: serialized, version: confirmed.get(key)?.version ?? 0});
       return Promise.resolve(true);
     }
     if (!user?.onboarded) return Promise.resolve(false);
+    // Si llegó una rutina nueva desde que la app leyó el plan, lo que cambió la app se suma encima.
+    if (isPlanKey(key)) {
+      const latest = pending.get(key)?.value ?? confirmed.get(key)?.value ?? null;
+      const seen = appSeen.has(key) ? appSeen.get(key) : latest;
+      appSeen.set(key, serialized);
+      if (latest !== null && seen !== latest) {
+        const merged = mergePlans(seen, serialized, latest);
+        if (merged !== serialized) {
+          serialized = merged;
+          queueMicrotask(() => notifyRemote([key]));
+        }
+      }
+    }
     if (!pending.has(key) && confirmed.get(key)?.value === serialized) return Promise.resolve(true);
     pending.set(key, {value: serialized});
     return flush().then(() => !pending.has(key));
@@ -4652,6 +4941,12 @@
       saveBeforeExit = save;
       hasAppChanges = hasChanges;
     },
+    // La app vuelve a leer y dibujar estas claves: llegó una versión más nueva.
+    onRemoteChange(listener) {
+      remoteListeners.add(listener);
+    },
+    // Para las pruebas: une dos versiones de un plan como lo hace la sincronización.
+    mergePlans,
   };
   checkSession();
 })();

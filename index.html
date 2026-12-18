@@ -3015,7 +3015,7 @@ body.light-mode #journeyPercent {color:#765823;}
 @media(prefers-reduced-motion:reduce) {#journeyFill {transition:none;}}
 </style>
 <link rel="stylesheet" href="assets/app-enhancements.css?v=cambio-1">
-<link rel="stylesheet" href="pilot/browser.css?v=adherencia-1">
+<link rel="stylesheet" href="pilot/browser.css?v=sincro-1">
 <style>
 .home .home-nutrition {margin-top:18px;}
 .home .home-nutrition .home-card-heading {margin-bottom:10px;}
@@ -3951,7 +3951,7 @@ nav.tabs button:focus-visible {outline:2px solid var(--gold);outline-offset:-3px
 <script src="assets/registro-dia.js?v=dias-2"></script>
 <script src="pilot/rutina-excel.js?v=correcciones-1"></script>
 <script src="pilot/rutina-doc.js?v=documento-1"></script>
-<script src="pilot/browser.js?v=adherencia-1"></script>
+<script src="pilot/browser.js?v=sincro-1"></script>
 <script>
   /* ── MODAL IMAGEN EJERCICIO ── */
   window.openExImg = function(imgUrl, nombre, musculo) {
@@ -10359,6 +10359,42 @@ nav.tabs button:focus-visible {outline:2px solid var(--gold);outline-offset:-3px
     var authUser = await pilot.auth;
     workoutAccount = authUser && authUser.email || '';
     pilot.onExitSave(flushPendingSave, function() { return hasPendingSave; });
+    // El entrenador cambió la rutina (o llegó un registro de otro dispositivo): se vuelve a leer
+    // y dibujar, sin interrumpir lo que el cliente esté escribiendo.
+    if (pilot.onRemoteChange) {
+      var remoteKeys = [], remoteTimer = null, remoteBusy = false;
+      var typingNow = function() {
+        var el = document.activeElement;
+        return !!(el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) && el.type !== 'button');
+      };
+      var applyRemote = async function() {
+        remoteTimer = null;
+        if (remoteBusy) { remoteTimer = setTimeout(applyRemote, 400); return; }
+        if (typingNow()) {
+          document.addEventListener('focusout', function later() { setTimeout(applyRemote, 150); }, {once: true});
+          return;
+        }
+        var keys = remoteKeys; remoteKeys = [];
+        if (!keys.length) return;
+        remoteBusy = true;
+        try {
+          // Lo que el cliente anotó y aún no se envió se suma a la versión nueva.
+          if (hasPendingSave) flushPendingSave();
+          await loadData();
+          if (keys.indexOf('slab-training-days') >= 0) await loadTrainingDays();
+          renderAll();
+          if (keys.some(function(key) { return /^slab-registro-plan/.test(key); })) showToast('Tu rutina está al día', 'ok', 2000);
+        } catch (error) {
+          console.error('StrengthLab remote refresh failed', error && error.name);
+        } finally {
+          remoteBusy = false;
+        }
+      };
+      pilot.onRemoteChange(function(keys) {
+        keys.forEach(function(key) { if (remoteKeys.indexOf(key) < 0) remoteKeys.push(key); });
+        if (!remoteTimer) remoteTimer = setTimeout(applyRemote, 300);
+      });
+    }
     ;(function() {
       var el = document.getElementById('exerciseList');
       var html = '';

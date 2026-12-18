@@ -3289,3 +3289,137 @@ body.light-mode .pilot-overview-value {
   min-height: 84px;
   font-size: 16px;
 }
+
+/* Tarjeta del cliente: hasta cuándo tiene rutina asignada. */
+.pilot-client-plan {
+  display: block;
+  margin-top: 4px;
+  color: var(--text-mid);
+  font-size: 12px;
+}
+.pilot-client-plan[data-level="warn"] { color: var(--amber); }
+.pilot-client-plan[data-level="alert"] { color: var(--red, #e5675c); font-weight: 600; }
+
+/* Tabla de clientes a la derecha (pantallas anchas, sin un cliente abierto). */
+.pilot-coach-empty.pilot-roster {
+  display: none;
+}
+@media (min-width: 1000px) {
+  .pilot-coach-empty.pilot-roster {
+    display: block;
+    min-height: 0;
+    padding: 20px 22px 16px;
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    background: var(--card);
+    color: var(--text);
+    text-align: left;
+  }
+}
+.pilot-roster-head h3 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 20px;
+}
+.pilot-roster-head p {
+  margin: 4px 0 14px;
+  color: var(--text-mid);
+  font-size: 13px;
+}
+.pilot-roster-scroll {
+  overflow-x: auto;
+  margin: 0 -8px;
+}
+.pilot-roster-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.pilot-roster-table th {
+  padding: 8px;
+  border-bottom: 1px solid var(--border);
+  color: var(--text-mid);
+  font: 600 10px/1.2 var(--font-mono);
+  letter-spacing: .08em;
+  text-align: left;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.pilot-roster-table td {
+  padding: 10px 8px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: middle;
+}
+.pilot-roster-table tbody tr:last-child td { border-bottom: 0; }
+.pilot-roster-table tbody tr:hover td { background: var(--card-alt); }
+.pilot-roster-table td[data-level="ok"] { color: var(--gold); }
+.pilot-roster-table td[data-level="warn"] { color: var(--amber); }
+.pilot-roster-table td[data-level="alert"] { color: var(--red, #e5675c); font-weight: 600; }
+.pilot-roster-who,
+.pilot-roster-stack {
+  display: grid;
+  gap: 3px;
+}
+.pilot-roster-who small,
+.pilot-roster-stack small {
+  color: var(--text-mid);
+  font-size: 11px;
+  font-weight: 400;
+}
+.pilot-roster-table td[data-level="alert"] .pilot-roster-stack small { color: var(--red, #e5675c); }
+/* Columnas que no se cortan: la semana del plan y lo que dice la rutina. */
+.pilot-roster-table td:nth-child(2),
+.pilot-roster-table td:nth-child(5) { white-space: nowrap; }
+.pilot-roster-table td:nth-child(6) { min-width: 150px; line-height: 1.3; }
+.pilot-auth-card .pilot-roster-name {
+  width: auto;
+  min-height: 0;
+  box-shadow: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: 600 14px var(--font-body);
+  text-align: left;
+  cursor: pointer;
+}
+.pilot-auth-card .pilot-roster-name:hover,
+.pilot-auth-card .pilot-roster-name:focus-visible {
+  color: var(--gold);
+  text-decoration: underline;
+  outline: none;
+}
+.pilot-roster-bar {
+  position: relative;
+  display: block;
+  width: 72px;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--card-alt);
+}
+.pilot-roster-bar > span {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--gold);
+  transform: scaleX(var(--week, 0));
+  transform-origin: left center;
+}
+.pilot-roster-actions {
+  display: flex;
+  gap: 6px;
+  justify-content: flex-end;
+}
+.pilot-auth-card .pilot-roster-actions button {
+  width: auto;
+  min-height: 32px;
+  padding: 0 10px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.pilot-roster-empty {
+  margin: 12px 0 4px;
+  color: var(--text-mid);
+  font-size: 13px;
+}
