@@ -3669,3 +3669,65 @@ body.light-mode .pilot-overview-value {
 .pilot-checkin-answers li[data-low="true"] { background: rgba(229, 103, 92, .14); color: var(--red, #e5675c); font-weight: 600; }
 .pilot-checkin-comment { margin: 0; color: var(--text); font-size: 13.5px; line-height: 1.45; }
 .pilot-roster-table .pilot-roster-actions { flex-direction: column; align-items: stretch; }
+
+/* ── Cambiar un ejercicio desde su fila ── */
+.pilot-auth-card .pilot-routine-tools .pilot-routine-swap {
+  width: auto;
+  min-height: 40px;
+  padding: 0 12px;
+  border: 1px solid rgba(201, 169, 110, .55);
+  border-radius: 10px;
+  background: var(--gold-glow);
+  color: var(--gold);
+  box-shadow: none;
+  font: 600 13px var(--font-body);
+  white-space: nowrap;
+}
+.pilot-auth-card .pilot-routine-tools .pilot-routine-swap[aria-expanded="true"] { background: var(--gold); color: #21190e; }
+.pilot-swap {
+  display: grid;
+  gap: 10px;
+  margin: 4px 0 6px;
+  padding: 14px;
+  border: 1px solid rgba(201, 169, 110, .45);
+  border-radius: 14px;
+  background: var(--card);
+}
+.pilot-swap[hidden] { display: none; }
+.pilot-swap-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.pilot-swap-title { margin: 0; color: var(--text); font: 600 15px var(--font-body); }
+.pilot-auth-card .pilot-swap-cancel {
+  width: auto;
+  min-height: 34px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text-mid);
+  box-shadow: none;
+  font: 600 12px var(--font-body);
+}
+.pilot-swap-hint { margin: 0; color: var(--text-mid); font-size: 12px; line-height: 1.45; }
+.pilot-swap-search { min-height: 40px; }
+.pilot-swap-group[hidden], .pilot-swap-option[hidden], .pilot-swap-none[hidden] { display: none; }
+.pilot-swap-label { margin: 2px 0 6px; color: var(--text-mid); font: 600 10px/1.2 var(--font-mono); letter-spacing: .08em; text-transform: uppercase; }
+.pilot-swap-options { display: flex; flex-wrap: wrap; gap: 6px; max-height: 260px; overflow-y: auto; }
+.pilot-auth-card .pilot-swap-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  width: auto;
+  min-height: 40px;
+  padding: 4px 12px 4px 4px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--card-alt);
+  color: var(--text);
+  box-shadow: none;
+  font: 500 13px var(--font-body);
+  text-align: left;
+}
+.pilot-auth-card .pilot-swap-option:hover,
+.pilot-auth-card .pilot-swap-option:focus-visible { border-color: var(--gold); outline: none; }
+.pilot-swap-photo { width: 32px; height: 32px; border-radius: 50%; object-fit: cover; background: #fff; }
+.pilot-swap-options { max-height: 180px; }

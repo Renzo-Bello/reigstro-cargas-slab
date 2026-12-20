@@ -2469,6 +2469,8 @@
       up.setAttribute('aria-label', 'Subir ejercicio ' + number);
       down.setAttribute('aria-label', 'Bajar ejercicio ' + number);
       row.querySelector('.pilot-routine-remove').setAttribute('aria-label', 'Quitar ejercicio ' + number);
+      const name = row.querySelector('[name="name"]').value.trim();
+      row.querySelector('.pilot-routine-swap').setAttribute('aria-label', name ? 'Cambiar ' + name + ' por otro ejercicio' : 'Elegir ejercicio ' + number);
     });
     updateSuggestionState();
     updateRoutineButtons();
@@ -2578,11 +2580,13 @@
         <img class="pilot-routine-photo" alt="" loading="lazy" decoding="async" hidden>
         <p class="pilot-routine-heading" aria-hidden="true"><span class="pilot-routine-position"></span><span class="pilot-routine-exercise"></span></p>
         <span class="pilot-routine-tools">
+          <button type="button" class="pilot-routine-swap" aria-expanded="false">⇄ Cambiar</button>
           <button type="button" class="pilot-routine-move" data-move="-1">↑</button>
           <button type="button" class="pilot-routine-move" data-move="1">↓</button>
           <button type="button" class="pilot-routine-remove">Quitar</button>
         </span>
       </div>
+      <div class="pilot-swap" hidden></div>
       <div class="pilot-ex-basics">
         <label class="pilot-routine-name">Ejercicio <input name="name" type="text" list="pilot-routine-catalog" maxlength="100" required></label>
         <label>Series <input name="sets" type="number" min="1" max="12" required></label>
@@ -2634,11 +2638,193 @@
     return row;
   }
 
+  /* ── Cambiar un ejercicio por otro desde su fila ── */
+  // Movimientos parecidos: un jalón se puede cambiar por un remo, una sentadilla por una prensa…
+  const swapFamilies = [
+    ['verticalPull', 'underhandPull', 'muscleUp', 'row', 'wideRow', 'unilateralCableRow', 'pullover'],
+    ['chestPress', 'inclinePress', 'chestDip', 'chestFly'],
+    ['shoulderPress', 'lateralRaise', 'facePull'],
+    ['bicepsCurl', 'hammerCurl', 'reverseCurl'],
+    ['triceps', 'overheadTriceps', 'jmPress', 'tricepsDip'],
+    ['squat', 'splitSquat', 'stepUp', 'sumoSquat', 'legExtension'],
+    ['deadlift', 'romanianDeadlift', 'backExtension', 'legCurl', 'hipThrust', 'kickback'],
+    ['hipAdduction', 'hipAbduction'],
+    ['crunch', 'legRaise', 'plank', 'sidePlank', 'rollout'],
+  ];
+  const swapFamily = profile => swapFamilies.find(family => family.includes(profile)) || [profile];
+
+  // Alternativas para un ejercicio: primero el mismo movimiento, después el mismo músculo.
+  function swapOptions(name, mode) {
+    const catalog = catalogFor(mode);
+    const key = plainText(name);
+    const current = catalog.find(ex => plainText(ex.nombre) === key) ||
+      (window.SLAB_CATALOG?.exercises || []).find(ex => plainText(ex.nombre) === key);
+    const others = catalog.filter(ex => plainText(ex.nombre) !== key);
+    if (!current) return { current: null, similar: [], muscle: [], all: others };
+    const family = current.profile ? swapFamily(current.profile) : [];
+    const rank = ex => ex.profile === current.profile ? 0 : family.includes(ex.profile) ? 1 : 2;
+    const similar = others.filter(ex => ex.profile && rank(ex) < 2).sort((a, b) => rank(a) - rank(b));
+    const muscle = others.filter(ex => ex.musculo === current.musculo && !similar.includes(ex));
+    return { current, similar, muscle, all: others };
+  }
+
+  function swapChoice(name) {
+    const option = document.createElement('button');
+    option.type = 'button';
+    option.className = 'pilot-swap-option';
+    option.dataset.name = name;
+    option.dataset.search = plainText(name);
+    const photo = photoNode(name, 'pilot-swap-photo');
+    if (photo) option.append(photo);
+    option.append(document.createTextNode(name));
+    return option;
+  }
+
+  function swapGroup(title, names, kind) {
+    const box = document.createElement('div');
+    box.className = 'pilot-swap-group';
+    box.dataset.kind = kind;
+    const label = document.createElement('p');
+    label.className = 'pilot-swap-label';
+    label.textContent = title;
+    const list = document.createElement('div');
+    list.className = 'pilot-swap-options';
+    list.append(...names.map(swapChoice));
+    box.append(label, list);
+    return box;
+  }
+
+  function closeSwap(row, focus) {
+    const panel = row.querySelector('.pilot-swap');
+    if (panel.hidden) return;
+    panel.hidden = true;
+    panel.replaceChildren();
+    const toggle = row.querySelector('.pilot-routine-swap');
+    toggle.setAttribute('aria-expanded', 'false');
+    if (focus) toggle.focus();
+  }
+
+  function openSwap(row) {
+    for (const other of routineExercises.children) if (other !== row) closeSwap(other);
+    const panel = row.querySelector('.pilot-swap');
+    const name = row.querySelector('[name="name"]').value.trim();
+    const mode = routineLocation?.mode === 'casa' ? 'casa' : 'gimnasio';
+    const { current, similar, muscle, all } = swapOptions(name, mode);
+    const head = document.createElement('div');
+    head.className = 'pilot-swap-head';
+    const title = document.createElement('p');
+    title.className = 'pilot-swap-title';
+    title.textContent = name ? 'Cambiar ' + name + ' por…' : 'Elegir ejercicio';
+    const cancel = document.createElement('button');
+    cancel.type = 'button';
+    cancel.className = 'pilot-swap-cancel';
+    cancel.textContent = 'Cancelar';
+    head.append(title, cancel);
+    const hint = document.createElement('p');
+    hint.className = 'pilot-swap-hint';
+    hint.textContent = 'Se mantienen las series, repeticiones, esfuerzo, descanso y notas. El peso en kg se borra, porque cada ejercicio tiene su propia carga.';
+    const search = document.createElement('input');
+    search.type = 'search';
+    search.className = 'pilot-swap-search';
+    search.autocomplete = 'off';
+    search.placeholder = 'Buscar otro ejercicio';
+    search.setAttribute('aria-label', 'Buscar el ejercicio por el que lo cambias');
+    const groups = [];
+    // Un jalón muestra arriba otros jalones y, aparte, los remos: cada grupo a la vista.
+    const same = similar.filter(ex => ex.profile === current.profile);
+    const related = similar.filter(ex => ex.profile !== current.profile);
+    if (same.length) groups.push(swapGroup('Mismo movimiento', same.map(ex => ex.nombre), 'same'));
+    if (related.length) groups.push(swapGroup('Movimientos parecidos', related.map(ex => ex.nombre), 'related'));
+    if (muscle.length) groups.push(swapGroup('Más de ' + current.musculo.toLowerCase(), muscle.map(ex => ex.nombre), 'muscle'));
+    // Al buscar se muestra todo el catálogo del modo; sin buscar, solo lo de arriba.
+    const everything = swapGroup('Todo el catálogo', all.map(ex => ex.nombre), 'all');
+    everything.hidden = groups.length > 0;
+    groups.push(everything);
+    const none = document.createElement('p');
+    none.className = 'pilot-swap-hint pilot-swap-none';
+    none.textContent = 'Ningún ejercicio coincide. También puedes escribir el nombre en «Ejercicio».';
+    none.hidden = true;
+    panel.replaceChildren(head, hint, search, ...groups, none);
+    panel.hidden = false;
+    row.querySelector('.pilot-routine-swap').setAttribute('aria-expanded', 'true');
+    search.focus();
+  }
+
+  function filterSwap(panel) {
+    const query = plainText(panel.querySelector('.pilot-swap-search').value);
+    const groups = Array.from(panel.querySelectorAll('.pilot-swap-group'));
+    const curated = groups.some(group => group.dataset.kind !== 'all');
+    let shown = 0;
+    for (const group of groups) {
+      const visible = query ? group.dataset.kind === 'all' : group.dataset.kind !== 'all' || !curated;
+      group.hidden = !visible;
+      for (const option of group.querySelectorAll('.pilot-swap-option')) {
+        option.hidden = Boolean(query) && !option.dataset.search.includes(query);
+        if (visible && !option.hidden) shown++;
+      }
+    }
+    panel.querySelector('.pilot-swap-none').hidden = shown > 0;
+  }
+
+  // Cambia el nombre y conserva la pauta; borra los kg pautados del ejercicio anterior.
+  function swapExercise(row, name) {
+    const input = row.querySelector('[name="name"]');
+    const previous = input.value.trim();
+    if (rowNamed(name) && rowNamed(name) !== row) {
+      routineStatus.textContent = name + ' ya está en este día. Elige otro o quita el repetido.';
+      return;
+    }
+    let clearedWeight = false;
+    for (const weight of row.querySelectorAll('[name="weight"], [name="setWeight"]')) {
+      if (weight.value.trim()) clearedWeight = true;
+      weight.value = '';
+    }
+    input.value = name;
+    closeSwap(row);
+    numberRoutineRows();
+    schedulePreview();
+    row.querySelector('.pilot-routine-swap').focus();
+    routineStatus.textContent = (previous ? previous + ' cambiado por ' + name : name + ' elegido') +
+      '. Se mantuvo la pauta' + (clearedWeight ? ' y se borró el peso en kg' : '') + '. Recuerda guardar la rutina.';
+  }
+
+  routineExercises.addEventListener('input', event => {
+    const panel = event.target.closest('.pilot-swap');
+    if (panel && event.target.classList.contains('pilot-swap-search')) filterSwap(panel);
+  });
+  routineExercises.addEventListener('keydown', event => {
+    const panel = event.target.closest('.pilot-swap');
+    if (!panel) return;
+    const row = panel.closest('.pilot-routine-row');
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      closeSwap(row, true);
+    } else if (event.key === 'Enter' && event.target.classList.contains('pilot-swap-search')) {
+      // Enter no guarda la rutina: elige la primera coincidencia visible.
+      event.preventDefault();
+      const first = Array.from(panel.querySelectorAll('.pilot-swap-option')).find(option => !option.hidden && !option.closest('[hidden]'));
+      if (first) swapExercise(row, first.dataset.name);
+    }
+  });
+
   // Quitar, subir y bajar ejercicios; series una a una.
   routineExercises.addEventListener('click', event => {
     const button = event.target.closest('button');
     const row = button?.closest('.pilot-routine-row');
     if (!row || routineBusy) return;
+    if (button.classList.contains('pilot-routine-swap')) {
+      if (row.querySelector('.pilot-swap').hidden) openSwap(row);
+      else closeSwap(row, true);
+      return;
+    }
+    if (button.classList.contains('pilot-swap-cancel')) {
+      closeSwap(row, true);
+      return;
+    }
+    if (button.classList.contains('pilot-swap-option')) {
+      swapExercise(row, button.dataset.name);
+      return;
+    }
     if (button.classList.contains('pilot-set-note-add')) {
       setDetail(row, true);
       setRows(row)[0]?.querySelector('[name="setNote"]').focus();
