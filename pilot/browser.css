@@ -2655,7 +2655,7 @@ body.light-mode .pilot-auth-card .pilot-news-open:hover {
     margin-top: 0;
   }
 
-  .pilot-coach-main:has(> #pilot-coach-log:not([hidden]), > #pilot-coach-routine:not([hidden])) > .pilot-news {
+  .pilot-coach-main:has(> #pilot-coach-log:not([hidden]), > #pilot-coach-routine:not([hidden]), > #pilot-coach-plan:not([hidden])) > .pilot-news {
     display: none;
   }
 }
@@ -2787,7 +2787,7 @@ html.pilot-viewing .pilot-account {
 
 /* Móvil y tablet: con un cliente abierto, la ficha o la rutina ocupan la pantalla («Volver a clientes» regresa a la lista). */
 @media (max-width: 999px) {
-  #pilot-coach:has(> .pilot-coach-main > #pilot-coach-log:not([hidden]), > .pilot-coach-main > #pilot-coach-routine:not([hidden])) > .pilot-coach-side {
+  #pilot-coach:has(> .pilot-coach-main > #pilot-coach-log:not([hidden]), > .pilot-coach-main > #pilot-coach-routine:not([hidden]), > .pilot-coach-main > #pilot-coach-plan:not([hidden])) > .pilot-coach-side {
     display: none;
   }
 
@@ -3670,12 +3670,13 @@ body.light-mode .pilot-overview-value {
 .pilot-checkin-comment { margin: 0; color: var(--text); font-size: 13.5px; line-height: 1.45; }
 .pilot-roster-table .pilot-roster-actions { flex-direction: column; align-items: stretch; }
 
-/* ── Cambiar un ejercicio desde su fila ── */
-.pilot-auth-card .pilot-routine-tools .pilot-routine-swap {
+/* ── Cambiar un ejercicio: botón en la fila y ventana con fotos ── */
+.pilot-auth-card .pilot-routine-tools .pilot-routine-swap,
+.pilot-auth-card .pilot-plan-swap {
   width: auto;
   min-height: 40px;
-  padding: 0 12px;
-  border: 1px solid rgba(201, 169, 110, .55);
+  padding: 0 14px;
+  border: 1px solid rgba(201, 169, 110, .6);
   border-radius: 10px;
   background: var(--gold-glow);
   color: var(--gold);
@@ -3683,51 +3684,234 @@ body.light-mode .pilot-overview-value {
   font: 600 13px var(--font-body);
   white-space: nowrap;
 }
-.pilot-auth-card .pilot-routine-tools .pilot-routine-swap[aria-expanded="true"] { background: var(--gold); color: #21190e; }
-.pilot-swap {
-  display: grid;
-  gap: 10px;
-  margin: 4px 0 6px;
-  padding: 14px;
+.pilot-auth-card .pilot-routine-tools .pilot-routine-swap:hover,
+.pilot-auth-card .pilot-plan-swap:hover { background: var(--gold); color: #21190e; }
+
+.pilot-swap-dialog {
+  width: min(860px, calc(100vw - 24px));
+  max-height: min(88dvh, 820px);
+  padding: 0;
   border: 1px solid rgba(201, 169, 110, .45);
-  border-radius: 14px;
-  background: var(--card);
+  border-radius: 18px;
+  background: var(--bg, #121212);
+  color: var(--text);
+  box-shadow: 0 30px 80px rgba(0, 0, 0, .6);
+  overflow: hidden;
 }
-.pilot-swap[hidden] { display: none; }
-.pilot-swap-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.pilot-swap-title { margin: 0; color: var(--text); font: 600 15px var(--font-body); }
-.pilot-auth-card .pilot-swap-cancel {
-  width: auto;
-  min-height: 34px;
-  padding: 0 12px;
+.pilot-swap-dialog::backdrop { background: rgba(0, 0, 0, .65); backdrop-filter: blur(3px); }
+.pilot-swap-sheet {
+  display: grid;
+  grid-template-rows: auto auto auto minmax(0, 1fr) auto auto;
+  gap: 12px;
+  max-height: min(88dvh, 820px);
+  padding: 18px;
+}
+.pilot-swap-top { display: flex; align-items: center; gap: 14px; }
+.pilot-swap-top > div { flex: 1; min-width: 0; }
+.pilot-swap-top h3 { margin: 0; font: 600 20px var(--font-display, var(--font-body)); color: var(--text); }
+.pilot-swap-top p { margin: 4px 0 0; color: var(--text-mid); font-size: 12.5px; line-height: 1.4; }
+.pilot-swap-current-photo { flex: none; width: 64px; height: 64px; border-radius: 12px; object-fit: cover; background: #fff; }
+.pilot-auth-card .pilot-swap-close,
+.pilot-swap-dialog .pilot-swap-close {
+  flex: none;
+  width: 40px;
+  min-height: 40px;
+  padding: 0;
   border: 1px solid var(--border);
   border-radius: 10px;
   background: transparent;
   color: var(--text-mid);
-  box-shadow: none;
-  font: 600 12px var(--font-body);
+  font-size: 16px;
+  cursor: pointer;
 }
-.pilot-swap-hint { margin: 0; color: var(--text-mid); font-size: 12px; line-height: 1.45; }
-.pilot-swap-search { min-height: 40px; }
-.pilot-swap-group[hidden], .pilot-swap-option[hidden], .pilot-swap-none[hidden] { display: none; }
-.pilot-swap-label { margin: 2px 0 6px; color: var(--text-mid); font: 600 10px/1.2 var(--font-mono); letter-spacing: .08em; text-transform: uppercase; }
-.pilot-swap-options { display: flex; flex-wrap: wrap; gap: 6px; max-height: 260px; overflow-y: auto; }
-.pilot-auth-card .pilot-swap-option {
-  display: inline-flex;
+.pilot-swap-dialog .pilot-swap-search {
+  width: 100%;
+  min-height: 46px;
+  padding: 0 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--card);
+  color: var(--text);
+  font: 15px var(--font-body);
+}
+.pilot-swap-dialog .pilot-swap-search:focus { border-color: var(--gold); outline: none; }
+.pilot-swap-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+.pilot-swap-dialog .pilot-swap-tabs button {
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-mid);
+  font: 600 12.5px var(--font-body);
+  cursor: pointer;
+}
+.pilot-swap-dialog .pilot-swap-tabs button[aria-pressed="true"] { border-color: var(--gold); background: var(--gold); color: #21190e; }
+.pilot-swap-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 10px;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 2px;
+  align-content: start;
+  grid-auto-rows: max-content;
+}
+.pilot-swap-dialog button.pilot-swap-card {
+  display: grid;
+  align-content: start;
+  min-height: 0;
+  font: inherit;
+  gap: 4px;
+  padding: 8px 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--card);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+.pilot-swap-dialog button.pilot-swap-card:hover { border-color: var(--border-hover, var(--gold)); }
+.pilot-swap-dialog button.pilot-swap-card:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
+.pilot-swap-dialog button.pilot-swap-card[aria-pressed="true"] { border-color: var(--gold); background: var(--gold-glow); box-shadow: 0 0 0 1px var(--gold) inset; }
+.pilot-swap-card-photo {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  border-radius: 10px;
+  object-fit: cover;
+  background: #fff;
+}
+.pilot-swap-card-photo.is-empty { display: grid; place-items: center; background: var(--card-alt); font-size: 28px; }
+.pilot-swap-card strong { font: 600 13px/1.3 var(--font-body); }
+.pilot-swap-card small { color: var(--text-mid); font-size: 11px; }
+.pilot-swap-none { margin: 0; color: var(--text-mid); font-size: 13px; }
+.pilot-swap-none[hidden] { display: none; }
+.pilot-swap-foot {
+  display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+.pilot-swap-foot p { flex: 1; min-width: 0; margin: 0; color: var(--text); font-size: 13.5px; font-weight: 600; }
+.pilot-swap-dialog .pilot-swap-foot button {
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 12px;
+  font: 600 14px var(--font-body);
+  cursor: pointer;
+}
+.pilot-swap-dialog .pilot-swap-foot button.pilot-secondary { border: 1px solid var(--border); background: transparent; color: var(--text); }
+.pilot-swap-dialog button.pilot-swap-confirm { border: 0; background: var(--gold); color: #21190e; }
+.pilot-swap-dialog button.pilot-swap-confirm:disabled { opacity: .4; cursor: default; }
+@media (max-width: 560px) {
+  .pilot-swap-dialog { width: 100vw; max-width: 100vw; max-height: 100dvh; margin: auto 0 0; border-radius: 18px 18px 0 0; }
+  .pilot-swap-sheet { max-height: 92dvh; padding: 14px; }
+  .pilot-swap-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pilot-swap-foot { flex-wrap: wrap; }
+  .pilot-swap-foot p { flex-basis: 100%; }
+  .pilot-swap-foot button { flex: 1; }
+}
+
+/* ── Reps rápidas: Al fallo, AMRAP, RIR ── */
+.pilot-reps-quick { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
+.pilot-reps-quick span { color: var(--text-mid); font: 600 10px/1 var(--font-mono); letter-spacing: .08em; text-transform: uppercase; margin-right: 2px; }
+.pilot-auth-card .pilot-reps-quick button {
   width: auto;
-  min-height: 40px;
-  padding: 4px 12px 4px 4px;
+  min-height: 32px;
+  padding: 0 12px;
   border: 1px solid var(--border);
   border-radius: 999px;
   background: var(--card-alt);
   color: var(--text);
   box-shadow: none;
-  font: 500 13px var(--font-body);
-  text-align: left;
+  font: 600 12px var(--font-body);
 }
-.pilot-auth-card .pilot-swap-option:hover,
-.pilot-auth-card .pilot-swap-option:focus-visible { border-color: var(--gold); outline: none; }
-.pilot-swap-photo { width: 32px; height: 32px; border-radius: 50%; object-fit: cover; background: #fff; }
-.pilot-swap-options { max-height: 180px; }
+.pilot-auth-card .pilot-reps-quick button:hover { border-color: var(--gold); color: var(--gold); }
+
+/* ── Ver rutina: la semana del cliente, día por día ── */
+#pilot-coach-plan {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+  container-type: inline-size;
+}
+@media (min-width: 1000px) {
+  #pilot-coach #pilot-coach-plan { margin-top: 12px; padding-top: 0; border-top: 0; }
+  #pilot-coach-plan:not([hidden]) ~ .pilot-coach-empty { display: none; }
+}
+#pilot-plan-client { margin: 2px 0 0; color: var(--text-mid); font-size: 13px; }
+.pilot-plan-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px;
+  margin: 16px 0 10px;
+}
+.pilot-plan-bar label { display: grid; gap: 4px; color: var(--text-mid); font-size: 12px; }
+.pilot-plan-bar select { min-height: 40px; min-width: 130px; }
+.pilot-plan-nav { display: flex; align-items: center; gap: 10px; margin-left: auto; }
+.pilot-plan-nav strong { color: var(--text); font-size: 14px; white-space: nowrap; }
+.pilot-auth-card .pilot-plan-nav button { width: 40px; min-height: 40px; padding: 0; font-size: 20px; line-height: 1; }
+.pilot-auth-card .pilot-plan-nav button:disabled { opacity: .3; }
+#pilot-plan-status { min-height: 18px; margin: 10px 0; color: var(--text-mid); font-size: 13px; }
+.pilot-plan-days {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 14px;
+  align-items: start;
+}
+.pilot-plan-day {
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--card);
+}
+.pilot-plan-day[data-status="complete"] { border-color: rgba(201, 169, 110, .55); }
+.pilot-plan-day[data-status="empty"] { border-style: dashed; background: transparent; }
+.pilot-plan-day-head { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.pilot-plan-day-head h3 { flex: 1; min-width: 0; margin: 0; font: 600 16px var(--font-body); color: var(--text); }
+.pilot-plan-badge {
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--card-alt);
+  color: var(--text-mid);
+  font: 600 10.5px/1.3 var(--font-mono);
+  letter-spacing: .04em;
+  white-space: nowrap;
+}
+.pilot-plan-day[data-status="complete"] .pilot-plan-badge { background: var(--gold-glow); color: var(--gold); }
+.pilot-plan-day[data-status="partial"] .pilot-plan-badge { color: var(--amber); }
+.pilot-auth-card .pilot-plan-edit { width: auto; min-height: 34px; padding: 0 12px; font-size: 12px; }
+.pilot-plan-locked, .pilot-plan-empty { margin: 0 0 10px; color: var(--text-mid); font-size: 12.5px; line-height: 1.45; }
+.pilot-plan-empty { margin: 0; }
+.pilot-plan-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.pilot-plan-exercise {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--card-alt);
+}
+.pilot-plan-photo { width: 52px; height: 52px; border-radius: 10px; object-fit: cover; background: #fff; }
+.pilot-plan-photo.is-empty { display: grid; place-items: center; background: var(--card); color: var(--text-mid); font-weight: 600; }
+.pilot-plan-body { display: grid; gap: 2px; min-width: 0; }
+.pilot-plan-body strong { color: var(--text); font-size: 14px; line-height: 1.3; }
+.pilot-plan-line { color: var(--gold); font: 500 12px/1.4 var(--font-mono); }
+.pilot-plan-sets { margin: 2px 0 0; padding: 0; list-style: none; color: var(--text-mid); font-size: 12px; line-height: 1.45; }
+.pilot-plan-note { color: var(--text-mid); font-size: 12px; font-style: italic; line-height: 1.4; }
+.pilot-auth-card .pilot-plan-swap { min-height: 36px; padding: 0 10px; font-size: 12px; }
+@container (max-width: 420px) {
+  .pilot-plan-exercise { grid-template-columns: 44px minmax(0, 1fr); }
+  .pilot-plan-photo { width: 44px; height: 44px; }
+  .pilot-auth-card .pilot-plan-swap { grid-column: 1 / -1; }
+}
+/* En pantallas anchas, «Ver rutina» usa todo el ancho: la lista de clientes vuelve con «Volver a clientes». */
+@media (min-width: 1000px) {
+  #pilot-coach:not([hidden]):has(> .pilot-coach-main > #pilot-coach-plan:not([hidden])) { grid-template-columns: minmax(0, 1fr); }
+  #pilot-coach:has(> .pilot-coach-main > #pilot-coach-plan:not([hidden])) > .pilot-coach-side { display: none; }
+  #pilot-coach:has(> .pilot-coach-main > #pilot-coach-plan:not([hidden])) > .pilot-coach-main { padding-left: 0; border-left: 0; }
+}

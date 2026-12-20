@@ -954,7 +954,7 @@ function previousRoutine(plan, { month, week, day }) {
 }
 
 // Igual que pilot/rutina-excel.js: "8–12", "12–25/lado", "30 s", "20–40 s/lado",
-// "15 min", "AMRAP" y "Al fallo".
+// "15 min", "AMRAP", "Al fallo" y "RIR 1" (repeticiones hasta dejar 1 en reserva).
 const repsPattern = /^(\d{1,3})(?:\s*(?:-|–|a)\s*(\d{1,3}))?\s*(s|seg|segs|segundos|''|"|min|mins|minutos?|')?\s*(\/\s*lado|por\s+lado|c\/\s*lado)?$/i;
 const repsWords = { AMRAP: 'AMRAP', FALLO: 'Al fallo', 'AL FALLO': 'Al fallo', 'HASTA EL FALLO': 'Al fallo' };
 function targetReps(value) {
@@ -962,6 +962,8 @@ function targetReps(value) {
   const text = value.trim();
   const word = repsWords[text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase()];
   if (word) return word;
+  const reserve = /^RIR\s*([0-5])$/i.exec(text);
+  if (reserve) return 'RIR ' + reserve[1];
   const match = repsPattern.exec(text);
   if (!match) return null;
   const minimum = Number(match[1]);
@@ -1304,6 +1306,30 @@ async function coachSchedule(request, env, url) {
 
 // La base de datos está lejos del usuario (cada consulta suma ~120 ms), así que una
 // sola consulta trae la sesión del entrenador, el cliente y el plan que se edita.
+// La semana completa de un cliente para la vista «Ver rutina»: cada día con su rutina,
+// si ya lo registró (y entonces no se edita) y la firma para cambiar un ejercicio sin el editor.
+async function coachRoutineWeek(request, env, url) {
+  const db = env.DB;
+  const tokenHash = await cookieHash(request, url);
+  if (!tokenHash) throw sessionRequired();
+  const { clientId, key, slot } = routineSlot({ ...Object.fromEntries(url.searchParams), day: '1' });
+  const { stored } = await coachRoutineContext(request, db, tokenHash, clientId, key);
+  const { plan, version } = parseClientPlan(stored);
+  const days = [];
+  for (let day = 1; day <= 5; day++) {
+    const dayKey = `m${slot.month}w${slot.week}d${day}`;
+    days.push({
+      day,
+      title: typeof plan[dayKey + '_title'] === 'string' ? plan[dayKey + '_title'] : '',
+      editable: canEditRoutine(plan, dayKey),
+      status: planDay(plan, dayKey).status,
+      exercises: namedExercises(plan[dayKey]).map(routineExercise),
+      daySign: await daySignature(plan, dayKey),
+    });
+  }
+  return json({ version, days });
+}
+
 async function coachRoutineContext(request, db, tokenHash, clientId, key) {
   const row = await db.prepare(`
     SELECT account.id, account.email, account.username, account.role, auth.token_hash,
@@ -2156,6 +2182,7 @@ const routes = new Map([
   ['/api/coach/exercises', ['GET, PUT', coachExercises]],
   ['/api/push', ['GET, PUT, DELETE', clientPush]],
   ['/api/coach/routine', ['GET, PUT', coachRoutine]],
+  ['/api/coach/routine-week', ['GET', coachRoutineWeek]],
   ['/api/coach/routine-import', ['PUT', coachRoutineImport]],
   ['/api/coach/schedule', ['PUT', coachSchedule]],
   ['/api/coach/unlock', ['PUT', coachUnlock]],

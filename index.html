@@ -3014,8 +3014,8 @@ body.light-mode .home-primary { background:#856329; color:#fff; }
 body.light-mode #journeyPercent {color:#765823;}
 @media(prefers-reduced-motion:reduce) {#journeyFill {transition:none;}}
 </style>
-<link rel="stylesheet" href="assets/app-enhancements.css?v=cambio-1">
-<link rel="stylesheet" href="pilot/browser.css?v=cambio-1">
+<link rel="stylesheet" href="assets/app-enhancements.css?v=semana-1">
+<link rel="stylesheet" href="pilot/browser.css?v=semana-1">
 <style>
 .home .home-nutrition {margin-top:18px;}
 .home .home-nutrition .home-card-heading {margin-bottom:10px;}
@@ -3952,7 +3952,7 @@ nav.tabs button:focus-visible {outline:2px solid var(--gold);outline-offset:-3px
 <script src="assets/registro-dia.js?v=dias-2"></script>
 <script src="pilot/rutina-excel.js?v=correcciones-1"></script>
 <script src="pilot/rutina-doc.js?v=documento-1"></script>
-<script src="pilot/browser.js?v=cambio-1"></script>
+<script src="pilot/browser.js?v=semana-1"></script>
 <script>
   /* ── MODAL IMAGEN EJERCICIO ── */
   window.openExImg = function(imgUrl, nombre, musculo) {
@@ -6688,7 +6688,7 @@ nav.tabs button:focus-visible {outline:2px solid var(--gold);outline-offset:-3px
         // Lo que pautó el coach (kg, reps y esfuerzo), justo encima de lo que anota el cliente.
         var aims = [];
         if (serie.targetPeso) aims.push(String(serie.targetPeso).replace('.', ',') + ' kg');
-        if (serie.targetReps) aims.push(String(serie.targetReps).replace(/\/lado$/, '') + ' reps' + (/\/lado$/.test(serie.targetReps) ? ' por lado' : ''));
+        if (serie.targetReps) aims.push(/^\d/.test(String(serie.targetReps)) ? String(serie.targetReps).replace(/\/lado$/, '') + ' reps' + (/\/lado$/.test(serie.targetReps) ? ' por lado' : '') : String(serie.targetReps));
         if (aimEffort) aims.push(realScale + ' ' + aimEffort);
         // Con el objetivo a la vista, las casillas quedan vacías: se nota qué falta anotar.
         var showsAim = !!(serie.assigned && aims.length);

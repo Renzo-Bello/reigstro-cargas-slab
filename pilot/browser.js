@@ -347,13 +347,41 @@
             </div>
           </div>
         </dialog>
+        <dialog id="pilot-swap-dialog" class="pilot-swap-dialog" aria-labelledby="pilot-swap-dialog-title"></dialog>
+        <section id="pilot-coach-plan" aria-labelledby="pilot-plan-title" hidden>
+          <div class="pilot-routine-header">
+            <div>
+              <h2 id="pilot-plan-title" tabindex="-1">Rutina del cliente</h2>
+              <p id="pilot-plan-client"></p>
+            </div>
+            <div class="pilot-log-actions">
+              <button type="button" id="pilot-plan-edit" class="pilot-secondary">Abrir editor</button>
+              <button type="button" id="pilot-plan-close">Volver a clientes</button>
+            </div>
+          </div>
+          <div class="pilot-plan-bar">
+            <label>Modo <select id="pilot-plan-mode"><option value="gimnasio">Gimnasio</option><option value="casa">Casa</option></select></label>
+            <label>Trimestre <select id="pilot-plan-quarter"><option value="1">1</option><option value="2">2</option><option value="3">3</option></select></label>
+            <div class="pilot-plan-nav">
+              <button type="button" id="pilot-plan-prev" class="pilot-secondary" aria-label="Semana anterior">‹</button>
+              <strong id="pilot-plan-week" aria-live="polite"></strong>
+              <button type="button" id="pilot-plan-next" class="pilot-secondary" aria-label="Semana siguiente">›</button>
+            </div>
+          </div>
+          <div id="pilot-plan-weeks" class="pilot-weeks" role="group" aria-label="Elige una semana del trimestre"></div>
+          <p id="pilot-plan-status" role="status"></p>
+          <div id="pilot-plan-days" class="pilot-plan-days"></div>
+        </section>
         <section id="pilot-coach-routine" aria-labelledby="pilot-routine-title" hidden>
           <div class="pilot-routine-header">
             <div>
               <h2 id="pilot-routine-title" tabindex="-1">Asignar rutina</h2>
               <p id="pilot-routine-client"></p>
             </div>
-            <button id="pilot-routine-close" type="button">Volver a clientes</button>
+            <div class="pilot-log-actions">
+              <button id="pilot-routine-week" type="button" class="pilot-secondary">Ver semana completa</button>
+              <button id="pilot-routine-close" type="button">Volver a clientes</button>
+            </div>
           </div>
           <section class="pilot-routine-card" aria-label="Resumen del cliente">
             <div id="pilot-routine-facts" class="pilot-routine-facts"></div>
@@ -431,6 +459,12 @@
             <section class="pilot-step" aria-labelledby="pilot-exercises-title">
             <h3 id="pilot-exercises-title" class="pilot-routine-step"><span class="pilot-step-num" aria-hidden="true">4</span>Ejercicios</h3>
             <datalist id="pilot-routine-catalog"></datalist>
+            <datalist id="pilot-reps-options">
+              <option value="Al fallo"></option><option value="AMRAP"></option>
+              <option value="RIR 0"></option><option value="RIR 1"></option><option value="RIR 2"></option><option value="RIR 3"></option>
+              <option value="6–8"></option><option value="8–10"></option><option value="10–12"></option><option value="12–15"></option>
+              <option value="12/lado"></option><option value="30 s"></option>
+            </datalist>
             <p class="pilot-library-hint">¿Falta un ejercicio? <button type="button" id="pilot-routine-library" class="pilot-auth-link">Créalo en tu biblioteca</button></p>
             <div id="pilot-progress-copy" class="pilot-progress-box" hidden>
               <p id="pilot-progress-copy-text"></p>
@@ -1528,7 +1562,7 @@
         return button;
       };
       if (client.status === 'active') actions.append(action('Registros', button => openLog(client, button)));
-      actions.append(action('Rutina', button => openRoutine(client, button)));
+      actions.append(action('Ver rutina', button => openPlan(client, button)));
 
       if (client.status !== 'active') {
         row.append(rosterCell('—'), rosterCell('—'), rosterCell('Aún no empieza'),
@@ -1881,6 +1915,7 @@
       const extra = [];
       if (client.status === 'active') {
         main.push(clientAction('Ver registros', client.email, button => openLog(client, button)),
+          clientAction('Ver rutina', client.email, button => openPlan(client, button)),
           clientAction('Asignar rutina', client.email, button => openRoutine(client, button)),
           clientAction('Revisar semana', client.email, button => openWeekly(client, button)));
         extra.push(viewApp(), alias());
@@ -2516,7 +2551,7 @@
       <span class="pilot-set-number" aria-hidden="true">${number}</span>
       <select name="setType" aria-label="Tipo de serie">${setTypeOptions}</select>
       <input name="setWeight" inputmode="decimal" maxlength="7" placeholder="—" aria-label="Peso objetivo (kg)">
-      <input name="setReps" type="text" maxlength="12" required aria-label="Repeticiones objetivo">
+      <input name="setReps" type="text" maxlength="12" list="pilot-reps-options" required aria-label="Repeticiones objetivo: número, rango, Al fallo, AMRAP o RIR">
       <select name="setRpe" aria-label="${scale.toUpperCase()} objetivo">${effortOptions(scale, '—')}</select>
       <input name="setNote" class="pilot-set-note" type="text" maxlength="200" placeholder="Nota para la serie ${number} (opcional)" aria-label="Nota para la serie ${number}">`;
     set.querySelector('[name="setReps"]').placeholder = row.querySelector('[name="reps"]').placeholder;
@@ -2580,13 +2615,12 @@
         <img class="pilot-routine-photo" alt="" loading="lazy" decoding="async" hidden>
         <p class="pilot-routine-heading" aria-hidden="true"><span class="pilot-routine-position"></span><span class="pilot-routine-exercise"></span></p>
         <span class="pilot-routine-tools">
-          <button type="button" class="pilot-routine-swap" aria-expanded="false">⇄ Cambiar</button>
+          <button type="button" class="pilot-routine-swap" aria-haspopup="dialog">⇄ Cambiar</button>
           <button type="button" class="pilot-routine-move" data-move="-1">↑</button>
           <button type="button" class="pilot-routine-move" data-move="1">↓</button>
           <button type="button" class="pilot-routine-remove">Quitar</button>
         </span>
       </div>
-      <div class="pilot-swap" hidden></div>
       <div class="pilot-ex-basics">
         <label class="pilot-routine-name">Ejercicio <input name="name" type="text" list="pilot-routine-catalog" maxlength="100" required></label>
         <label>Series <input name="sets" type="number" min="1" max="12" required></label>
@@ -2604,10 +2638,19 @@
             <span class="pilot-set-number pilot-set-all" aria-hidden="true">Todas</span>
             <span class="pilot-set-normal" aria-hidden="true">Normal</span>
             <input name="weight" inputmode="decimal" maxlength="7" placeholder="—" aria-label="Peso objetivo (kg)">
-            <input name="reps" type="text" maxlength="12" placeholder="8–10" required aria-label="Repeticiones objetivo">
+            <input name="reps" type="text" maxlength="12" placeholder="8–10" list="pilot-reps-options" required aria-label="Repeticiones objetivo: número, rango, Al fallo, AMRAP o RIR">
             <select name="rpe"></select>
           </div>
         </div>
+        <div class="pilot-reps-quick" role="group" aria-label="Repeticiones rápidas">
+          <span>Reps rápidas</span>
+          <button type="button" data-reps="Al fallo">Al fallo</button>
+          <button type="button" data-reps="AMRAP">AMRAP</button>
+          <button type="button" data-reps="RIR 0">RIR 0</button>
+          <button type="button" data-reps="RIR 1">RIR 1</button>
+          <button type="button" data-reps="RIR 2">RIR 2</button>
+        </div>
+        <p class="pilot-goal-hint">Reps admite un número (8), un rango (8–10), por lado (12/lado), tiempo (30 s), Al fallo, AMRAP o RIR 1. Con «Distinto en cada serie», el botón va a la serie que tocaste último.</p>
         <p class="pilot-goal-hint pilot-routine-uniform">Marca «Distinto en cada serie» para pautar Top set, Back off, calentamiento o metas propias de cada serie.
           <button type="button" class="pilot-set-note-add">+ Nota en una serie</button></p>
         <div class="pilot-progress" hidden>
@@ -2668,103 +2711,171 @@
     return { current, similar, muscle, all: others };
   }
 
-  function swapChoice(name) {
-    const option = document.createElement('button');
-    option.type = 'button';
-    option.className = 'pilot-swap-option';
-    option.dataset.name = name;
-    option.dataset.search = plainText(name);
-    const photo = photoNode(name, 'pilot-swap-photo');
-    if (photo) option.append(photo);
-    option.append(document.createTextNode(name));
-    return option;
+  // Ventana con fotos grandes: filtros (parecidos, mismo músculo, todos), buscador y confirmación.
+  const swapDialog = document.getElementById('pilot-swap-dialog');
+  let swapRequest = null;
+
+  function swapCard(ex) {
+    const card = document.createElement('button');
+    card.type = 'button';
+    card.className = 'pilot-swap-card';
+    card.dataset.name = ex.nombre;
+    card.dataset.search = plainText(ex.nombre + ' ' + (ex.musculo || ''));
+    card.setAttribute('aria-pressed', 'false');
+    const photo = photoNode(ex.nombre, 'pilot-swap-card-photo');
+    if (photo) card.append(photo);
+    else {
+      const blank = document.createElement('span');
+      blank.className = 'pilot-swap-card-photo is-empty';
+      blank.setAttribute('aria-hidden', 'true');
+      blank.textContent = '🏋';
+      card.append(blank);
+    }
+    const name = document.createElement('strong');
+    name.textContent = ex.nombre;
+    const muscle = document.createElement('small');
+    muscle.textContent = ex.musculo || '';
+    card.append(name, muscle);
+    return card;
   }
 
-  function swapGroup(title, names, kind) {
-    const box = document.createElement('div');
-    box.className = 'pilot-swap-group';
-    box.dataset.kind = kind;
-    const label = document.createElement('p');
-    label.className = 'pilot-swap-label';
-    label.textContent = title;
-    const list = document.createElement('div');
-    list.className = 'pilot-swap-options';
-    list.append(...names.map(swapChoice));
-    box.append(label, list);
-    return box;
-  }
-
-  function closeSwap(row, focus) {
-    const panel = row.querySelector('.pilot-swap');
-    if (panel.hidden) return;
-    panel.hidden = true;
-    panel.replaceChildren();
-    const toggle = row.querySelector('.pilot-routine-swap');
-    toggle.setAttribute('aria-expanded', 'false');
-    if (focus) toggle.focus();
-  }
-
-  function openSwap(row) {
-    for (const other of routineExercises.children) if (other !== row) closeSwap(other);
-    const panel = row.querySelector('.pilot-swap');
-    const name = row.querySelector('[name="name"]').value.trim();
-    const mode = routineLocation?.mode === 'casa' ? 'casa' : 'gimnasio';
+  function openSwapPicker({ name, mode, trigger, onPick }) {
     const { current, similar, muscle, all } = swapOptions(name, mode);
+    const tabs = [
+      ['similar', 'Parecidos', similar],
+      ['muscle', current ? 'Más de ' + current.musculo.toLowerCase() : 'Mismo músculo', muscle],
+      ['all', 'Todos', all],
+    ].filter(([, , list]) => list.length);
+    let tab = tabs[0]?.[0] || 'all';
+    let chosen = '';
+
+    const sheet = document.createElement('form');
+    sheet.method = 'dialog';
+    sheet.className = 'pilot-swap-sheet';
     const head = document.createElement('div');
-    head.className = 'pilot-swap-head';
-    const title = document.createElement('p');
-    title.className = 'pilot-swap-title';
-    title.textContent = name ? 'Cambiar ' + name + ' por…' : 'Elegir ejercicio';
-    const cancel = document.createElement('button');
-    cancel.type = 'button';
-    cancel.className = 'pilot-swap-cancel';
-    cancel.textContent = 'Cancelar';
-    head.append(title, cancel);
+    head.className = 'pilot-swap-top';
+    const currentPhoto = photoNode(name, 'pilot-swap-current-photo');
+    const headText = document.createElement('div');
+    const title = document.createElement('h3');
+    title.id = 'pilot-swap-dialog-title';
+    title.textContent = name ? 'Cambiar ' + name : 'Elegir ejercicio';
     const hint = document.createElement('p');
-    hint.className = 'pilot-swap-hint';
-    hint.textContent = 'Se mantienen las series, repeticiones, esfuerzo, descanso y notas. El peso en kg se borra, porque cada ejercicio tiene su propia carga.';
+    hint.textContent = 'Se mantienen series, repeticiones, esfuerzo, descanso y notas. El peso en kg se borra.';
+    headText.append(title, hint);
+    const close = document.createElement('button');
+    close.type = 'button';
+    close.className = 'pilot-swap-close';
+    close.setAttribute('aria-label', 'Cerrar sin cambiar');
+    close.textContent = '✕';
+    head.append(...[currentPhoto, headText, close].filter(Boolean));
+
     const search = document.createElement('input');
     search.type = 'search';
     search.className = 'pilot-swap-search';
     search.autocomplete = 'off';
-    search.placeholder = 'Buscar otro ejercicio';
-    search.setAttribute('aria-label', 'Buscar el ejercicio por el que lo cambias');
-    const groups = [];
-    // Un jalón muestra arriba otros jalones y, aparte, los remos: cada grupo a la vista.
-    const same = similar.filter(ex => ex.profile === current.profile);
-    const related = similar.filter(ex => ex.profile !== current.profile);
-    if (same.length) groups.push(swapGroup('Mismo movimiento', same.map(ex => ex.nombre), 'same'));
-    if (related.length) groups.push(swapGroup('Movimientos parecidos', related.map(ex => ex.nombre), 'related'));
-    if (muscle.length) groups.push(swapGroup('Más de ' + current.musculo.toLowerCase(), muscle.map(ex => ex.nombre), 'muscle'));
-    // Al buscar se muestra todo el catálogo del modo; sin buscar, solo lo de arriba.
-    const everything = swapGroup('Todo el catálogo', all.map(ex => ex.nombre), 'all');
-    everything.hidden = groups.length > 0;
-    groups.push(everything);
+    search.placeholder = 'Buscar: remo, sentadilla, polea…';
+    search.setAttribute('aria-label', 'Buscar el ejercicio nuevo');
+    const tabBar = document.createElement('div');
+    tabBar.className = 'pilot-swap-tabs';
+    tabBar.setAttribute('role', 'group');
+    tabBar.setAttribute('aria-label', 'Qué ejercicios mostrar');
+    const tabButtons = tabs.map(([key, label, list]) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.dataset.tab = key;
+      button.textContent = label + ' (' + list.length + ')';
+      return button;
+    });
+    tabBar.append(...tabButtons);
+    const grid = document.createElement('div');
+    grid.className = 'pilot-swap-grid';
     const none = document.createElement('p');
-    none.className = 'pilot-swap-hint pilot-swap-none';
-    none.textContent = 'Ningún ejercicio coincide. También puedes escribir el nombre en «Ejercicio».';
-    none.hidden = true;
-    panel.replaceChildren(head, hint, search, ...groups, none);
-    panel.hidden = false;
-    row.querySelector('.pilot-routine-swap').setAttribute('aria-expanded', 'true');
+    none.className = 'pilot-swap-none';
+    none.textContent = 'Ningún ejercicio coincide. Puedes escribir el nombre directo en el editor.';
+    const foot = document.createElement('div');
+    foot.className = 'pilot-swap-foot';
+    const summary = document.createElement('p');
+    summary.setAttribute('role', 'status');
+    const cancel = document.createElement('button');
+    cancel.type = 'button';
+    cancel.className = 'pilot-secondary';
+    cancel.textContent = 'Cancelar';
+    const confirm = document.createElement('button');
+    confirm.type = 'submit';
+    confirm.className = 'pilot-swap-confirm';
+    confirm.textContent = 'Cambiar ejercicio';
+    foot.append(summary, cancel, confirm);
+    sheet.append(head, search, tabBar, grid, none, foot);
+
+    function render() {
+      const query = plainText(search.value);
+      // Al buscar se busca en todo el catálogo del modo.
+      const list = query ? all : (tabs.find(([key]) => key === tab)?.[2] || all);
+      const cards = list.filter(ex => !query || plainText(ex.nombre + ' ' + (ex.musculo || '')).includes(query)).map(swapCard);
+      for (const card of cards) card.setAttribute('aria-pressed', String(card.dataset.name === chosen));
+      grid.replaceChildren(...cards);
+      none.hidden = cards.length > 0;
+      for (const button of tabButtons) button.setAttribute('aria-pressed', String(!query && button.dataset.tab === tab));
+      summary.textContent = chosen ? (name ? name + ' → ' : '') + chosen : 'Elige el ejercicio nuevo.';
+      confirm.disabled = !chosen;
+    }
+    tabBar.addEventListener('click', event => {
+      const button = event.target.closest('button[data-tab]');
+      if (!button) return;
+      tab = button.dataset.tab;
+      search.value = '';
+      render();
+    });
+    search.addEventListener('input', render);
+    grid.addEventListener('click', event => {
+      const card = event.target.closest('.pilot-swap-card');
+      if (!card) return;
+      chosen = card.dataset.name;
+      render();
+      grid.querySelector('.pilot-swap-card[aria-pressed="true"]')?.focus();
+    });
+    // Doble toque: cambia de inmediato.
+    grid.addEventListener('dblclick', event => {
+      const card = event.target.closest('.pilot-swap-card');
+      if (!card) return;
+      chosen = card.dataset.name;
+      sheet.requestSubmit();
+    });
+    search.addEventListener('keydown', event => {
+      if (event.key !== 'Enter') return;
+      event.preventDefault();
+      const first = grid.querySelector('.pilot-swap-card');
+      if (first) {
+        chosen = first.dataset.name;
+        render();
+      }
+    });
+    const finish = () => swapDialog.close();
+    close.addEventListener('click', finish);
+    cancel.addEventListener('click', finish);
+    sheet.addEventListener('submit', event => {
+      event.preventDefault();
+      if (!chosen) return;
+      const picked = chosen;
+      swapRequest = null;
+      swapDialog.close();
+      onPick(picked);
+    });
+
+    swapRequest = { trigger };
+    swapDialog.replaceChildren(sheet);
+    render();
+    swapDialog.showModal();
     search.focus();
   }
-
-  function filterSwap(panel) {
-    const query = plainText(panel.querySelector('.pilot-swap-search').value);
-    const groups = Array.from(panel.querySelectorAll('.pilot-swap-group'));
-    const curated = groups.some(group => group.dataset.kind !== 'all');
-    let shown = 0;
-    for (const group of groups) {
-      const visible = query ? group.dataset.kind === 'all' : group.dataset.kind !== 'all' || !curated;
-      group.hidden = !visible;
-      for (const option of group.querySelectorAll('.pilot-swap-option')) {
-        option.hidden = Boolean(query) && !option.dataset.search.includes(query);
-        if (visible && !option.hidden) shown++;
-      }
-    }
-    panel.querySelector('.pilot-swap-none').hidden = shown > 0;
-  }
+  swapDialog.addEventListener('close', () => {
+    const trigger = swapRequest?.trigger;
+    swapRequest = null;
+    if (trigger?.isConnected) trigger.focus();
+  });
+  swapDialog.addEventListener('click', event => {
+    if (event.target === swapDialog) swapDialog.close();
+  });
 
   // Cambia el nombre y conserva la pauta; borra los kg pautados del ejercicio anterior.
   function swapExercise(row, name) {
@@ -2780,7 +2891,6 @@
       weight.value = '';
     }
     input.value = name;
-    closeSwap(row);
     numberRoutineRows();
     schedulePreview();
     row.querySelector('.pilot-routine-swap').focus();
@@ -2788,41 +2898,44 @@
       '. Se mantuvo la pauta' + (clearedWeight ? ' y se borró el peso en kg' : '') + '. Recuerda guardar la rutina.';
   }
 
-  routineExercises.addEventListener('input', event => {
-    const panel = event.target.closest('.pilot-swap');
-    if (panel && event.target.classList.contains('pilot-swap-search')) filterSwap(panel);
+  // «Al fallo», «AMRAP» o «RIR 1» con un toque: en la serie que se tocó último o en todas.
+  routineExercises.addEventListener('focusin', event => {
+    if (!event.target.matches?.('[name="reps"], [name="setReps"]')) return;
+    const row = event.target.closest('.pilot-routine-row');
+    for (const field of row.querySelectorAll('[name="reps"], [name="setReps"]')) delete field.dataset.lastReps;
+    event.target.dataset.lastReps = 'true';
   });
-  routineExercises.addEventListener('keydown', event => {
-    const panel = event.target.closest('.pilot-swap');
-    if (!panel) return;
-    const row = panel.closest('.pilot-routine-row');
-    if (event.key === 'Escape') {
-      event.preventDefault();
-      closeSwap(row, true);
-    } else if (event.key === 'Enter' && event.target.classList.contains('pilot-swap-search')) {
-      // Enter no guarda la rutina: elige la primera coincidencia visible.
-      event.preventDefault();
-      const first = Array.from(panel.querySelectorAll('.pilot-swap-option')).find(option => !option.hidden && !option.closest('[hidden]'));
-      if (first) swapExercise(row, first.dataset.name);
+  function quickReps(row, value) {
+    const detail = row.querySelector('[name="detail"]').checked;
+    const last = row.querySelector('[data-last-reps="true"]');
+    const targets = detail
+      ? (last?.name === 'setReps' ? [last] : setRows(row).map(set => set.querySelector('[name="setReps"]')))
+      : [row.querySelector('[name="reps"]')];
+    for (const field of targets) {
+      field.value = value;
+      field.dispatchEvent(new Event('input', { bubbles: true }));
     }
-  });
+    targets[0]?.focus();
+    const name = row.querySelector('[name="name"]').value.trim() || 'este ejercicio';
+    routineStatus.textContent = 'Reps «' + value + '» en ' + (targets.length === 1 && detail ? 'la serie ' + (setRows(row).findIndex(set => set.contains(targets[0])) + 1) : 'todas las series') + ' de ' + name + '.';
+  }
 
   // Quitar, subir y bajar ejercicios; series una a una.
   routineExercises.addEventListener('click', event => {
     const button = event.target.closest('button');
     const row = button?.closest('.pilot-routine-row');
     if (!row || routineBusy) return;
+    if (button.dataset.reps) {
+      quickReps(row, button.dataset.reps);
+      return;
+    }
     if (button.classList.contains('pilot-routine-swap')) {
-      if (row.querySelector('.pilot-swap').hidden) openSwap(row);
-      else closeSwap(row, true);
-      return;
-    }
-    if (button.classList.contains('pilot-swap-cancel')) {
-      closeSwap(row, true);
-      return;
-    }
-    if (button.classList.contains('pilot-swap-option')) {
-      swapExercise(row, button.dataset.name);
+      openSwapPicker({
+        name: row.querySelector('[name="name"]').value.trim(),
+        mode: routineLocation?.mode === 'casa' ? 'casa' : 'gimnasio',
+        trigger: button,
+        onPick: name => swapExercise(row, name),
+      });
       return;
     }
     if (button.classList.contains('pilot-set-note-add')) {
@@ -3660,6 +3773,7 @@
     if (routineBusy || (!confirmed && !leaveRoutineEdits())) return;
     logTicket++;
     logSection.hidden = true;
+    planSection.hidden = true;
     routineClient = client;
     routineTrigger = button;
     document.getElementById('pilot-routine-client').textContent = clientName(client);
@@ -4154,6 +4268,7 @@
       routineEditor.hidden = true;
       routineForm.hidden = true;
     }
+    planSection.hidden = true;
     logClient = client;
     logTrigger = button;
     logClientLabel.textContent = clientName(client) === client.email ? client.email : clientName(client) + ' · ' + client.email;
@@ -4169,6 +4284,326 @@
   });
   document.getElementById('pilot-log-routine').addEventListener('click', () => openRoutine(logClient, logTrigger));
   logRetry.addEventListener('click', loadLog);
+
+  /* ── Ver rutina: la semana completa del cliente, día por día ── */
+  const planSection = document.getElementById('pilot-coach-plan');
+  const planHeading = document.getElementById('pilot-plan-title');
+  const planClientLabel = document.getElementById('pilot-plan-client');
+  const planMode = document.getElementById('pilot-plan-mode');
+  const planQuarter = document.getElementById('pilot-plan-quarter');
+  const planWeekText = document.getElementById('pilot-plan-week');
+  const planPrev = document.getElementById('pilot-plan-prev');
+  const planNext = document.getElementById('pilot-plan-next');
+  const planWeeks = document.getElementById('pilot-plan-weeks');
+  const planStatus = document.getElementById('pilot-plan-status');
+  const planDays = document.getElementById('pilot-plan-days');
+  const plan = { client: null, trigger: null, week: 1, data: null, log: null, ticket: 0, busy: false };
+  const restText = seconds => !seconds ? '' : seconds % 60 ? Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0') + ' min' : seconds / 60 + ' min';
+  const repsText = reps => /^\d/.test(reps) ? reps + (/\/lado$/.test(reps) ? '' : ' reps') : reps;
+
+  function planSlot(day) {
+    const month = Math.ceil(plan.week / 4);
+    return { mode: planMode.value, quarter: planQuarter.value, month: String(month), week: String((plan.week - 1) % 4 + 1), ...(day ? { day: String(day) } : {}) };
+  }
+
+  // «3 × 8–10 · RPE 8 · 80 kg · Descanso 2 min»
+  function prescription(exercise) {
+    const parts = [exercise.sets + ' × ' + (exercise.series ? 'por serie' : repsText(exercise.reps || '—'))];
+    if (!exercise.series && exercise.rpe) parts.push(exercise.effort.toUpperCase() + ' ' + exercise.rpe.replace('.', ','));
+    if (!exercise.series && exercise.weight) parts.push(exercise.weight.replace('.', ',') + ' kg');
+    if (exercise.rest) parts.push('Descanso ' + restText(Number(exercise.rest)));
+    return parts.join(' · ');
+  }
+
+  function planExercise(exercise, index, day) {
+    const item = document.createElement('li');
+    item.className = 'pilot-plan-exercise';
+    const photo = photoNode(exercise.name, 'pilot-plan-photo');
+    if (photo) item.append(photo);
+    else {
+      const number = document.createElement('span');
+      number.className = 'pilot-plan-photo is-empty';
+      number.textContent = String(index + 1);
+      item.append(number);
+    }
+    const body = document.createElement('div');
+    body.className = 'pilot-plan-body';
+    const name = document.createElement('strong');
+    name.textContent = exercise.name;
+    const line = document.createElement('span');
+    line.className = 'pilot-plan-line';
+    line.textContent = prescription(exercise);
+    body.append(name, line);
+    if (exercise.series) {
+      const sets = document.createElement('ol');
+      sets.className = 'pilot-plan-sets';
+      exercise.series.forEach((set, setIndex) => {
+        const row = document.createElement('li');
+        const goal = [set.type, repsText(set.reps), set.rpe ? exercise.effort.toUpperCase() + ' ' + set.rpe.replace('.', ',') : '',
+          set.weight ? set.weight.replace('.', ',') + ' kg' : ''].filter(Boolean).join(' · ');
+        row.textContent = 'S' + (setIndex + 1) + ': ' + goal + (set.note ? ' — ' + set.note : '');
+        sets.append(row);
+      });
+      body.append(sets);
+    }
+    if (exercise.note) {
+      const note = document.createElement('span');
+      note.className = 'pilot-plan-note';
+      note.textContent = exercise.note;
+      body.append(note);
+    }
+    item.append(body);
+    if (day.editable) {
+      const swap = document.createElement('button');
+      swap.type = 'button';
+      swap.className = 'pilot-plan-swap';
+      swap.dataset.day = String(day.day);
+      swap.dataset.index = String(index);
+      swap.textContent = '⇄ Cambiar';
+      swap.setAttribute('aria-label', 'Cambiar ' + exercise.name + ' del Día ' + day.day);
+      item.append(swap);
+    }
+    return item;
+  }
+
+  const planStatusText = { complete: 'Hecho', partial: 'A medias', none: '' };
+  function planDayCard(day) {
+    const card = document.createElement('article');
+    card.className = 'pilot-plan-day';
+    card.dataset.status = day.exercises.length ? day.status : 'empty';
+    const head = document.createElement('div');
+    head.className = 'pilot-plan-day-head';
+    const title = document.createElement('h3');
+    title.textContent = 'Día ' + day.day + (day.title ? ' · ' + day.title : '');
+    const badge = document.createElement('span');
+    badge.className = 'pilot-plan-badge';
+    badge.textContent = !day.exercises.length ? 'Sin rutina' : planStatusText[day.status] || (day.exercises.length + (day.exercises.length === 1 ? ' ejercicio' : ' ejercicios'));
+    const edit = document.createElement('button');
+    edit.type = 'button';
+    edit.className = 'pilot-plan-edit pilot-secondary';
+    edit.dataset.day = String(day.day);
+    edit.textContent = !day.exercises.length ? 'Asignar día' : day.editable ? 'Editar día' : 'Ver registros';
+    head.append(title, badge, edit);
+    card.append(head);
+    if (!day.editable && day.exercises.length) {
+      const locked = document.createElement('p');
+      locked.className = 'pilot-plan-locked';
+      locked.textContent = 'Ya lo registró: lo pautado queda como estaba. Sus series están en «Ver registros».';
+      card.append(locked);
+    }
+    if (day.exercises.length) {
+      const list = document.createElement('ol');
+      list.className = 'pilot-plan-list';
+      list.append(...day.exercises.map((exercise, index) => planExercise(exercise, index, day)));
+      card.append(list);
+    } else {
+      const empty = document.createElement('p');
+      empty.className = 'pilot-plan-empty';
+      empty.textContent = 'Este día aún no tiene ejercicios.';
+      card.append(empty);
+    }
+    return card;
+  }
+
+  function renderPlanWeeks() {
+    const quarter = Number(planQuarter.value);
+    const now = (plan.log?.summary || clientActivity.get(plan.client?.id)?.summary)?.currentWeek ?? null;
+    const calendar = plan.log?.calendar || [];
+    planWeeks.replaceChildren(...Array.from({ length: 12 }, (_, index) => {
+      const inQuarter = index + 1;
+      const week = (quarter - 1) * 12 + inQuarter;
+      const days = calendar.filter(day => day.week === week);
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'pilot-week';
+      button.dataset.week = String(inQuarter);
+      button.dataset.status = weekStatus(days);
+      if (week === now) button.dataset.current = 'true';
+      button.setAttribute('aria-pressed', String(inQuarter === plan.week));
+      const number = document.createElement('span');
+      number.className = 'pilot-week-num';
+      number.textContent = 'S' + inQuarter;
+      const dots = document.createElement('span');
+      dots.className = 'pilot-week-dots';
+      dots.setAttribute('aria-hidden', 'true');
+      for (const day of days) {
+        const dot = document.createElement('i');
+        dot.dataset.status = day.status;
+        dots.append(dot);
+      }
+      button.append(number, dots);
+      if (week === now) {
+        const here = document.createElement('span');
+        here.className = 'pilot-week-now';
+        here.textContent = 'Hoy';
+        button.append(here);
+      }
+      button.setAttribute('aria-label', 'Semana ' + inQuarter + (week === now ? ', semana actual' : ''));
+      return button;
+    }));
+    const place = { month: Math.ceil(plan.week / 4), week: (plan.week - 1) % 4 + 1 };
+    planWeekText.textContent = 'Semana ' + plan.week + ' de 12 · Mes ' + place.month + ' · Sem. ' + place.week;
+    planPrev.disabled = plan.week <= 1;
+    planNext.disabled = plan.week >= 12;
+  }
+
+  function renderPlanDays() {
+    if (!plan.data) {
+      planDays.replaceChildren();
+      return;
+    }
+    const scheduled = (plan.client.schedule || [1, 2, 3, 4, 5]).map((value, index) => value ? index + 1 : null).filter(Boolean);
+    const days = plan.data.days.filter(day => scheduled.includes(day.day) || day.exercises.length);
+    planDays.replaceChildren(...days.map(planDayCard));
+  }
+
+  async function loadPlanWeek() {
+    const ticket = ++plan.ticket;
+    plan.data = null;
+    renderPlanWeeks();
+    renderPlanDays();
+    planStatus.textContent = 'Cargando la semana…';
+    try {
+      const data = await request('coach/routine-week?' + new URLSearchParams({ clientId: plan.client.id, ...planSlot() }));
+      if (ticket !== plan.ticket) return;
+      plan.data = data;
+      planStatus.textContent = data.days.some(day => day.exercises.length) ? '' : 'Esta semana todavía no tiene rutina. Usa «Asignar día» o «Abrir editor».';
+      renderPlanDays();
+    } catch (error) {
+      if (ticket !== plan.ticket) return;
+      if (isSessionChange(error)) lockAndReload();
+      else planStatus.textContent = 'No pudimos cargar la semana. Inténtalo de nuevo.';
+    }
+  }
+
+  async function loadPlanLog() {
+    if (plan.client?.status !== 'active') return;
+    const client = plan.client;
+    try {
+      const log = await request('coach/client-log?' + new URLSearchParams({ clientId: client.id, today: isoDay(new Date()) }));
+      if (client !== plan.client) return;
+      plan.log = log;
+      rememberActivity(client.id, log);
+      renderPlanWeeks();
+    } catch (error) {
+      if (isSessionChange(error)) lockAndReload();
+    }
+  }
+
+  function openPlan(client, button, slot) {
+    if (!routineEditor.hidden) {
+      if (routineBusy || importBusy || !leaveRoutineEdits()) return;
+      resetImport('', { clearText: true });
+      routineEditor.hidden = true;
+      routineForm.hidden = true;
+    }
+    logTicket++;
+    logSection.hidden = true;
+    plan.client = client;
+    plan.trigger = button;
+    plan.log = null;
+    planClientLabel.textContent = clientName(client);
+    planHeading.textContent = 'Rutina de ' + clientName(client);
+    // Por defecto, la semana en la que va el cliente.
+    const now = clientActivity.get(client.id)?.summary?.currentWeek;
+    const place = slot ? null : now ? planPlace(now) : null;
+    planMode.value = slot?.mode || 'gimnasio';
+    planQuarter.value = String(slot?.quarter || place?.quarter || 1);
+    plan.week = slot ? (Number(slot.month) - 1) * 4 + Number(slot.week) : place?.inQuarter || 1;
+    planSection.hidden = false;
+    planHeading.focus();
+    loadPlanWeek();
+    loadPlanLog();
+  }
+
+  function showPlanWeek(week) {
+    if (week < 1 || week > 12 || week === plan.week) return;
+    plan.week = week;
+    loadPlanWeek();
+  }
+  planPrev.addEventListener('click', () => showPlanWeek(plan.week - 1));
+  planNext.addEventListener('click', () => showPlanWeek(plan.week + 1));
+  planWeeks.addEventListener('click', event => {
+    const button = event.target.closest('.pilot-week');
+    if (button) showPlanWeek(Number(button.dataset.week));
+  });
+  planMode.addEventListener('change', loadPlanWeek);
+  planQuarter.addEventListener('change', () => {
+    renderPlanWeeks();
+    loadPlanWeek();
+  });
+  document.getElementById('pilot-plan-close').addEventListener('click', () => {
+    plan.ticket++;
+    planSection.hidden = true;
+    (plan.trigger?.isConnected ? plan.trigger : coachInvite.querySelector('input')).focus();
+  });
+  document.getElementById('pilot-plan-edit').addEventListener('click', event => {
+    const first = plan.data?.days.find(day => day.exercises.length && day.editable)?.day ||
+      (plan.client.schedule || [1]).findIndex(Boolean) + 1 || 1;
+    planSection.hidden = true;
+    openRoutine(plan.client, event.currentTarget, planSlot(first));
+  });
+  document.getElementById('pilot-routine-week').addEventListener('click', event => {
+    if (!routineClient) return;
+    openPlan(routineClient, event.currentTarget, routineLocationValues());
+  });
+
+  planDays.addEventListener('click', event => {
+    const button = event.target.closest('button');
+    if (!button || plan.busy || !plan.data) return;
+    const day = plan.data.days.find(item => item.day === Number(button.dataset.day));
+    if (!day) return;
+    if (button.classList.contains('pilot-plan-edit')) {
+      if (day.exercises.length && !day.editable) {
+        openLog(plan.client, button);
+        planSection.hidden = true;
+        return;
+      }
+      planSection.hidden = true;
+      openRoutine(plan.client, button, planSlot(day.day));
+      return;
+    }
+    if (button.classList.contains('pilot-plan-swap')) {
+      const exercise = day.exercises[Number(button.dataset.index)];
+      openSwapPicker({
+        name: exercise.name, mode: planMode.value, trigger: button,
+        onPick: name => swapInPlan(day, Number(button.dataset.index), name),
+      });
+    }
+  });
+
+  // Cambia un ejercicio sin abrir el editor: guarda ese día con el nombre nuevo y sin los kg anteriores.
+  async function swapInPlan(day, index, name) {
+    const exercise = day.exercises[index];
+    if (day.exercises.some((other, position) => position !== index && plainText(other.name) === plainText(name))) {
+      planStatus.textContent = name + ' ya está en el Día ' + day.day + '. Elige otro.';
+      return;
+    }
+    const exercises = day.exercises.map((item, position) => position !== index ? item : {
+      ...item, name, weight: '',
+      ...(item.series ? { series: item.series.map(set => ({ ...set, weight: '' })) } : {}),
+    });
+    plan.busy = true;
+    planStatus.textContent = 'Guardando el cambio…';
+    try {
+      await request('coach/routine', 'PUT', {
+        clientId: plan.client.id, ...planSlot(day.day), version: plan.data.version, daySign: day.daySign,
+        title: day.title, exercises,
+      });
+      await loadPlanWeek();
+      planStatus.textContent = 'Listo: ' + exercise.name + ' cambiado por ' + name + ' en el Día ' + day.day + '. El cliente lo verá al abrir su app.';
+      loadActivity(true);
+      loadPlanLog();
+    } catch (error) {
+      if (isSessionChange(error)) lockAndReload();
+      else if (error.code === 'state_conflict' || error.code === 'routine_logged') {
+        planStatus.textContent = 'El cliente cambió o registró este día recién. Recargamos la semana: inténtalo otra vez.';
+        loadPlanWeek();
+      } else planStatus.textContent = error.message || 'No pudimos guardar el cambio. Inténtalo de nuevo.';
+    } finally {
+      plan.busy = false;
+    }
+  }
 
   // Planilla de los registros (Excel, Google Sheets o Numbers): una fila por serie, separada
   // con «;» y con BOM para que Excel en español la abra con los acentos bien.
