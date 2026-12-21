@@ -4031,3 +4031,191 @@ body.light-mode .pilot-overview-value {
   #pilot-print .print-below { color: #b3261e; }
   #pilot-print .print-done { width: 14pt; color: #8a6d3b; text-align: center; }
 }
+
+/* ── Modo iPhone (simple): lo esencial y una barra abajo ── */
+.pilot-client-actions [data-role="plan-simple"] { display: none; }
+#pilot-coach[data-layout="simple"] :is(#pilot-overview, #pilot-client-filters, .pilot-clients-tools, #pilot-invite-open, #pilot-coach-sections, #pilot-roster) { display: none !important; }
+#pilot-coach[data-layout="simple"] .pilot-client-actions [data-role="editor"],
+#pilot-coach[data-layout="simple"] .pilot-client-actions [data-role="weekly"] { display: none; }
+#pilot-coach[data-layout="simple"] .pilot-client-actions [data-role="plan-simple"] { display: block; }
+#pilot-coach[data-layout="simple"] .pilot-client-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+#pilot-coach[data-layout="simple"] .pilot-client-actions > :is(.pilot-client-more, details) { grid-column: 1 / -1; }
+#pilot-coach[data-layout="simple"] .pilot-client-actions [data-role="plan"],
+#pilot-coach[data-layout="simple"] .pilot-client-actions [data-role="plan-simple"] { order: -1; background: var(--gold); color: #21190e; }
+#pilot-coach[data-layout="simple"] .pilot-client-actions [data-role="log"] { background: var(--card-alt); color: var(--text); }
+html.pilot-coach-simple .pilot-coach-open .pilot-auth-card { padding-bottom: calc(92px + env(safe-area-inset-bottom)); }
+
+.pilot-mobile-tabs {
+  position: fixed;
+  z-index: 40;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--border);
+  background: rgba(14, 14, 14, .92);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+.pilot-mobile-tabs[hidden] { display: none; }
+.pilot-auth-card .pilot-mobile-tabs button {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  min-height: 56px;
+  padding: 6px 4px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--text-mid);
+  box-shadow: none;
+  font: 600 11px var(--font-body);
+}
+.pilot-mobile-tabs svg { width: 25px; height: 25px; }
+.pilot-auth-card .pilot-mobile-tabs button[aria-pressed="true"] { color: var(--gold); background: var(--gold-glow); }
+.pilot-mobile-tabs b {
+  position: absolute;
+  top: 4px;
+  left: calc(50% + 6px);
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--red, #e5675c);
+  color: #fff;
+  font: 700 10.5px/18px var(--font-body);
+}
+.pilot-mobile-tabs b[hidden] { display: none; }
+
+/* Selector de vista en el menú */
+.pilot-layout-choice { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.pilot-auth-card .pilot-layout-choice button,
+.pilot-layout-choice button {
+  display: grid;
+  gap: 2px;
+  min-height: 56px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--card-alt);
+  color: var(--text);
+  font: 600 13px var(--font-body);
+}
+.pilot-layout-choice button small { color: var(--text-mid); font-weight: 500; font-size: 11px; }
+.pilot-layout-choice button[aria-pressed="true"] { border-color: var(--gold); background: var(--gold-glow); color: var(--gold); }
+
+/* «Ver rutina»: ajustar y añadir */
+.pilot-plan-exercise.is-editable { cursor: pointer; }
+.pilot-plan-exercise.is-editable:hover { border-color: var(--border-hover, var(--gold)); }
+.pilot-plan-tools { display: flex; gap: 6px; }
+.pilot-auth-card .pilot-plan-adjust {
+  width: auto; min-height: 36px; padding: 0 10px; border: 1px solid var(--border); border-radius: 10px;
+  background: var(--card); color: var(--text); box-shadow: none; font: 600 12px var(--font-body); white-space: nowrap;
+}
+.pilot-auth-card .pilot-plan-add {
+  width: 100%;
+  min-height: 44px;
+  margin-top: 8px;
+  border: 1px dashed rgba(201, 169, 110, .55);
+  border-radius: 12px;
+  background: transparent;
+  color: var(--gold);
+  box-shadow: none;
+  font: 600 13px var(--font-body);
+}
+.pilot-auth-card .pilot-plan-add:hover { background: var(--gold-glow); }
+@container (max-width: 420px) {
+  .pilot-plan-tools { grid-column: 1 / -1; }
+  .pilot-plan-tools button { flex: 1; }
+}
+#pilot-coach[data-layout="simple"] .pilot-plan-bar { gap: 8px; margin-top: 10px; }
+#pilot-coach[data-layout="simple"] .pilot-plan-bar select { min-width: 0; }
+#pilot-coach[data-layout="simple"] .pilot-plan-nav { width: 100%; justify-content: space-between; margin-left: 0; }
+#pilot-coach[data-layout="simple"] #pilot-plan-weeks { display: flex; overflow-x: auto; gap: 5px; padding-bottom: 4px; scrollbar-width: none; }
+#pilot-coach[data-layout="simple"] #pilot-plan-weeks .pilot-week { flex: 0 0 52px; }
+
+/* Hoja de ajuste rápido */
+.pilot-quick-sheet {
+  display: grid;
+  gap: 14px;
+  max-height: min(90dvh, 860px);
+  overflow-y: auto;
+  padding: 18px;
+}
+.pilot-quick-dialog .pilot-swap-top h3 { font-size: 18px; }
+.pilot-auth-card .pilot-quick-swap,
+.pilot-quick-dialog .pilot-quick-swap {
+  min-height: 46px;
+  border: 1px solid rgba(201, 169, 110, .6);
+  border-radius: 12px;
+  background: var(--gold-glow);
+  color: var(--gold);
+  font: 600 14px var(--font-body);
+  cursor: pointer;
+}
+.pilot-quick-body { display: grid; gap: 14px; }
+.pilot-quick-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.pilot-quick-field { display: grid; gap: 8px; }
+.pilot-quick-dialog .pilot-quick-label { display: block; margin: 0; color: var(--text-mid); font: 600 11px/1.2 var(--font-mono); letter-spacing: .06em; text-transform: uppercase; }
+.pilot-quick-stepper { display: flex; align-items: center; gap: 6px; }
+.pilot-quick-dialog .pilot-quick-stepper button {
+  width: 46px;
+  height: 46px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--card-alt);
+  color: var(--text);
+  font: 500 24px/1 var(--font-body);
+  cursor: pointer;
+}
+.pilot-quick-value { min-width: 78px; color: var(--text); font: 600 18px var(--font-body); text-align: center; }
+.pilot-quick-dialog .pilot-quick-input {
+  width: 100%;
+  min-height: 46px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--card);
+  color: var(--text);
+  font: 16px var(--font-body);
+}
+.pilot-quick-dialog textarea.pilot-quick-input { padding: 10px 12px; resize: vertical; }
+.pilot-quick-dialog .pilot-quick-short { width: 130px; text-align: center; }
+.pilot-quick-dialog .pilot-quick-input:focus { border-color: var(--gold); outline: none; }
+.pilot-quick-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.pilot-quick-dialog .pilot-quick-chip {
+  min-height: 38px;
+  padding: 0 13px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text);
+  font: 600 13px var(--font-body);
+  cursor: pointer;
+}
+.pilot-quick-dialog .pilot-quick-chip[aria-pressed="true"] { border-color: var(--gold); background: var(--gold); color: #21190e; }
+.pilot-quick-note { margin: 0; padding: 10px 12px; border-radius: 10px; background: var(--card-alt); color: var(--text-mid); font-size: 13px; line-height: 1.45; }
+.pilot-quick-order { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.pilot-quick-dialog .pilot-quick-order button {
+  min-height: 42px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: transparent;
+  color: var(--text);
+  font: 600 13px var(--font-body);
+  cursor: pointer;
+}
+.pilot-quick-dialog .pilot-quick-order button:disabled { opacity: .35; cursor: default; }
+.pilot-quick-dialog .pilot-quick-order .pilot-quick-remove { color: var(--red, #e5675c); }
+.pilot-quick-dialog .pilot-quick-order .pilot-quick-remove[data-confirm="true"] { border-color: var(--red, #e5675c); background: rgba(229, 103, 92, .12); }
+.pilot-quick-dialog .pilot-swap-foot { position: sticky; bottom: -18px; margin: 0 -18px -18px; padding: 12px 18px calc(12px + env(safe-area-inset-bottom)); background: var(--bg, #121212); }
+@media (max-width: 560px) {
+  .pilot-quick-sheet { max-height: 94dvh; padding: 16px; }
+  .pilot-quick-dialog .pilot-swap-foot { margin: 0 -16px -16px; padding-left: 16px; padding-right: 16px; }
+}
+#pilot-coach[data-layout="simple"] #pilot-coach-invite { scroll-margin-top: 84px; }

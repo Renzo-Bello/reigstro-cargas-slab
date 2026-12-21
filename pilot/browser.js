@@ -122,6 +122,14 @@
             <h3 id="pilot-menu-library-title">Biblioteca</h3>
             <button type="button" id="pilot-menu-library" class="pilot-menu-item">Mis ejercicios<small id="pilot-menu-library-count">Crea los que no están en la biblioteca</small></button>
           </section>
+          <section class="pilot-menu-section" aria-labelledby="pilot-menu-layout-title">
+            <h3 id="pilot-menu-layout-title">Vista del panel</h3>
+            <p class="pilot-menu-hint">En el teléfono el modo iPhone deja solo lo esencial: clientes, novedades, añadir cliente y ajustes rápidos de rutina. En el computador siempre se usa el modo completo.</p>
+            <div id="pilot-layout-choice" class="pilot-layout-choice" role="group" aria-label="Vista del panel en este teléfono">
+              <button type="button" data-layout="simple" aria-pressed="true">Modo iPhone<small>Simple</small></button>
+              <button type="button" data-layout="full" aria-pressed="false">Modo computador<small>Completo</small></button>
+            </div>
+          </section>
           <section class="pilot-menu-section" aria-labelledby="pilot-menu-push-title">
             <h3 id="pilot-menu-push-title">Avisos en este dispositivo</h3>
             <div class="pilot-push">
@@ -561,6 +569,12 @@
           <p id="pilot-roster-empty" class="pilot-roster-empty" hidden>Ningún cliente coincide con la búsqueda o el filtro.</p>
         </section>
         </div>
+        <dialog id="pilot-quick" class="pilot-swap-dialog pilot-quick-dialog" aria-labelledby="pilot-quick-title"></dialog>
+        <nav id="pilot-mobile-tabs" class="pilot-mobile-tabs" aria-label="Secciones del entrenador" hidden>
+          <button type="button" data-tab="clients" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M3 19c.6-3.2 3-5 6-5s5.4 1.8 6 5"/><circle cx="17" cy="9" r="2.4"/><path d="M16.5 14c2.4.2 4 1.7 4.5 4.5"/></svg><span>Clientes</span></button>
+          <button type="button" data-tab="news" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg><span>Novedades</span><b id="pilot-mobile-news-count" hidden></b></button>
+          <button type="button" data-tab="invite" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="8" r="3.2"/><path d="M4 19c.6-3.2 3-5 6-5 1.4 0 2.6.4 3.6 1"/><path d="M18 13v6M15 16h6"/></svg><span>Añadir cliente</span></button>
+        </nav>
       </section>
       <button type="button" id="pilot-auth-retry" hidden>Reintentar</button>
     </div>`;
@@ -1927,12 +1941,20 @@
           clientAction('Ver rutina', client.email, button => openPlan(client, button)),
           clientAction('Asignar rutina', client.email, button => openRoutine(client, button)),
           clientAction('Revisar semana', client.email, button => openWeekly(client, button)));
+        // En el modo iPhone quedan dos: rutina (con ajuste rápido) y registros.
+        main[0].dataset.role = 'log';
+        main[1].dataset.role = 'plan';
+        main[2].dataset.role = 'editor';
+        main[3].dataset.role = 'weekly';
         extra.push(viewApp(), alias());
         (passwordRequested ? main : extra).push(recovery());
         extra.push(access());
       } else if (client.status === 'invited') {
         main.push(clientAction('Asignar rutina', client.email, button => openRoutine(client, button)),
-          clientAction('Nuevo enlace de invitación', client.email, button => reissue(client, button)));
+          clientAction('Nuevo enlace de invitación', client.email, button => reissue(client, button)),
+          clientAction('Ver rutina', client.email, button => openPlan(client, button)));
+        main[0].dataset.role = 'editor';
+        main[2].dataset.role = 'plan-simple';
         extra.push(alias(), access());
       } else {
         main.push(clientAction('Ver registros', client.email, button => openLog(client, button)), access());
@@ -2243,7 +2265,8 @@
   let coachSection = 'clients';
   function renderCoachSections() {
     const wide = wideCoach.matches;
-    coachSections.hidden = wide;
+    // En el modo iPhone la barra de abajo reemplaza a este selector.
+    coachSections.hidden = wide || coach.dataset.layout === 'simple';
     clientsSection.hidden = !wide && coachSection !== 'clients';
     newsSection.hidden = !wide && coachSection !== 'news';
     clientsSectionButton.setAttribute('aria-pressed', String(coachSection === 'clients'));
@@ -2265,9 +2288,71 @@
   });
   wideCoach.addEventListener('change', () => {
     placeNews();
+    applyCoachLayout();
     markNewsSeen(newsLatest);
   });
+
+  /* ── Modo iPhone (simple) en el teléfono; modo computador (completo) en pantallas grandes ── */
+  const layoutKey = 'slab-coach-layout';
+  const mobileTabs = document.getElementById('pilot-mobile-tabs');
+  const mobileNewsCount = document.getElementById('pilot-mobile-news-count');
+  const layoutChoice = document.getElementById('pilot-layout-choice');
+  const readLayout = () => {
+    try { return localStorage.getItem(layoutKey) === 'full' ? 'full' : 'simple'; } catch { return 'simple'; }
+  };
+  const simpleCoach = () => !wideCoach.matches && readLayout() === 'simple';
+  function applyCoachLayout() {
+    const simple = simpleCoach();
+    coach.dataset.layout = simple ? 'simple' : 'full';
+    document.documentElement.classList.toggle('pilot-coach-simple', simple);
+    mobileTabs.hidden = !simple;
+    for (const button of layoutChoice.querySelectorAll('button')) button.setAttribute('aria-pressed', String(button.dataset.layout === readLayout()));
+    renderCoachSections();
+    renderMobileTabs();
+  }
+  const openPanels = () => ['pilot-coach-plan', 'pilot-coach-log', 'pilot-coach-routine'].filter(id => !document.getElementById(id).hidden);
+  function renderMobileTabs(active) {
+    const tab = active || (openPanels().length ? 'clients' : !coachInvite.hidden ? 'invite' : coachSection === 'news' ? 'news' : 'clients');
+    for (const button of mobileTabs.querySelectorAll('button')) {
+      button.setAttribute('aria-pressed', String(button.dataset.tab === tab));
+    }
+  }
+  // Volver a la lista: cierra lo que esté abierto (el editor pregunta si hay cambios sin guardar).
+  function closePanels() {
+    for (const id of openPanels()) {
+      const close = { 'pilot-coach-plan': 'pilot-plan-close', 'pilot-coach-log': 'pilot-log-close', 'pilot-coach-routine': 'pilot-routine-close' }[id];
+      document.getElementById(close).click();
+    }
+    return !openPanels().length;
+  }
+  mobileTabs.addEventListener('click', event => {
+    const button = event.target.closest('button[data-tab]');
+    if (!button || !closePanels()) return;
+    const tab = button.dataset.tab;
+    coachSection = tab === 'news' ? 'news' : 'clients';
+    if (tab !== 'invite' && !coachInvite.hidden) document.getElementById('pilot-invite-cancel').click();
+    renderCoachSections();
+    renderMobileTabs(tab);
+    window.scrollTo({ top: 0 });
+    if (tab === 'news') markNewsSeen(newsLatest);
+    if (tab === 'invite') {
+      if (coachInvite.hidden) inviteOpen.click();
+      coachInvite.scrollIntoView({ block: 'start' });
+      coachInvite.querySelector('input')?.focus();
+    }
+  });
+  layoutChoice.addEventListener('click', event => {
+    const button = event.target.closest('button[data-layout]');
+    if (!button) return;
+    try { localStorage.setItem(layoutKey, button.dataset.layout); } catch {}
+    applyCoachLayout();
+  });
+  // Al abrir o cerrar un cliente, la pestaña «Clientes» queda marcada.
+  const tabWatch = new MutationObserver(() => renderMobileTabs());
+  tabWatch.observe(coachMain, { subtree: true, attributes: true, attributeFilter: ['hidden'] });
+  tabWatch.observe(coachInvite, { attributes: true, attributeFilter: ['hidden'] });
   placeNews();
+  applyCoachLayout();
 
   function routineRows() {
     return Array.from(routineExercises.children, row => {
@@ -2748,7 +2833,8 @@
     return card;
   }
 
-  function openSwapPicker({ name, mode, trigger, onPick }) {
+  function openSwapPicker({ name, mode, trigger, onPick, confirmText = 'Cambiar ejercicio',
+    hintText = 'Se mantienen series, repeticiones, esfuerzo, descanso y notas. El peso en kg se borra.' }) {
     const { current, similar, muscle, all } = swapOptions(name, mode);
     const tabs = [
       ['similar', 'Parecidos', similar],
@@ -2769,7 +2855,7 @@
     title.id = 'pilot-swap-dialog-title';
     title.textContent = name ? 'Cambiar ' + name : 'Elegir ejercicio';
     const hint = document.createElement('p');
-    hint.textContent = 'Se mantienen series, repeticiones, esfuerzo, descanso y notas. El peso en kg se borra.';
+    hint.textContent = hintText;
     headText.append(title, hint);
     const close = document.createElement('button');
     close.type = 'button';
@@ -2812,7 +2898,7 @@
     const confirm = document.createElement('button');
     confirm.type = 'submit';
     confirm.className = 'pilot-swap-confirm';
-    confirm.textContent = 'Cambiar ejercicio';
+    confirm.textContent = confirmText;
     foot.append(summary, cancel, confirm);
     sheet.append(head, search, tabBar, grid, none, foot);
 
@@ -4670,6 +4756,15 @@
     }
     item.append(body);
     if (day.editable) {
+      const tools = document.createElement('span');
+      tools.className = 'pilot-plan-tools';
+      const adjust = document.createElement('button');
+      adjust.type = 'button';
+      adjust.className = 'pilot-plan-adjust';
+      adjust.dataset.day = String(day.day);
+      adjust.dataset.index = String(index);
+      adjust.textContent = '✎ Ajustar';
+      adjust.setAttribute('aria-label', 'Ajustar ' + exercise.name + ' del Día ' + day.day);
       const swap = document.createElement('button');
       swap.type = 'button';
       swap.className = 'pilot-plan-swap';
@@ -4677,7 +4772,12 @@
       swap.dataset.index = String(index);
       swap.textContent = '⇄ Cambiar';
       swap.setAttribute('aria-label', 'Cambiar ' + exercise.name + ' del Día ' + day.day);
-      item.append(swap);
+      tools.append(adjust, swap);
+      item.append(tools);
+      // Tocar el ejercicio también abre el ajuste rápido.
+      item.dataset.day = String(day.day);
+      item.dataset.index = String(index);
+      item.classList.add('is-editable');
     }
     return item;
   }
@@ -4717,6 +4817,15 @@
       empty.className = 'pilot-plan-empty';
       empty.textContent = 'Este día aún no tiene ejercicios.';
       card.append(empty);
+    }
+    if (day.editable && day.exercises.length < 20) {
+      const add = document.createElement('button');
+      add.type = 'button';
+      add.className = 'pilot-plan-add';
+      add.dataset.day = String(day.day);
+      add.textContent = '+ Añadir ejercicio';
+      add.setAttribute('aria-label', 'Añadir un ejercicio al Día ' + day.day);
+      card.append(add);
     }
     return card;
   }
@@ -4865,10 +4974,28 @@
   });
 
   planDays.addEventListener('click', event => {
-    const button = event.target.closest('button');
+    let button = event.target.closest('button');
+    // Tocar la tarjeta de un ejercicio (no un botón) abre el ajuste rápido.
+    if (!button) {
+      const card = event.target.closest('.pilot-plan-exercise.is-editable');
+      if (card) button = card.querySelector('.pilot-plan-adjust');
+    }
     if (!button || plan.busy || !plan.data) return;
     const day = plan.data.days.find(item => item.day === Number(button.dataset.day));
     if (!day) return;
+    if (button.classList.contains('pilot-plan-adjust')) {
+      openQuick(day, Number(button.dataset.index), button);
+      return;
+    }
+    if (button.classList.contains('pilot-plan-add')) {
+      openSwapPicker({
+        name: '', mode: planMode.value, trigger: button,
+        confirmText: 'Añadir ejercicio',
+        hintText: 'Se añade al final del Día ' + day.day + ' con 3 series de 8–10. Después lo ajustas.',
+        onPick: name => addInPlan(day, name),
+      });
+      return;
+    }
     if (button.classList.contains('pilot-plan-edit')) {
       if (day.exercises.length && !day.editable) {
         openLog(plan.client, button);
@@ -4888,38 +5015,261 @@
     }
   });
 
-  // Cambia un ejercicio sin abrir el editor: guarda ese día con el nombre nuevo y sin los kg anteriores.
-  async function swapInPlan(day, index, name) {
-    const exercise = day.exercises[index];
-    if (day.exercises.some((other, position) => position !== index && plainText(other.name) === plainText(name))) {
-      planStatus.textContent = name + ' ya está en el Día ' + day.day + '. Elige otro.';
-      return;
-    }
-    const exercises = day.exercises.map((item, position) => position !== index ? item : {
-      ...item, name, weight: '',
-      ...(item.series ? { series: item.series.map(set => ({ ...set, weight: '' })) } : {}),
-    });
+  // Guarda un día entero desde «Ver rutina». Devuelve true si quedó guardado.
+  async function saveDayInPlan(day, exercises, done, report = planStatus) {
     plan.busy = true;
-    planStatus.textContent = 'Guardando el cambio…';
+    report.textContent = 'Guardando…';
     try {
       await request('coach/routine', 'PUT', {
         clientId: plan.client.id, ...planSlot(day.day), version: plan.data.version, daySign: day.daySign,
         title: day.title, exercises,
       });
       await loadPlanWeek();
-      planStatus.textContent = 'Listo: ' + exercise.name + ' cambiado por ' + name + ' en el Día ' + day.day + '. El cliente lo verá al abrir su app.';
+      planStatus.textContent = done + ' El cliente lo verá al abrir su app.';
       loadActivity(true);
       loadPlanLog();
+      return true;
     } catch (error) {
       if (isSessionChange(error)) lockAndReload();
       else if (error.code === 'state_conflict' || error.code === 'routine_logged') {
-        planStatus.textContent = 'El cliente cambió o registró este día recién. Recargamos la semana: inténtalo otra vez.';
+        report.textContent = 'El cliente cambió o registró este día recién. Recargamos la semana: inténtalo otra vez.';
         loadPlanWeek();
-      } else planStatus.textContent = error.message || 'No pudimos guardar el cambio. Inténtalo de nuevo.';
+      } else report.textContent = error.message || 'No pudimos guardar el cambio. Inténtalo de nuevo.';
+      return false;
     } finally {
       plan.busy = false;
     }
   }
+  const repeatedIn = (day, name, skip) => day.exercises.some((other, position) => position !== skip && plainText(other.name) === plainText(name));
+  const withoutWeight = item => ({ ...item, weight: '', ...(item.series ? { series: item.series.map(set => ({ ...set, weight: '' })) } : {}) });
+
+  // Cambia un ejercicio sin abrir el editor: guarda ese día con el nombre nuevo y sin los kg anteriores.
+  async function swapInPlan(day, index, name) {
+    const exercise = day.exercises[index];
+    if (repeatedIn(day, name, index)) {
+      planStatus.textContent = name + ' ya está en el Día ' + day.day + '. Elige otro.';
+      return;
+    }
+    const exercises = day.exercises.map((item, position) => position !== index ? item : { ...withoutWeight(item), name });
+    await saveDayInPlan(day, exercises, 'Listo: ' + exercise.name + ' cambiado por ' + name + ' en el Día ' + day.day + '.');
+  }
+
+  // Añade un ejercicio al final del día y abre su ajuste rápido.
+  async function addInPlan(day, name) {
+    if (repeatedIn(day, name, -1)) {
+      planStatus.textContent = name + ' ya está en el Día ' + day.day + '. Elige otro.';
+      return;
+    }
+    const exercise = { name, sets: 3, reps: '8–10', weight: '', rpe: '', effort: 'rpe', rest: '', note: '', tipo: '', rir: '' };
+    const saved = await saveDayInPlan(day, [...day.exercises, exercise], 'Listo: ' + name + ' añadido al Día ' + day.day + '.');
+    const fresh = saved && plan.data?.days.find(item => item.day === day.day);
+    if (fresh) openQuick(fresh, fresh.exercises.length - 1, planDays.querySelector('.pilot-plan-add[data-day="' + day.day + '"]'));
+  }
+
+  /* ── Ajuste rápido de un ejercicio (pensado para el teléfono) ── */
+  const quickDialog = document.getElementById('pilot-quick');
+  const quickRest = [['', 'Sin'], ['120', '2 min'], ['180', '3 min'], ['240', '4 min'], ['300', '5 min']];
+  const quickRepOptions = ['6–8', '8–10', '10–12', '12–15', 'Al fallo', 'AMRAP', 'RIR 1', 'RIR 2'];
+  const effortSteps = effort => effort === 'rir' ? ['', '0', '0.5', '1', '1.5', '2', '2.5', '3', '3.5', '4', '4.5', '5']
+    : ['', '5', '5.5', '6', '6.5', '7', '7.5', '8', '8.5', '9', '9.5', '10'];
+  let quickTrigger = null;
+
+  function quickNode(tag, className, textValue) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (textValue !== undefined) node.textContent = textValue;
+    return node;
+  }
+  function quickButton(label, className, aria) {
+    const button = quickNode('button', className, label);
+    button.type = 'button';
+    if (aria) button.setAttribute('aria-label', aria);
+    return button;
+  }
+  // [−] valor [+]
+  function stepper(label, show, onStep) {
+    const row = quickNode('div', 'pilot-quick-row');
+    const title = quickNode('span', 'pilot-quick-label', label);
+    const box = quickNode('div', 'pilot-quick-stepper');
+    const minus = quickButton('−', '', 'Menos ' + label.toLowerCase());
+    const value = quickNode('output', 'pilot-quick-value');
+    const plus = quickButton('+', '', 'Más ' + label.toLowerCase());
+    minus.addEventListener('click', () => { onStep(-1); value.textContent = show(); });
+    plus.addEventListener('click', () => { onStep(1); value.textContent = show(); });
+    value.textContent = show();
+    box.append(minus, value, plus);
+    row.append(title, box);
+    return row;
+  }
+  function chipRow(options, isOn, onPick, label) {
+    const row = quickNode('div', 'pilot-quick-chips');
+    row.setAttribute('role', 'group');
+    row.setAttribute('aria-label', label);
+    const paint = () => { for (const chip of row.children) chip.setAttribute('aria-pressed', String(isOn(chip.dataset.value))); };
+    for (const [value, text] of options) {
+      const chip = quickButton(text, 'pilot-quick-chip');
+      chip.dataset.value = value;
+      chip.addEventListener('click', () => { onPick(value); paint(); });
+      row.append(chip);
+    }
+    paint();
+    row.repaint = paint;
+    return row;
+  }
+
+  function openQuick(day, index, trigger) {
+    const original = day.exercises[index];
+    if (!original) return;
+    const draft = { ...original };
+    const perSet = Boolean(original.series);
+    quickTrigger = trigger;
+    const sheet = quickNode('form', 'pilot-quick-sheet');
+    sheet.method = 'dialog';
+
+    // Cabecera: foto, nombre y dónde está.
+    const head = quickNode('div', 'pilot-swap-top');
+    const photo = photoNode(draft.name, 'pilot-swap-current-photo');
+    const headText = quickNode('div');
+    const title = quickNode('h3', '', draft.name);
+    title.id = 'pilot-quick-title';
+    const where = quickNode('p', '', 'Día ' + day.day + (day.title ? ' · ' + day.title : '') + ' · Semana ' + plan.week + ' · Ejercicio ' + (index + 1) + ' de ' + day.exercises.length);
+    headText.append(title, where);
+    const close = quickButton('✕', 'pilot-swap-close', 'Cerrar sin guardar');
+    head.append(...[photo, headText, close].filter(Boolean));
+
+    const swap = quickButton('⇄ Cambiar por otro ejercicio', 'pilot-quick-swap');
+    const body = quickNode('div', 'pilot-quick-body');
+    if (perSet) {
+      body.append(quickNode('p', 'pilot-quick-note', 'Este ejercicio tiene metas distintas por serie (Top set, back off…). Aquí puedes cambiarlo, moverlo, quitarlo o editar su nota. Las series se ajustan en «Abrir editor».'));
+    } else {
+      body.append(stepper('Series', () => String(draft.sets), step => { draft.sets = Math.min(12, Math.max(1, Number(draft.sets) + step)); }));
+      const repsRow = quickNode('div', 'pilot-quick-field');
+      const repsLabel = quickNode('label', 'pilot-quick-label', 'Repeticiones');
+      const reps = quickNode('input', 'pilot-quick-input');
+      reps.type = 'text';
+      reps.maxLength = 12;
+      reps.value = draft.reps || '';
+      reps.setAttribute('list', 'pilot-reps-options');
+      reps.id = 'pilot-quick-reps';
+      repsLabel.htmlFor = reps.id;
+      const repsChips = chipRow(quickRepOptions.map(value => [value, value]), value => value === draft.reps, value => { draft.reps = value; reps.value = value; }, 'Repeticiones rápidas');
+      reps.addEventListener('input', () => { draft.reps = reps.value.trim(); repsChips.repaint(); });
+      repsRow.append(repsLabel, reps, repsChips);
+      body.append(repsRow);
+      const scale = quickNode('div', 'pilot-quick-row');
+      const scaleChips = chipRow([['rpe', 'RPE'], ['rir', 'RIR']], value => value === draft.effort, value => {
+        if (draft.effort === value) return;
+        draft.effort = value;
+        draft.rpe = '';
+        effortRow.querySelector('output').textContent = effortShow();
+      }, 'Escala de esfuerzo');
+      scale.append(quickNode('span', 'pilot-quick-label', 'Esfuerzo'), scaleChips);
+      const effortShow = () => draft.rpe === '' ? '—' : (draft.effort === 'rir' ? 'RIR ' : 'RPE ') + String(draft.rpe).replace('.', ',');
+      const effortRow = stepper('Objetivo', effortShow, step => {
+        const steps = effortSteps(draft.effort);
+        const at = Math.max(0, steps.indexOf(String(Number(draft.rpe) || draft.rpe)));
+        draft.rpe = steps[Math.min(steps.length - 1, Math.max(0, at + step))];
+      });
+      body.append(scale, effortRow);
+      const weightRow = quickNode('div', 'pilot-quick-row');
+      const weightLabel = quickNode('label', 'pilot-quick-label', 'Peso (kg)');
+      const weight = quickNode('input', 'pilot-quick-input pilot-quick-short');
+      weight.id = 'pilot-quick-weight';
+      weight.inputMode = 'decimal';
+      weight.maxLength = 7;
+      weight.placeholder = '—';
+      weight.value = String(draft.weight || '').replace('.', ',');
+      weightLabel.htmlFor = weight.id;
+      weight.addEventListener('input', () => { draft.weight = weight.value.trim().replace(',', '.'); });
+      weightRow.append(weightLabel, weight);
+      body.append(weightRow);
+    }
+    const restField = quickNode('div', 'pilot-quick-field');
+    restField.append(quickNode('span', 'pilot-quick-label', 'Descanso'),
+      chipRow(quickRest, value => value === String(draft.rest || ''), value => { draft.rest = value; }, 'Descanso'));
+    const noteField = quickNode('div', 'pilot-quick-field');
+    const noteLabel = quickNode('label', 'pilot-quick-label', 'Nota para el cliente');
+    const note = quickNode('textarea', 'pilot-quick-input');
+    note.id = 'pilot-quick-note';
+    note.rows = 2;
+    note.maxLength = 500;
+    note.placeholder = 'Ej.: baja lento, 3 segundos';
+    note.value = draft.note || '';
+    noteLabel.htmlFor = note.id;
+    note.addEventListener('input', () => { draft.note = note.value; });
+    noteField.append(noteLabel, note);
+    body.append(restField, noteField);
+
+    // Orden y quitar: se guardan al momento.
+    const order = quickNode('div', 'pilot-quick-order');
+    const up = quickButton('↑ Subir', 'pilot-secondary');
+    const down = quickButton('↓ Bajar', 'pilot-secondary');
+    const remove = quickButton('Quitar', 'pilot-secondary pilot-quick-remove');
+    up.disabled = index === 0;
+    down.disabled = index === day.exercises.length - 1;
+    order.append(up, down, remove);
+
+    const foot = quickNode('div', 'pilot-swap-foot');
+    const status = quickNode('p');
+    status.setAttribute('role', 'status');
+    const cancel = quickButton('Cancelar', 'pilot-secondary');
+    const save = quickNode('button', 'pilot-swap-confirm', 'Guardar');
+    save.type = 'submit';
+    foot.append(status, cancel, save);
+    sheet.append(head, swap, body, order, foot);
+
+    const finish = () => quickDialog.close();
+    close.addEventListener('click', finish);
+    cancel.addEventListener('click', finish);
+    const busy = on => { for (const button of sheet.querySelectorAll('button')) if (button !== close && button !== cancel) button.disabled = on; };
+    const commit = async (exercises, message) => {
+      busy(true);
+      const saved = await saveDayInPlan(day, exercises, message, status);
+      if (saved) finish();
+      else busy(false);
+    };
+    swap.addEventListener('click', () => {
+      quickDialog.close();
+      openSwapPicker({ name: original.name, mode: planMode.value, trigger: quickTrigger, onPick: name => swapInPlan(day, index, name) });
+    });
+    const move = step => {
+      const exercises = [...day.exercises];
+      const [moved] = exercises.splice(index, 1);
+      exercises.splice(index + step, 0, moved);
+      commit(exercises, 'Listo: ' + original.name + (step < 0 ? ' subió' : ' bajó') + ' en el Día ' + day.day + '.');
+    };
+    up.addEventListener('click', () => move(-1));
+    down.addEventListener('click', () => move(1));
+    // Quitar pide un segundo toque.
+    remove.addEventListener('click', () => {
+      if (remove.dataset.confirm !== 'true') {
+        remove.dataset.confirm = 'true';
+        remove.textContent = '¿Quitar? Toca otra vez';
+        return;
+      }
+      commit(day.exercises.filter((_, position) => position !== index), 'Listo: quitaste ' + original.name + ' del Día ' + day.day + '.');
+    });
+    sheet.addEventListener('submit', event => {
+      event.preventDefault();
+      if (!perSet && !String(draft.reps || '').trim()) {
+        status.textContent = 'Escribe las repeticiones (por ejemplo 8–10, Al fallo o RIR 1).';
+        return;
+      }
+      const exercise = { ...original, ...draft, sets: Number(draft.sets), reps: String(draft.reps || '').trim(), note: String(draft.note || '').trim() };
+      commit(day.exercises.map((item, position) => position === index ? exercise : item), 'Listo: ' + original.name + ' ajustado en el Día ' + day.day + '.');
+    });
+
+    quickDialog.replaceChildren(sheet);
+    quickDialog.showModal();
+    close.focus();
+  }
+  quickDialog.addEventListener('close', () => {
+    if (quickTrigger?.isConnected) quickTrigger.focus();
+    quickTrigger = null;
+  });
+  quickDialog.addEventListener('click', event => {
+    if (event.target === quickDialog) quickDialog.close();
+  });
 
   // Planilla de los registros (Excel, Google Sheets o Numbers): una fila por serie, separada
   // con «;» y con BOM para que Excel en español la abra con los acentos bien.
@@ -5449,6 +5799,9 @@
     newsSectionCount.hidden = !unseen;
     newsSectionCount.textContent = String(unseen);
     newsSectionButton.setAttribute('aria-label', unseen ? 'Novedades, ' + newsCount.textContent : 'Novedades');
+    mobileNewsCount.hidden = !unseen;
+    mobileNewsCount.textContent = unseen > 9 ? '9+' : String(unseen);
+    mobileNewsCount.closest('button').setAttribute('aria-label', unseen ? 'Novedades, ' + newsCount.textContent : 'Novedades');
   }
 
   // Lo que se ve unos segundos con el panel delante queda como visto para la próxima vez.
