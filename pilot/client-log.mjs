@@ -7,7 +7,7 @@ const planKeyPattern = /^slab-registro-plan(?:-t([1-9][0-9]?))?(-casa)?$/;
 const dayKeyPattern = /^m([1-3])w([1-4])d([1-5])$/;
 const datePattern = /^\d{4}-\d{2}-\d{2}$/;
 const defaultDays = [1, 2, 3, 4, 5];
-const maxSessions = 120;
+const maxSessions = 360;
 const dayMs = 86400000;
 
 // 'AAAA-MM-DD' → número de día (UTC); null si no es una fecha real.
@@ -284,6 +284,7 @@ export function clientLogView(state, todayValue) {
       calendar.push({
         week: (position.quarter - 1) * 12 + (position.month - 1) * 4 + position.week,
         day: position.day,
+        date: position.date === null ? null : dayString(position.date),
         status: status !== 'none' ? status : position.locked ? 'locked'
           : position.date !== null && position.date < today ? 'missed' : 'planned',
       });

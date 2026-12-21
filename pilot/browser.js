@@ -302,6 +302,7 @@
             </div>
             <div class="pilot-log-actions">
               <button type="button" id="pilot-log-view" class="pilot-secondary">Vista registro</button>
+              <button type="button" id="pilot-log-pdf" class="pilot-secondary" disabled>Descargar PDF</button>
               <button type="button" id="pilot-log-export" class="pilot-secondary" disabled>Descargar CSV</button>
               <button type="button" id="pilot-log-weekly" class="pilot-secondary">Revisar semana</button>
               <button type="button" id="pilot-log-routine">Asignar rutina</button>
@@ -312,15 +313,23 @@
           <button type="button" id="pilot-log-retry" hidden>Volver a intentarlo</button>
           <div id="pilot-log-summary" class="pilot-log-summary" hidden></div>
           <p id="pilot-log-alert" class="pilot-log-alert" hidden></p>
+          <section id="pilot-log-sessions" class="pilot-log-sessions" aria-labelledby="pilot-log-list-title" hidden>
+            <div class="pilot-hist-top">
+              <div>
+                <h3 id="pilot-log-list-title">Historial por mes</h3>
+                <p class="pilot-log-hint">Cada mes con sus semanas. Toca una semana y luego un día para ver cada serie: lo que pautaste y lo que hizo.</p>
+              </div>
+              <div id="pilot-log-quarters" class="pilot-hist-quarters" role="group" aria-label="Trimestre" hidden></div>
+            </div>
+            <div class="pilot-hist-legend" aria-hidden="true">
+              <span data-status="complete">Completo</span><span data-status="partial">Incompleto</span>
+              <span data-status="missed">Sin registrar</span><span data-status="planned">Por hacer</span>
+            </div>
+            <div id="pilot-log-months" class="pilot-hist-months"></div>
+          </section>
           <section id="pilot-log-checkins" class="pilot-log-checkins" aria-labelledby="pilot-log-checkins-title" hidden>
             <h3 id="pilot-log-checkins-title">Encuestas semanales</h3>
             <ol id="pilot-log-checkin-list" class="pilot-checkin-list"></ol>
-          </section>
-          <section id="pilot-log-sessions" class="pilot-log-sessions" aria-labelledby="pilot-log-list-title" hidden>
-            <h3 id="pilot-log-list-title">Entrenamientos</h3>
-            <p class="pilot-log-hint">Lo más reciente primero. Toca un día para ver cada serie: lo que pautaste y lo que hizo.</p>
-            <ol id="pilot-log-list" class="pilot-log-list"></ol>
-            <button type="button" id="pilot-log-more" hidden>Ver más entrenamientos</button>
           </section>
         </section>
         <dialog id="pilot-weekly" class="pilot-coach-menu pilot-weekly" aria-labelledby="pilot-weekly-title">
@@ -3981,15 +3990,16 @@
   const logExport = document.getElementById('pilot-log-export');
   const logAlert = document.getElementById('pilot-log-alert');
   const logSessions = document.getElementById('pilot-log-sessions');
-  const logList = document.getElementById('pilot-log-list');
-  const logMore = document.getElementById('pilot-log-more');
-  const logPage = 8;
+  const logMonths = document.getElementById('pilot-log-months');
+  const logQuarters = document.getElementById('pilot-log-quarters');
+  const logPdf = document.getElementById('pilot-log-pdf');
   const logStatusText = { complete: 'Completo', partial: 'Incompleto', missed: 'Sin registro' };
   let logClient;
   let logTrigger;
   let logTicket = 0;
   let logData;
-  let logShown = 0;
+  let logGroups = [];
+  let logQuarter = 1;
 
   const isoDay = date => date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0') + '-' +
     String(date.getDate()).padStart(2, '0');
@@ -4217,19 +4227,321 @@
     return text.replace('-', '–') + ' h';
   }
 
-  function showMoreSessions() {
-    const firstLogged = logData.sessions.findIndex(session => session.status !== 'missed');
-    const next = logData.sessions.slice(logShown, logShown + logPage);
-    logList.append(...next.map((session, index) => logSessionItem(session, logShown + index === firstLogged)));
-    logShown += next.length;
-    logMore.hidden = logShown >= logData.sessions.length;
+  /* ── Historial por mes: mes → semanas → días ── */
+  const dayStatusText = { complete: 'Completo', partial: 'Incompleto', missed: 'Sin registrar', planned: 'Por hacer', locked: 'Bloqueado' };
+  const shortDate = value => {
+    const [year, month, day] = value.split('-').map(Number);
+    return new Date(year, month - 1, day).toLocaleDateString('es', { day: 'numeric', month: 'short' }).replace('.', '');
+  };
+  // Lunes (AAAA-MM-DD) de la semana de una fecha.
+  const mondayOf = value => {
+    const [year, month, day] = value.split('-').map(Number);
+    const date = new Date(year, month - 1, day);
+    date.setDate(date.getDate() - (date.getDay() + 6) % 7);
+    return isoDay(date);
+  };
+  const plusDays = (value, days) => {
+    const [year, month, day] = value.split('-').map(Number);
+    return isoDay(new Date(year, month - 1, day + days));
+  };
+  const rangeText = (from, to) => {
+    const [a, b] = [shortDate(from), shortDate(to)];
+    const [dayA, ...restA] = a.split(' ');
+    const [dayB, ...restB] = b.split(' ');
+    return restA.join(' ') === restB.join(' ') ? dayA + '–' + dayB + ' ' + restB.join(' ') : a + ' – ' + b;
+  };
+
+  // Cuenta de un grupo de días: completos de los que ya tocaban, y los que quedan por hacer.
+  function tally(days) {
+    const due = days.filter(day => ['complete', 'partial', 'missed'].includes(day.status));
+    return {
+      done: due.filter(day => day.status === 'complete').length,
+      partial: due.filter(day => day.status === 'partial').length,
+      due: due.length,
+      ahead: days.filter(day => day.status === 'planned' || day.status === 'locked').length,
+      total: days.length,
+    };
   }
+  const tallyText = count => !count.due ? (count.total ? 'Por hacer' : 'Sin rutina')
+    : count.done + ' de ' + count.due + ' completos' + (count.ahead ? ' · ' + count.ahead + ' por hacer' : '');
+  const percent = count => count.due ? Math.round(count.done / count.due * 100) : null;
+
+  // Agrupa el calendario y los entrenamientos por mes (1 a 9) y semana (1 a 4).
+  function groupLog(log) {
+    const months = new Map();
+    const monthOf = number => {
+      if (!months.has(number)) months.set(number, { month: number, quarter: Math.ceil(number / 3), inQuarter: (number - 1) % 3 + 1, weeks: new Map() });
+      return months.get(number);
+    };
+    const weekOf = (month, week) => {
+      if (!month.weeks.has(week)) month.weeks.set(week, { week, global: (month.month - 1) * 4 + week, days: new Map(), sessions: [] });
+      return month.weeks.get(week);
+    };
+    for (const entry of log.calendar || []) {
+      weekOf(monthOf(Math.ceil(entry.week / 4)), (entry.week - 1) % 4 + 1).days.set(entry.day, { ...entry });
+    }
+    for (const session of log.sessions || []) {
+      const week = weekOf(monthOf(session.month), session.week);
+      week.sessions.push(session);
+      const day = week.days.get(session.day);
+      if (!day) week.days.set(session.day, { day: session.day, status: session.status, date: session.date });
+      else if (!day.date && session.date) day.date = session.date;
+    }
+    const checkins = new Map((log.checkins || []).map(entry => [entry.week, entry]));
+    return Array.from(months.values()).sort((a, b) => a.month - b.month).map(month => {
+      const weeks = Array.from(month.weeks.values()).sort((a, b) => a.week - b.week).map(week => {
+        const days = Array.from(week.days.values()).sort((a, b) => a.day - b.day);
+        const dated = days.map(day => day.date).filter(Boolean).sort();
+        const monday = dated.length ? mondayOf(dated[0]) : null;
+        week.sessions.sort((a, b) => a.day - b.day || (a.mode === b.mode ? 0 : a.mode === 'gimnasio' ? -1 : 1));
+        return { ...week, days, monday, sunday: monday && plusDays(monday, 6), checkin: monday ? checkins.get(monday) || null : null, count: tally(days) };
+      });
+      const firstDay = weeks.find(week => week.monday)?.monday;
+      const lastDay = [...weeks].reverse().find(week => week.sunday)?.sunday;
+      return { ...month, weeks, from: firstDay || null, to: lastDay || null, count: tally(weeks.flatMap(week => week.days)) };
+    });
+  }
+
+  function dayChip(day) {
+    const chip = logNode('span', 'pilot-hist-chip', 'D' + day.day);
+    chip.dataset.status = day.status;
+    chip.title = 'Día ' + day.day + ': ' + (dayStatusText[day.status] || day.status) + (day.date ? ' · ' + longDate(day.date) : '');
+    return chip;
+  }
+
+  function historyBar(count) {
+    const bar = logNode('span', 'pilot-hist-bar');
+    bar.setAttribute('aria-hidden', 'true');
+    const fill = logNode('span');
+    fill.style.width = (percent(count) ?? 0) + '%';
+    bar.append(fill);
+    return bar;
+  }
+
+  function weekBlock(week, open) {
+    const details = logNode('details', 'pilot-hist-week');
+    details.open = open;
+    details.dataset.week = String(week.global);
+    const summary = logNode('summary', 'pilot-hist-week-head');
+    const title = logNode('span', 'pilot-hist-week-title');
+    title.append(logNode('strong', '', 'Semana ' + week.week), logNode('small', '', week.monday ? rangeText(week.monday, week.sunday) : 'Sin fecha'));
+    const chips = logNode('span', 'pilot-hist-chips');
+    chips.append(...week.days.map(dayChip));
+    const count = logNode('span', 'pilot-hist-count', tallyText(week.count));
+    if (week.count.due && week.count.done === week.count.due) count.dataset.level = 'ok';
+    else if (week.count.due && !week.count.done) count.dataset.level = 'alert';
+    summary.append(title, chips, count);
+    if (week.checkin) {
+      const feel = logNode('span', 'pilot-hist-feel', week.checkin.score === null ? 'Encuesta: comentario'
+        : 'Se siente ' + checkinWord(week.checkin.score).toLowerCase() + ' · ' + scoreText(week.checkin.score) + '/5');
+      feel.dataset.level = week.checkin.score === null ? '' : week.checkin.score < 2.5 ? 'alert' : week.checkin.score >= 3.5 ? 'ok' : '';
+      summary.append(feel);
+    }
+    details.append(summary);
+    const body = logNode('div', 'pilot-hist-week-body');
+    if (week.checkin) {
+      const lows = week.checkin.low?.length ? ' Bajo: ' + week.checkin.low.join(', ').toLowerCase() + '.' : '';
+      const note = logNode('p', 'pilot-hist-checkin', 'Encuesta de la semana: ' +
+        (week.checkin.score === null ? 'sin puntaje.' : checkinWord(week.checkin.score).toLowerCase() + ' (' + scoreText(week.checkin.score) + ' de 5).') + lows);
+      if (week.checkin.comment) note.append(logNode('q', '', week.checkin.comment));
+      body.append(note);
+    }
+    const list = logNode('ol', 'pilot-log-list');
+    list.append(...week.sessions.map(session => logSessionItem(session, false)));
+    const logged = new Set(week.sessions.map(session => session.day));
+    for (const day of week.days.filter(item => !logged.has(item.day))) {
+      const item = logNode('li', 'pilot-log-session pilot-hist-pending');
+      item.dataset.status = day.status;
+      item.append(logNode('span', '', 'Día ' + day.day + (day.date ? ' · ' + longDate(day.date) : '') + ' — ' + (dayStatusText[day.status] || '')));
+      list.append(item);
+    }
+    body.append(list);
+    details.append(body);
+    return details;
+  }
+
+  function monthBlock(month, openWeek) {
+    const details = logNode('details', 'pilot-hist-month');
+    details.dataset.month = String(month.month);
+    details.open = month.weeks.some(week => week.global === openWeek);
+    const summary = logNode('summary', 'pilot-hist-month-head');
+    const title = logNode('span', 'pilot-hist-month-title');
+    title.append(logNode('strong', '', 'Mes ' + month.inQuarter),
+      logNode('small', '', 'Trimestre ' + month.quarter + (month.from ? ' · ' + rangeText(month.from, month.to) : '')));
+    const weeks = logNode('span', 'pilot-hist-mini');
+    weeks.setAttribute('aria-hidden', 'true');
+    for (let number = 1; number <= 4; number++) {
+      const week = month.weeks.find(item => item.week === number);
+      const mark = logNode('span', '', 'S' + number);
+      mark.dataset.status = week ? (week.count.due ? (week.count.done === week.count.due ? 'complete' : week.count.done || week.count.partial ? 'partial' : 'missed') : 'planned') : 'empty';
+      weeks.append(mark);
+    }
+    const score = logNode('span', 'pilot-hist-score');
+    const value = percent(month.count);
+    score.append(logNode('strong', '', value === null ? '—' : value + ' %'), logNode('small', '', tallyText(month.count)), historyBar(month.count));
+    summary.append(title, weeks, score);
+    const body = logNode('div', 'pilot-hist-month-body');
+    const tools = logNode('div', 'pilot-hist-tools');
+    const pdf = logNode('button', 'pilot-secondary pilot-hist-pdf', 'PDF del mes ' + month.inQuarter);
+    pdf.type = 'button';
+    pdf.dataset.month = String(month.month);
+    tools.append(pdf);
+    body.append(tools, ...month.weeks.map(week => weekBlock(week, week.global === openWeek)));
+    details.append(summary, body);
+    return details;
+  }
+
+  // Semana que se abre sola: la actual o, si no, la última con algo registrado.
+  function defaultWeek(log) {
+    const current = log.summary?.currentWeek;
+    if (current && logGroups.some(month => month.weeks.some(week => week.global === current))) return current;
+    const logged = logGroups.flatMap(month => month.weeks).filter(week => week.sessions.some(session => session.status !== 'missed'));
+    return logged.at(-1)?.global ?? logGroups.at(-1)?.weeks.at(-1)?.global ?? null;
+  }
+
+  function renderHistory() {
+    const quarters = [...new Set(logGroups.map(month => month.quarter))];
+    logQuarters.hidden = quarters.length < 2;
+    logQuarters.replaceChildren(...quarters.map(quarter => {
+      const button = logNode('button', 'pilot-hist-quarter', 'Trimestre ' + quarter);
+      button.type = 'button';
+      button.dataset.quarter = String(quarter);
+      button.setAttribute('aria-pressed', String(quarter === logQuarter));
+      return button;
+    }));
+    const openWeek = defaultWeek(logData);
+    logMonths.replaceChildren(...logGroups.filter(month => month.quarter === logQuarter).map(month => monthBlock(month, openWeek)));
+  }
+
+  logQuarters.addEventListener('click', event => {
+    const button = event.target.closest('.pilot-hist-quarter');
+    if (!button) return;
+    logQuarter = Number(button.dataset.quarter);
+    renderHistory();
+  });
+  logMonths.addEventListener('click', event => {
+    const button = event.target.closest('.pilot-hist-pdf');
+    if (button) printLog(Number(button.dataset.month));
+  });
+
+  /* ── PDF: informe ordenado por mes y semana; el navegador lo guarda como PDF ── */
+  function printSetText(values, scale) {
+    return setParts(values, scale).join(' · ');
+  }
+  function printSession(session) {
+    const block = logNode('section', 'print-session');
+    const place = ['Día ' + session.day, session.date ? longDate(session.date) : 'Sin fecha'];
+    if (session.title) place.push(session.title);
+    if (session.mode === 'casa') place.push('Casa');
+    const head = logNode('h4', '', place.join(' · '));
+    head.append(logNode('span', 'print-badge', logStatusText[session.status] || ''));
+    block.append(head);
+    const meta = [];
+    if (session.effort) meta.push('RPE de la sesión ' + session.effort);
+    if (session.sleep) meta.push('Sueño ' + sleepText(session.sleep));
+    if (session.cardio?.length) meta.push('Cardio: ' + session.cardio.map(item => [item.type, item.minutes ? item.minutes + ' min' : ''].filter(Boolean).join(' ')).join(', '));
+    if (meta.length) block.append(logNode('p', 'print-meta', meta.join(' · ')));
+    if (session.comment) block.append(logNode('p', 'print-comment', 'Comentario: «' + session.comment + '»'));
+    if (!session.exercises.length) return block;
+    const table = logNode('table', 'print-table');
+    const headRow = logNode('tr');
+    for (const label of ['Ejercicio', 'Serie', 'Objetivo', 'Hizo', '']) headRow.append(logNode('th', '', label));
+    const thead = logNode('thead');
+    thead.append(headRow);
+    const tbody = logNode('tbody');
+    for (const exercise of session.exercises) {
+      const sets = exercise.sets.length ? exercise.sets : [null];
+      sets.forEach((set, index) => {
+        const row = logNode('tr', index === 0 ? 'print-first' : '');
+        if (index === 0) {
+          const name = logNode('td', 'print-ex', exercise.name);
+          name.rowSpan = sets.length;
+          if (exercise.change) name.append(logNode('small', '', 'En vez de ' + exercise.change.from));
+          if (exercise.note) name.append(logNode('small', '', 'Nota: ' + exercise.note));
+          row.append(name);
+        }
+        row.append(logNode('td', '', set ? String(index + 1) + (set.type ? ' ' + set.type : '') : '—'),
+          logNode('td', '', set ? printSetText(set.target, exercise.scale) || '—' : '—'),
+          logNode('td', set?.below ? 'print-below' : '', set ? printSetText(set.actual, exercise.scale) || (set.done ? 'Hecha' : 'Sin anotar') : 'Sin series'),
+          logNode('td', 'print-done', set?.done ? '✓' : ''));
+        tbody.append(row);
+      });
+    }
+    table.append(thead, tbody);
+    block.append(table);
+    return block;
+  }
+
+  function printReport(months, period) {
+    const report = logNode('article', 'print-report');
+    const head = logNode('header', 'print-head');
+    head.append(logNode('p', 'print-brand', 'StrengthLab · Registro de entrenamientos'),
+      logNode('h1', '', clientName(logClient)), logNode('p', 'print-period', period + ' · Generado el ' + longDate(logData.today).toLowerCase()));
+    const all = tally(months.flatMap(month => month.weeks.flatMap(week => week.days)));
+    const stats = logNode('p', 'print-stats', tallyText(all) + (percent(all) === null ? '' : ' (' + percent(all) + ' %)') + ' · ' +
+      months.reduce((total, month) => total + month.weeks.reduce((sum, week) => sum + week.sessions.filter(s => s.status !== 'missed').length, 0), 0) + ' entrenamientos registrados');
+    head.append(stats);
+    report.append(head);
+    for (const month of months) {
+      const section = logNode('section', 'print-month');
+      const value = percent(month.count);
+      section.append(logNode('h2', '', 'Mes ' + month.inQuarter + ' · Trimestre ' + month.quarter +
+        (month.from ? ' · ' + rangeText(month.from, month.to) : '') + ' — ' + tallyText(month.count) + (value === null ? '' : ' (' + value + ' %)')));
+      for (const week of month.weeks) {
+        const block = logNode('section', 'print-week');
+        block.append(logNode('h3', '', 'Semana ' + week.week + (week.monday ? ' · ' + rangeText(week.monday, week.sunday) : '') + ' — ' + tallyText(week.count)));
+        if (week.checkin) {
+          block.append(logNode('p', 'print-meta', 'Encuesta: ' + (week.checkin.score === null ? 'sin puntaje' : checkinWord(week.checkin.score).toLowerCase() + ' (' + scoreText(week.checkin.score) + ' de 5)') +
+            (week.checkin.low?.length ? ' · Bajo: ' + week.checkin.low.join(', ').toLowerCase() : '') + (week.checkin.comment ? ' · «' + week.checkin.comment + '»' : '')));
+        }
+        const logged = new Set(week.sessions.map(session => session.day));
+        const pending = week.days.filter(day => !logged.has(day.day));
+        if (pending.length) block.append(logNode('p', 'print-meta', pending.map(day => 'Día ' + day.day + ': ' + (dayStatusText[day.status] || '').toLowerCase()).join(' · ')));
+        block.append(...week.sessions.filter(session => session.status !== 'missed').map(printSession));
+        section.append(block);
+      }
+      report.append(section);
+    }
+    return report;
+  }
+
+  function printLog(month) {
+    if (!logData || !logClient) return;
+    const months = month ? logGroups.filter(item => item.month === month) : logGroups;
+    if (!months.length) return;
+    const period = month ? 'Mes ' + months[0].inQuarter + ' del trimestre ' + months[0].quarter
+      : 'Historial completo' + (months[0].from ? ' · desde ' + longDate(months[0].from).toLowerCase() : '');
+    let host = document.getElementById('pilot-print');
+    if (!host) {
+      host = document.createElement('div');
+      host.id = 'pilot-print';
+      document.body.append(host);
+    }
+    host.replaceChildren(printReport(months, period));
+    const title = document.title;
+    const slug = searchText(clientName(logClient)).replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'cliente';
+    // El nombre del PDF sale del título de la página.
+    document.title = 'registros-' + slug + (month ? '-mes-' + months[0].inQuarter + '-t' + months[0].quarter : '') + '-' + logData.today;
+    document.documentElement.classList.add('pilot-printing');
+    const done = () => {
+      window.removeEventListener('afterprint', done);
+      document.documentElement.classList.remove('pilot-printing');
+      document.title = title;
+      host.replaceChildren();
+    };
+    window.addEventListener('afterprint', done);
+    logStatus.textContent = 'En la ventana de impresión elige «Guardar como PDF».';
+    window.print();
+  }
+  logPdf.addEventListener('click', () => printLog(null));
 
   async function loadLog() {
     const ticket = ++logTicket;
     logData = undefined;
-    logShown = 0;
-    logList.replaceChildren();
+    logGroups = [];
+    logMonths.replaceChildren();
+    logQuarters.hidden = true;
+    logPdf.disabled = true;
     logSummary.hidden = true;
     logAlert.hidden = true;
     logCheckins.hidden = true;
@@ -4246,9 +4558,13 @@
       rememberActivity(logClient.id, log);
       renderLogSummary(log);
       renderLogCheckins(log.checkins);
-      logSessions.hidden = !log.sessions.length;
+      logGroups = groupLog(log);
+      const openWeek = defaultWeek(log);
+      logQuarter = openWeek ? Math.ceil(openWeek / 12) : logGroups[0]?.quarter || 1;
+      logSessions.hidden = !logGroups.length;
       logExport.disabled = !log.sessions.some(session => session.status !== 'missed');
-      showMoreSessions();
+      logPdf.disabled = !logGroups.length;
+      renderHistory();
     } catch (error) {
       if (ticket !== logTicket) return;
       if (isSessionChange(error)) lockAndReload();
@@ -4650,14 +4966,6 @@
     const count = logData.sessions.filter(session => session.status !== 'missed').length;
     logStatus.textContent = 'Descargaste ' + count + (count === 1 ? ' entrenamiento' : ' entrenamientos') +
       (logData.more ? ', los más recientes.' : '.');
-  });
-  logMore.addEventListener('click', () => {
-    const next = logShown;
-    showMoreSessions();
-    // El foco pasa al primer día nuevo que se puede abrir; si no hay, vuelve al título.
-    const opened = Array.from(logList.children).slice(next).map(item => item.querySelector('summary')).find(Boolean);
-    if (opened) opened.focus();
-    else if (logMore.hidden) logHeading.focus();
   });
 
   const emptyRoutineRow = () => routineRow({name:'', sets:3, reps:'', weight:'', rpe:'', rest:'', note:'', tipo:'', rir:''});
