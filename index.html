@@ -40,7 +40,8 @@
 <script src="assets/progress-overview.js?v=dinamica-1"></script>
 <script src="assets/effort.js?v=escala-2"></script>
 <script src="assets/set-keypad.js?v=teclado-1"></script>
-<script src="assets/engagement.js?v=adherencia-1"></script>
+<script src="assets/cardio.js?v=cardio-1"></script>
+<script src="assets/engagement.js?v=cardio-1"></script>
 <link rel="stylesheet" href="assets/set-keypad.css?v=teclado-1">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
@@ -3014,8 +3015,8 @@ body.light-mode .home-primary { background:#856329; color:#fff; }
 body.light-mode #journeyPercent {color:#765823;}
 @media(prefers-reduced-motion:reduce) {#journeyFill {transition:none;}}
 </style>
-<link rel="stylesheet" href="assets/app-enhancements.css?v=iphone-1">
-<link rel="stylesheet" href="pilot/browser.css?v=iphone-1">
+<link rel="stylesheet" href="assets/app-enhancements.css?v=cardio-1">
+<link rel="stylesheet" href="pilot/browser.css?v=cardio-1">
 <style>
 .home .home-nutrition {margin-top:18px;}
 .home .home-nutrition .home-card-heading {margin-bottom:10px;}
@@ -3045,7 +3046,7 @@ nav.tabs button:focus-visible {outline:2px solid var(--gold);outline-offset:-3px
 <link rel="stylesheet" href="assets/menu.css?v=dinamica-1">
 <link rel="stylesheet" href="assets/effort.css?v=escala-2">
 <link rel="stylesheet" href="assets/engagement.css?v=adherencia-1">
-<link rel="stylesheet" href="assets/registro.css?v=encuesta-1">
+<link rel="stylesheet" href="assets/registro.css?v=cardio-1">
 <link rel="stylesheet" href="assets/exercise-detail.css?v=video-1">
 <link rel="stylesheet" href="assets/tecnica-plus.css?v=tecnica-2">
 </head>
@@ -3952,7 +3953,7 @@ nav.tabs button:focus-visible {outline:2px solid var(--gold);outline-offset:-3px
 <script src="assets/registro-dia.js?v=dias-2"></script>
 <script src="pilot/rutina-excel.js?v=correcciones-1"></script>
 <script src="pilot/rutina-doc.js?v=documento-1"></script>
-<script src="pilot/browser.js?v=iphone-1"></script>
+<script src="pilot/browser.js?v=cardio-1"></script>
 <script>
   /* ── MODAL IMAGEN EJERCICIO ── */
   window.openExImg = function(imgUrl, nombre, musculo) {
@@ -4277,7 +4278,7 @@ nav.tabs button:focus-visible {outline:2px solid var(--gold);outline-offset:-3px
   }
   // Una serie sin nada anotado ni marcada como hecha.
   function blankSet(s) {
-    return !s.done && ['peso', 'reps', 'rpeReal'].every(function(key) { return !String(s[key] || '').trim(); });
+    return !s.done && ['peso', 'reps', 'rpeReal', 'km', 'intensidad'].every(function(key) { return !String(s[key] || '').trim(); });
   }
   // Sugerencia en gris para una casilla vacía; el ✓ la confirma. '' si no hay ninguna.
   // kg: lo que usó en la serie anterior de hoy, la carga que pautó el coach o la de la vez anterior.
@@ -5933,7 +5934,30 @@ nav.tabs button:focus-visible {outline:2px solid var(--gold);outline-offset:-3px
     return getExerciseReplacements(swapOriginal(ex)).filter(function(name) { return exerciseCatalogKey(name) !== current; });
   }
   function exerciseHasEntries(ex) {
-    return (ex.series || []).some(function(serie) { return serie && (serie.done || serie.peso || serie.reps || serie.rpeReal); });
+    return (ex.series || []).some(function(serie) { return serie && (serie.done || serie.peso || serie.reps || serie.rpeReal || serie.km || serie.intensidad); });
+  }
+  // Cardio de un bloque: se registra por tiempo (assets/cardio.js), no por series, kg y repeticiones.
+  function cardioTimed(ex) {
+    var entry = ex ? findExercise(ex.nombre || '') : null;
+    return SLABCardio.timedPlan(ex, entry && entry.musculo);
+  }
+  function cardioKind(ex) {
+    var entry = findExercise(ex.nombre || '');
+    return SLABCardio.kind(ex.nombre, ex.coachTipo || (entry && entry.musculo));
+  }
+  // Minutos de cardio terminados en la semana: los de la rutina y los que añadió por su cuenta.
+  function weekCardioMinutes(m, w) {
+    var total = 0;
+    for (var d = 1; d <= 5; d++) {
+      (STATE.data[dayKey(m, w, d)] || []).forEach(function(ex) {
+        if (!cardioTimed(ex)) return;
+        var set = ex.series[0];
+        if (set.done || ex.hecho) total += SLABCardio.amount(set.reps) || 0;
+      });
+      var session = STATE.data[sessionKey(m, w, d)];
+      ((session && session.cardio) || []).forEach(function(item) { total += SLABCardio.amount(item && item.minutos) || 0; });
+    }
+    return Math.round(total);
   }
   // La variante conserva lo que pautó el coach (series, repeticiones, esfuerzo y tipo);
   // el peso no se traslada porque cada ejercicio tiene su propia carga.
@@ -6063,9 +6087,11 @@ nav.tabs button:focus-visible {outline:2px solid var(--gold);outline-offset:-3px
     var change = ex.cambioVariante && ex.cambioVariante.anterior ? ex.cambioVariante : null;
     if (change) chip('cambiar', 'En lugar de ' + change.anterior, function() { openExerciseSwap(ex); }, 'Cambio: en lugar de ' + change.anterior + '. Toca para elegir otra o volver.');
     else if (!ex.hecho && swapOptions(ex).length) chip('cambiar', 'Cambiar', function() { openExerciseSwap(ex); }, 'Cambiar ' + name + ' por una alternativa');
-    var rest = chip('descanso', 'Descanso ' + SLABRegistro.clock(restSecondsFor(ex)), function() { focusRestBar(ex); },
-      'Descanso de ' + name + ': ' + SLABRegistro.clock(restSecondsFor(ex)) + '. Toca para ajustarlo arriba.');
-    rest.dataset.restKey = replacementKey(name);
+    if (!cardioTimed(ex)) {
+      var rest = chip('descanso', 'Descanso ' + SLABRegistro.clock(restSecondsFor(ex)), function() { focusRestBar(ex); },
+        'Descanso de ' + name + ': ' + SLABRegistro.clock(restSecondsFor(ex)) + '. Toca para ajustarlo arriba.');
+      rest.dataset.restKey = replacementKey(name);
+    }
     chip('nota', (ex.nota || '').trim() ? 'Nota ✓' : 'Nota', function() { if (card._hooks) card._hooks.note(); }, 'Nota del ejercicio');
   }
 
@@ -6085,8 +6111,10 @@ nav.tabs button:focus-visible {outline:2px solid var(--gold);outline-offset:-3px
     named.forEach(function(ex) {
       var series = sessionWorkSeries(ex);
       if (ex.hecho) done++;
-      doneSets += series.done;
-      totalSets += series.total;
+      if (!cardioTimed(ex)) {
+        doneSets += series.done;
+        totalSets += series.total;
+      }
       progress += ex.hecho ? 1 : series.total ? series.done / series.total : 0;
     });
     var next = arr.findIndex(function(ex) { return (ex.nombre || '').trim() && !ex.hecho; });
@@ -6447,6 +6475,15 @@ nav.tabs button:focus-visible {outline:2px solid var(--gold);outline-offset:-3px
   // Si las metas cambian de una serie a otra, cada serie las muestra en su fila «Objetivo».
   function coachBriefFacts(ex) {
     var facts = [];
+    if (cardioTimed(ex)) {
+      var block = ex.series[0];
+      if (!ex.assigned && !block.assigned) return facts;
+      facts.push('Cardio');
+      if (block.targetReps) facts.push(SLABCardio.minutesText(SLABCardio.minutes(block.targetReps)));
+      if (ex.coachIntensidad) facts.push(ex.coachIntensidad);
+      if (block.rpe) facts.push((ex.coachEffort === 'rir' ? 'RIR ' : 'RPE ') + block.rpe);
+      return facts;
+    }
     if (ex.coachTipo) facts.push(ex.coachTipo);
     var assigned = (ex.series || []).filter(function(s) { return s.targetReps; });
     var reps = assigned.map(function(s) { return s.targetReps; });
@@ -6485,7 +6522,7 @@ nav.tabs button:focus-visible {outline:2px solid var(--gold);outline-offset:-3px
     var copy = JSON.parse(JSON.stringify(migrateExercise(ex)));
     copy.hecho = false; copy.nota = '';
     copy.series = (copy.series && copy.series.length ? copy.series : [emptySerie()]).map(function(s) {
-      s.done = false; s.rpeReal = ''; return s;
+      s.done = false; s.rpeReal = ''; delete s.km; delete s.intensidad; return s;
     });
     return copy;
   }
@@ -6688,7 +6725,7 @@ nav.tabs button:focus-visible {outline:2px solid var(--gold);outline-offset:-3px
         // Lo que pautó el coach (kg, reps y esfuerzo), justo encima de lo que anota el cliente.
         var aims = [];
         if (serie.targetPeso) aims.push(String(serie.targetPeso).replace('.', ',') + ' kg');
-        if (serie.targetReps) aims.push(/^\d/.test(String(serie.targetReps)) ? String(serie.targetReps).replace(/\/lado$/, '') + ' reps' + (/\/lado$/.test(serie.targetReps) ? ' por lado' : '') : String(serie.targetReps));
+        if (serie.targetReps) aims.push(/^[\d\s–-]+(?:\/lado)?$/.test(String(serie.targetReps)) ? String(serie.targetReps).replace(/\/lado$/, '') + ' reps' + (/\/lado$/.test(serie.targetReps) ? ' por lado' : '') : String(serie.targetReps));
         if (aimEffort) aims.push(realScale + ' ' + aimEffort);
         // Con el objetivo a la vista, las casillas quedan vacías: se nota qué falta anotar.
         var showsAim = !!(serie.assigned && aims.length);
@@ -7016,8 +7053,141 @@ nav.tabs button:focus-visible {outline:2px solid var(--gold);outline-offset:-3px
         return row;
       }
 
+      // Cardio: tiempo, intensidad y distancia, con lo que rindió (kcal, velocidad o ritmo).
+      function buildCardioRow(serie) {
+        var kind = cardioKind(ex);
+        var goal = SLABCardio.minutes(serie.targetReps);
+        var before = (getPrevSeriesData(ex.nombre).filter(function(set) { return SLABCardio.amount(set.reps); }) || [])[0] || null;
+        var hint = goal ? String(goal.low) : before ? String(SLABCardio.amount(before.reps)) : '';
+        var row = document.createElement('div');
+        row.className = 'lg-cardio';
+        row.setAttribute('role', 'group');
+        row.setAttribute('aria-label', 'Cardio: tiempo, intensidad y distancia');
+        function el(tag, className, text) {
+          var node = document.createElement(tag);
+          if (className) node.className = className;
+          if (text !== undefined) node.textContent = text;
+          return node;
+        }
+
+        var time = el('div', 'lg-cardio-time');
+        var minus = el('button', 'lg-cardio-step', '−'); minus.type = 'button'; minus.setAttribute('aria-label', 'Quitar 5 minutos');
+        var plus = el('button', 'lg-cardio-step', '+'); plus.type = 'button'; plus.setAttribute('aria-label', 'Sumar 5 minutos');
+        var field = el('label', 'lg-cardio-minutes');
+        var minutes = el('input');
+        minutes.type = 'text'; minutes.inputMode = 'numeric'; minutes.maxLength = 3; minutes.autocomplete = 'off';
+        minutes.value = serie.reps || ''; minutes.placeholder = hint || '0';
+        minutes.setAttribute('aria-label', 'Minutos que hiciste');
+        if (goal) minutes.setAttribute('aria-description', 'Objetivo: ' + SLABCardio.minutesText(goal));
+        field.append(minutes, el('span', '', 'min'));
+        time.append(minus, field, plus);
+        row.appendChild(time);
+
+        var levels = el('div', 'lg-cardio-levels');
+        levels.setAttribute('role', 'group'); levels.setAttribute('aria-label', 'Intensidad');
+        SLABCardio.intensities.forEach(function(level) {
+          var button = el('button', 'lg-cardio-level', level);
+          button.type = 'button'; button.dataset.level = level;
+          button.onclick = function() {
+            serie.intensidad = serie.intensidad === level ? '' : level;
+            scheduleSave(); paint();
+          };
+          levels.appendChild(button);
+        });
+        var feel = el('p', 'lg-cardio-feel');
+        row.append(levels, feel);
+
+        if (kind && kind.pace) {
+          var distance = el('label', 'lg-cardio-km');
+          var km = el('input');
+          km.type = 'text'; km.inputMode = 'decimal'; km.maxLength = 6; km.autocomplete = 'off';
+          km.placeholder = '—'; km.value = String(serie.km || '').replace('.', ',');
+          km.setAttribute('aria-label', 'Distancia en kilómetros (opcional)');
+          km.oninput = function() {
+            var clean = cleanSetValue(this.value, true);
+            if (clean !== this.value) this.value = clean;
+            serie.km = clean; scheduleSave(); paint();
+          };
+          km.onchange = function() { serie.km = tidySetValue(this.value, true); this.value = serie.km.replace('.', ','); scheduleSave(); paint(); };
+          var kmLabel = el('span', '', 'Distancia'); kmLabel.appendChild(el('small', '', ' · opcional'));
+          distance.append(kmLabel, km, el('span', 'lg-cardio-unit', 'km'));
+          row.appendChild(distance);
+        }
+
+        var stats = el('dl', 'lg-cardio-stats');
+        row.appendChild(stats);
+        if (before) {
+          row.appendChild(el('p', 'lg-cardio-last', 'La vez anterior: ' +
+            SLABCardio.summary(kind, {minutes: SLABCardio.amount(before.reps), km: SLABCardio.amount(before.km), intensity: before.intensidad})));
+        }
+        var done = el('button', 'lg-cardio-done'); done.type = 'button';
+        row.appendChild(done);
+
+        function paint() {
+          var spent = SLABCardio.amount(serie.reps) || Number(hint) || 0;
+          var level = serie.intensidad || ex.coachIntensidad || '';
+          Array.prototype.forEach.call(levels.children, function(button) {
+            button.setAttribute('aria-pressed', String(button.dataset.level === serie.intensidad));
+            button.classList.toggle('is-aim', !serie.intensidad && button.dataset.level === ex.coachIntensidad);
+          });
+          feel.textContent = level ? level + ': ' + SLABCardio.guide[level].charAt(0).toLowerCase() + SLABCardio.guide[level].slice(1) : '¿Qué tan intenso fue?';
+          var tiles = [];
+          var burned = SLABCardio.kcal(kind, level, spent, STATE.pesoCorporal);
+          if (burned) tiles.push(['Calorías aprox.', '≈ ' + burned + ' kcal', 'para ' + String(STATE.pesoCorporal).replace('.', ',') + ' kg']);
+          var speed = SLABCardio.pace(kind, spent, serie.km);
+          if (speed) tiles.push([kind.pace === 'speed' ? 'Velocidad' : 'Ritmo', speed, 'promedio']);
+          tiles.push(['Esta semana', weekCardioMinutes(STATE.month, STATE.week) + ' min', 'de cardio hecho']);
+          stats.replaceChildren.apply(stats, tiles.map(function(tile) {
+            var box = el('div'); box.append(el('dt', '', tile[0]), el('dd', '', tile[1]), el('small', '', tile[2])); return box;
+          }));
+          row.classList.toggle('is-done', !!serie.done);
+          done.textContent = serie.done ? '✓ Cardio hecho' : spent ? 'Terminar · ' + spent + ' min' : 'Anota los minutos';
+          done.setAttribute('aria-pressed', String(!!serie.done));
+        }
+        function setMinutes(value) {
+          serie.reps = value; minutes.value = value;
+          scheduleSave(); paint();
+        }
+        function step(direction) {
+          var now = SLABCardio.amount(serie.reps) || Number(hint) || 0;
+          var next = direction > 0 ? Math.floor(now / 5) * 5 + 5 : Math.ceil(now / 5) * 5 - 5;
+          setMinutes(String(Math.min(600, Math.max(1, next))));
+        }
+        minus.onclick = function() { step(-1); };
+        plus.onclick = function() { step(1); };
+        minutes.onfocus = function() { this.select(); };
+        minutes.oninput = function() { setMinutes(cleanSetValue(this.value, false).replace(/^0+/, '')); };
+        done.onclick = function() {
+          var wasAllDone = workSetsDone(ex);
+          if (!serie.done) {
+            // Igual que en las series: el ✓ confirma lo sugerido en gris.
+            if (!SLABCardio.amount(serie.reps)) {
+              if (!hint) { showToast('Anota cuántos minutos hiciste', 'warn', 3000); minutes.focus(); return; }
+              serie.reps = hint; minutes.value = hint;
+            }
+            if (!serie.intensidad && ex.coachIntensidad) serie.intensidad = ex.coachIntensidad;
+          }
+          serie.done = !serie.done;
+          if (serie.done && typeof SLABEngage !== 'undefined') SLABEngage.trained();
+          if (serie.done && navigator.vibrate) navigator.vibrate(25);
+          scheduleSave();
+          syncAutoDone(wasAllDone);
+          paint();
+          updateSessionJourney();
+          if (serie.done) {
+            offerWorkoutNotice();
+            if (dayComplete(STATE.month, STATE.week, STATE.day)) stopRestTimer();
+          }
+        };
+        paint();
+        return row;
+      }
+
       function rebuildSeriesRows(refreshJourney) {
         if (refreshJourney) updateSessionJourney();
+        var timed = cardioTimed(ex);
+        tableHead.hidden = addSetBtn.hidden = timed;
+        if (timed) { seriesContainer.replaceChildren(buildCardioRow(ex.series[0])); return; }
         scaleHead.textContent = ex.rirMode ? 'RIR' : 'RPE';
         seriesContainer.replaceChildren();
         ex.series.forEach(function(serie, sIdx) {
@@ -7210,6 +7380,10 @@ nav.tabs button:focus-visible {outline:2px solid var(--gold);outline-offset:-3px
     var totalKcal = 0;
     arr.forEach(function(ex) {
       if (!ex.nombre || !ex.nombre.trim()) return;
+      if (cardioTimed(ex)) {
+        totalKcal += SLABCardio.kcal(cardioKind(ex), ex.series[0].intensidad || ex.coachIntensidad, ex.series[0].reps, pc) || 0;
+        return;
+      }
       var sets = (ex.series && ex.series.length) || 3;
       var met = getMET(ex.nombre);
       var tiempoMin = sets * (KCAL_TIEMPO_SET_MIN + KCAL_DESCANSO_MIN);
@@ -7488,9 +7662,10 @@ nav.tabs button:focus-visible {outline:2px solid var(--gold);outline-offset:-3px
     var exRows = arr.filter(function(e) { return e.nombre.trim() !== '' && e.hecho; });
     var sess = STATE.data[sessionKey(m, w, d)];
 
-    var totalSets = 0, totalVol = 0, exWithPeso = 0;
+    var totalSets = 0, totalVol = 0, exWithPeso = 0, cardioMinutes = 0;
     exRows.forEach(function(ex) {
       var series = ex.series || [];
+      if (cardioTimed(ex)) { cardioMinutes += SLABCardio.amount(series[0].reps) || 0; return; }
       totalSets += series.length;
       series.forEach(function(s) {
         var peso = parseFloat(String(s.peso||'').replace(',','.')) || 0;
@@ -7518,10 +7693,14 @@ nav.tabs button:focus-visible {outline:2px solid var(--gold);outline-offset:-3px
     statsEl.appendChild(statCard(totalSets || '—', 'Series'));
     statsEl.appendChild(statCard(totalVol > 0 ? (Math.round(totalVol/10)*10).toLocaleString('es') + ' kg' : '—', 'Volumen'));
 
+    if (cardioMinutes) {
+      statsEl.style.gridTemplateColumns = '1fr 1fr 1fr 1fr';
+      statsEl.appendChild(statCard(cardioMinutes + ' min', 'Cardio'));
+    }
     // Kcal estimadas
     var kcalEst = estimarKcalSesion(exRows, STATE.pesoCorporal);
     if (kcalEst > 0) {
-      statsEl.style.gridTemplateColumns = '1fr 1fr 1fr 1fr';
+      statsEl.style.gridTemplateColumns = 'repeat(' + (statsEl.children.length + 1) + ', 1fr)';
       statsEl.appendChild(statCard('~' + kcalEst, 'kcal est.'));
     }
     // Sueño
@@ -7543,6 +7722,11 @@ nav.tabs button:focus-visible {outline:2px solid var(--gold);outline-offset:-3px
         var detail = document.createElement('div'); detail.className = 'sc-ex-detail';
         var parts = [];
         var series = ex.series || [];
+        if (cardioTimed(ex)) {
+          detail.textContent = SLABCardio.summary(cardioKind(ex), {minutes: SLABCardio.amount(series[0].reps), km: SLABCardio.amount(series[0].km), intensity: series[0].intensidad});
+          row.appendChild(name); row.appendChild(detail); exListEl.appendChild(row);
+          return;
+        }
         if (series.length) parts.push(series.length + (series.length===1?' serie':' series'));
         var bestPeso = series.reduce(function(m,s){ var p=parseFloat(String(s.peso||'').replace(',','.'))||0; return p>m?p:m; }, 0);
         if (bestPeso) parts.push(bestPeso + ' kg');
@@ -7670,7 +7854,7 @@ nav.tabs button:focus-visible {outline:2px solid var(--gold);outline-offset:-3px
       for (var d = 1; d <= 5; d++) {
         var arr = STATE.data[dayKey(month, w, d)] || [];
         arr.forEach(function(ex) {
-          if (ex.nombre.trim()) totalSets += (ex.series || []).filter(function(serie){return !serie.warmup && (serie.done || ex.hecho);}).length;
+          if (ex.nombre.trim() && !cardioTimed(ex)) totalSets += (ex.series || []).filter(function(serie){return !serie.warmup && (serie.done || ex.hecho);}).length;
         });
       }
       data.push(totalSets);
@@ -7939,7 +8123,7 @@ nav.tabs button:focus-visible {outline:2px solid var(--gold);outline-offset:-3px
         if (complete || i < current) sessionsDue++;
         named.forEach(function(ex) {
           var best = 0;
-          (ex.series || []).forEach(function(set) {
+          (cardioTimed(ex) ? [] : ex.series || []).forEach(function(set) {
             if (!set || !set.done || set.warmup) return;
             setsDone++;
             var kg = parseFloat(String(set.peso || '').replace(',', '.'));
@@ -8176,13 +8360,14 @@ nav.tabs button:focus-visible {outline:2px solid var(--gold);outline-offset:-3px
             c1.textContent = ex.nombre;
             var c2 = document.createElement('td'); c2.className = 'dim';
             var exSeries = ex.series || [];
-            c2.textContent = exSeries.length + ' serie' + (exSeries.length!==1?'s':'');
+            var cardioRow = cardioTimed(ex);
+            c2.textContent = cardioRow ? (exSeries[0].reps ? exSeries[0].reps + ' min' : exSeries[0].targetReps || 'Cardio') : exSeries.length + ' serie' + (exSeries.length!==1?'s':'');
             var c3 = document.createElement('td'); c3.className = 'dim';
             var intPrefix2 = ex.rirMode ? 'RIR ' : 'RPE ';
             var firstS = exSeries[0]||{};
             var intStr = (firstS.rpe ? intPrefix2+firstS.rpe : '—') + '→' + (firstS.rpeReal ? intPrefix2+firstS.rpeReal : '—');
             if (exSeries.length > 1) intStr += '…';
-            c3.textContent = intStr;
+            c3.textContent = cardioRow ? exSeries[0].intensidad || ex.coachIntensidad || '—' : intStr;
             var bestPesoP = exSeries.reduce(function(m,s){var p=parseFloat(String(s.peso||'').replace(',','.'))||0;return p>m?p:m;},0);
             var c4 = document.createElement('td'); c4.className = bestPesoP ? 'gold' : 'dim';
             c4.textContent = bestPesoP ? bestPesoP + ' kg' : '—';
@@ -8390,7 +8575,7 @@ nav.tabs button:focus-visible {outline:2px solid var(--gold);outline-offset:-3px
           if (validEx.length) summary.dias++;
           validEx.forEach(function(ex) {
             summary.ejercicios++;
-            (ex.series || []).forEach(function(s) {
+            (cardioTimed(ex) ? [] : ex.series || []).forEach(function(s) {
               summary.series++;
               if (s.done) summary.seriesHechas++;
               var pN = parseFloat(String(s.peso || '').replace(',', '.'));
@@ -8611,8 +8796,10 @@ nav.tabs button:focus-visible {outline:2px solid var(--gold);outline-offset:-3px
             var exNum = String(exIdx + 1) + '. ';
             doc.text(exNum + ex.nombre, margin + 2, y + 8);
 
+            // Cardio: una línea con lo que hizo, sin tabla de kg y repeticiones
+            var timedSet = cardioTimed(ex) ? ex.series[0] : null;
             // Capsule: nº series
-            if (eSeries.length > 0) {
+            if (eSeries.length > 0 && !timedSet) {
               doc.setFont('helvetica', 'normal');
               doc.setFontSize(7.5);
               doc.setTextColor(C.grey[0], C.grey[1], C.grey[2]);
@@ -8620,7 +8807,14 @@ nav.tabs button:focus-visible {outline:2px solid var(--gold);outline-offset:-3px
             }
             y += 16;
 
-            if (eSeries.length > 0) {
+            if (timedSet) {
+              doc.setFont('helvetica', 'normal');
+              doc.setFontSize(8.5);
+              doc.setTextColor(C.dark[0], C.dark[1], C.dark[2]);
+              doc.text('Cardio: ' + (SLABCardio.summary(cardioKind(ex), {minutes: SLABCardio.amount(timedSet.reps), km: SLABCardio.amount(timedSet.km), intensity: timedSet.intensidad}) || 'sin registrar') +
+                (timedSet.targetReps ? '   (objetivo: ' + timedSet.targetReps + ')' : '') + (timedSet.done ? '   Hecho' : ''), margin + 14, y + 6);
+              y += 14;
+            } else if (eSeries.length > 0) {
               // Cabecera de tabla de series
               drawSeriesTableHeader(pfx);
 
@@ -9617,7 +9811,7 @@ nav.tabs button:focus-visible {outline:2px solid var(--gold);outline-offset:-3px
     if (target && arr.indexOf(target) >= 0 && (target.nombre || '').trim()) return target;
     // Con todo el día terminado no queda descanso que ajustar: la barra se oculta.
     var next = sessionProgressState(arr).next;
-    return next >= 0 ? arr[next] : null;
+    return next >= 0 && !cardioTimed(arr[next]) ? arr[next] : null;
   }
   var REST_ICONS = {
     play: '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.2v13.6L19 12z"/></svg>',
@@ -9852,6 +10046,7 @@ nav.tabs button:focus-visible {outline:2px solid var(--gold);outline-offset:-3px
     return parts.join(' · ');
   }
   function workoutSetCount(ex) {
+    if (cardioTimed(ex)) return '';
     var work = (ex.series || []).filter(function(s) { return !s.warmup; });
     var count = work.length || (ex.series || []).length;
     return count ? count + (count === 1 ? ' serie' : ' series') : '';
@@ -9878,7 +10073,9 @@ nav.tabs button:focus-visible {outline:2px solid var(--gold);outline-offset:-3px
     var work = sets.filter(function(s) { return !s.warmup; });
     var next = sets.find(function(s) { return !s.done; });
     var line = '▶ ' + current.nombre.trim();
-    if (next && !workoutApple) {
+    if (cardioTimed(current)) {
+      // Cardio: basta con el tiempo, que va en la meta.
+    } else if (next && !workoutApple) {
       // Android cambia la notificación en silencio: se sigue serie a serie.
       line += ' · ' + (next.warmup ? 'calentamiento' : 'serie ' + (work.indexOf(next) + 1) + ' de ' + work.length);
     } else if (workoutSetCount(current)) {

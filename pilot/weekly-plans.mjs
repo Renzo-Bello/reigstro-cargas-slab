@@ -35,7 +35,7 @@ export function canEditRoutine(plan, dayKey) {
         [exercise.nota, exercise.peso, exercise.reps, exercise.rpeReal].some(hasEntry)) return true;
     if (exercise.series === undefined) return false;
     return !Array.isArray(exercise.series) || exercise.series.some(set =>
-      !set || set.done || [set.peso, set.reps, set.rpeReal].some(hasEntry));
+      !set || set.done || [set.peso, set.reps, set.rpeReal, set.km, set.intensidad].some(hasEntry));
   });
 }
 
@@ -90,6 +90,7 @@ function prescription(exercise) {
     coachNote: exercise.coachNote || '',
     coachTipo: exercise.coachTipo || '',
     coachRir: exercise.coachRir || '',
+    ...(exercise.coachIntensidad ? { coachIntensidad: exercise.coachIntensidad } : {}),
     series: assigned.map(set => ({
       targetReps: String(set.targetReps ?? ''), targetPeso: String(set.targetPeso ?? ''),
       rpe: String(set.rpe ?? ''), coachType: set.coachType || (set.warmup ? 'Calentamiento' : ''),
@@ -125,7 +126,7 @@ function latestPerformance(log, mode, target, weekday) {
 }
 
 function copyExercise(exercise, prior) {
-  const { nombre, coachEffort, coachRest, coachNote, coachTipo, coachRir, series } = exercise;
+  const { nombre, coachEffort, coachRest, coachNote, coachTipo, coachRir, coachIntensidad, series } = exercise;
   const progress = suggestProgression(prior, {
     scale: coachEffort, sets: series.map(set => ({ type: set.coachType, reps: set.targetReps, effort: set.rpe })),
   });
@@ -137,6 +138,7 @@ function copyExercise(exercise, prior) {
     nombre, assigned: true, nota: '', hecho: false, rirMode,
     ...(rirMode ? { coachEffort } : {}), ...(coachRest ? { coachRest } : {}), ...(coachNote ? { coachNote } : {}),
     ...(coachTipo ? { coachTipo } : {}), ...(coachRir ? { coachRir } : {}),
+    ...(coachIntensidad ? { coachIntensidad } : {}),
     series: series.map((set, index) => {
       const { coachType, ...targets } = set;
       const weight = progress?.sets[index] && (uniform ? progress.weight : progress.sets[index].weight);

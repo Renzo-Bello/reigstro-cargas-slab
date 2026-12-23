@@ -917,6 +917,7 @@ function routineExercise(exercise) {
     tipo: exercise.coachTipo || '',
     rir: exercise.coachRir || '',
   };
+  if (exercise.coachIntensidad) view.intensity = exercise.coachIntensidad;
   // Series con metas distintas (Top set de 6, back off de 6–8; RIR 1, 2): se devuelven una a una.
   if (targets.some(set => set.reps !== first.reps || set.weight !== first.weight || set.rpe !== first.rpe ||
       set.type !== first.type || set.note)) {
@@ -1031,10 +1032,13 @@ function nativeRoutine(exercises) {
     const rest = restText ? Number(restText) : 0;
     const note = optionalText(row?.note, 500);
     const tipo = optionalText(row?.tipo, 30);
+    // Intensidad del cardio: Suave, Moderado o Intenso (opcional).
+    const intensity = row?.intensity === undefined || row.intensity === '' ? ''
+      : globalThis.SLABCardio.intensities.includes(row.intensity) ? row.intensity : null;
     if (!name || name.length > 100 || /[\r\n]/.test(name) || !targets || targets.some(target => !target) ||
         rir === null || (rir !== '' && !/^[0-5](?:\.5)?$/.test(rir)) ||
         restText === null || (restText !== '' && (!/^\d{1,3}$/.test(restText) || rest < 15 || rest > 600)) ||
-        note === null || tipo === null) {
+        note === null || tipo === null || intensity === null) {
       throw invalid('invalid_routine', 'Revisa el ejercicio, las series, las repeticiones y los objetivos.');
     }
     const series = targets.map(target => {
@@ -1051,6 +1055,7 @@ function nativeRoutine(exercises) {
     if (effort === 'rir') exercise.coachEffort = 'rir';
     // Indicaciones del entrenador: el cliente las ve, pero no las edita.
     if (tipo) exercise.coachTipo = tipo;
+    if (intensity && globalThis.SLABCardio.is(name, tipo)) exercise.coachIntensidad = intensity;
     if (rir) exercise.coachRir = rir;
     if (rest) exercise.coachRest = rest;
     if (note) exercise.coachNote = note;

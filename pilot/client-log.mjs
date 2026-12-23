@@ -1,7 +1,10 @@
 // Ficha del cliente para el entrenador: qué entrenó cada día frente a lo que se le pautó.
 // Lee el plan tal como lo guarda la app del cliente y nunca lo modifica.
 
+import '../assets/cardio.js';
 import { exerciseKey, hasWorkSets, suggestProgression } from './progression.mjs';
+
+const cardioRules = globalThis.SLABCardio;
 
 const planKeyPattern = /^slab-registro-plan(?:-t([1-9][0-9]?))?(-casa)?$/;
 const dayKeyPattern = /^m([1-3])w([1-4])d([1-5])$/;
@@ -142,7 +145,27 @@ function exerciseSets(exercise) {
 }
 
 // Una serie sin nada anotado ni marcada como hecha.
-const blankSet = set => !set.done && ![set.peso, set.reps, set.rpeReal].some(has);
+const setEntries = set => [set.peso, set.reps, set.rpeReal, set.km, set.intensidad];
+const blankSet = set => !set.done && !setEntries(set).some(has);
+
+// Cardio por tiempo: minutos, distancia e intensidad en vez de kg y repeticiones.
+function cardioView(exercise) {
+  if (!cardioRules.timedPlan(exercise)) return null;
+  const [set] = exerciseSets(exercise);
+  const goal = cardioRules.minutes(set.targetReps);
+  const minutes = number(set.reps);
+  const km = number(set.km);
+  const view = {
+    done: Boolean(set.done || exercise.hecho),
+    target: goal ? { minutes: goal.low, text: cardioRules.minutesText(goal), intensity: text(exercise.coachIntensidad, 20) } : null,
+    minutes: minutes === null ? null : Math.round(minutes),
+    km: km === null ? null : Math.round(km * 100) / 100,
+    intensity: text(set.intensidad, 20),
+  };
+  view.pace = cardioRules.pace(cardioRules.kind(exercise.nombre, exercise.coachTipo), view.minutes, view.km);
+  if (goal && view.minutes !== null && view.minutes < goal.low) view.below = true;
+  return view;
+}
 
 function exerciseView(exercise) {
   const assigned = Boolean(exercise.assigned);
@@ -152,6 +175,8 @@ function exerciseView(exercise) {
   // Una serie extra que el cliente añadió y dejó vacía no aparece en la ficha del entrenador.
   const sets = all.filter(set => !(coached && !set.assigned && blankSet(set))).map(set => setView(set, assigned, scale));
   const view = { name: text(exercise.nombre, 100), done: Boolean(exercise.hecho), scale, sets };
+  const cardio = cardioView(exercise);
+  if (cardio) view.cardio = cardio;
   if (has(exercise.nota)) view.note = text(exercise.nota);
   const change = exercise.cambioVariante;
   if (change && typeof change === 'object' && has(change.anterior)) {
@@ -162,7 +187,7 @@ function exerciseView(exercise) {
 
 function exerciseLogged(exercise) {
   return Boolean(exercise.hecho) || has(exercise.nota) || Boolean(exercise.cambioVariante) ||
-    exerciseSets(exercise).some(set => set.done || [set.peso, set.reps, set.rpeReal].some(has));
+    exerciseSets(exercise).some(set => !blankSet(set));
 }
 
 // Ejercicios que el cliente cambió en un día (máquina ocupada, sin equipo…), por «original>variante».

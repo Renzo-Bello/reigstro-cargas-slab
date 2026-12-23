@@ -56,11 +56,10 @@
   var CARDIO_TYPES = ['Caminata', 'Trote', 'Bicicleta', 'Elíptica', 'Escaladora', 'Remo', 'Cuerda', 'Natación', 'Otro'];
   var CARDIO_MINUTES = ['10', '15', '20', '30', '45', '60'];
   var INTENSITIES = ['Suave', 'Moderado', 'Intenso'];
-  // Cardio que pautó el entrenador como ejercicio del día (tipo «Cardio» o un nombre de cardio).
-  var CARDIO_NAME = /caminata|trote|correr|bicicleta|el[ií]ptica|escaladora|remo erg|cuerda|jumping|cardio|hiit|nataci|spinning|assault|airbike/i;
+  // Cardio que pautó el entrenador como ejercicio del día (la regla está en assets/cardio.js).
   function coachCardio(exercises) {
     return (exercises || []).some(function(ex) {
-      return ex && ex.assigned && (ex.coachTipo === 'Cardio' || CARDIO_NAME.test(ex.nombre || ''));
+      return Boolean(ex && ex.assigned && window.SLABCardio && SLABCardio.is(ex.nombre, ex.coachTipo));
     });
   }
   function cardioText(item) {

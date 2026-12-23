@@ -62,7 +62,7 @@ test('blocked localStorage does not prevent initialization migration from return
 test('progress refresh preserves the day list used by add/delete controls', () => {
   const c = vm.createContext({ STATE: {data: {}, month: 1, week: 1, day: 1},
     trainingDays: [1, 2, 3, 4, 5], WEEKDAY_NAMES_LONG: ['', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes'],
-    document: {getElementById: () => element()}, findExercise: () => ({musculo: 'Pierna'}),
+    document: {getElementById: () => element()}, findExercise: () => ({musculo: 'Pierna'}), cardioTimed: () => false,
     SLABRegistro: {dayFocus: groups => groups.length ? 'Foco en piernas' : ''}, refreshRestBar() {} });
   vm.runInContext(section('  function dayKey(', '  function ensureRecords(') +
     section('  function sessionProgressState(', '  function renderExercises('), c);
@@ -382,7 +382,7 @@ test('months the coach has not unlocked show a lock and cannot be opened', () =>
   assert.equal(c.isMonthUnlocked(2, 2), false);
 });
 test('the coach line lists the coach targets as separate facts', () => {
-  const c = vm.createContext({});
+  const c = vm.createContext({cardioTimed: () => false});
   vm.runInContext(section('  function formatRest(', '  /* ── Repetir semana anterior'), c);
   const set = (reps, rpe) => ({ targetReps: reps, rpe });
   const facts = ex => JSON.parse(JSON.stringify(c.coachBriefFacts(ex)));

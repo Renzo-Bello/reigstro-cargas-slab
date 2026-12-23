@@ -387,6 +387,7 @@
           </div>
           <div id="pilot-plan-weeks" class="pilot-weeks" role="group" aria-label="Elige una semana del trimestre"></div>
           <p id="pilot-plan-status" role="status"></p>
+          <p id="pilot-plan-cardio" class="pilot-plan-cardio-week" hidden></p>
           <div id="pilot-plan-days" class="pilot-plan-days"></div>
         </section>
         <section id="pilot-coach-routine" aria-labelledby="pilot-routine-title" hidden>
@@ -2369,6 +2370,7 @@
         tipo: value('tipo'),
         rir: value('rir'),
       };
+      if (row.dataset.cardio === 'time' && value('intensity')) exercise.intensity = value('intensity');
       if (row.querySelector('[name="detail"]').checked) {
         exercise.series = setRows(row).slice(0, exercise.sets).map(set => {
           const field = key => set.querySelector('[name="' + key + '"]').value.trim();
@@ -2402,11 +2404,18 @@
     'Cuerpo completo': () => true,
   };
   const groupOrder = ['Espalda', 'Pecho', 'Hombros', 'Bíceps', 'Tríceps', 'Pierna', 'Glúteos', 'Core', 'Cuerpo completo'];
+  // Cardio por tiempo o ejercicio por series: la regla es la misma que usa la app del cliente (assets/cardio.js).
+  const cardio = window.SLABCardio;
+  const groupOf = name => (window.SLAB_CATALOG?.exercises || []).find(ex => plainText(ex.nombre) === plainText(name))?.musculo || '';
+  const isCardio = exercise => cardio.is(exercise.name, exercise.tipo || groupOf(exercise.name));
+  const isTimed = exercise => cardio.timedTarget(exercise, groupOf(exercise.name));
+  const cardioGoal = exercise => [cardio.minutesText(cardio.minutes(exercise.reps)), exercise.intensity || '',
+    exercise.rpe ? (exercise.effort || 'rpe').toUpperCase() + ' ' + String(exercise.rpe).replace('.', ',') : ''].filter(Boolean).join(' · ');
   // Core y abdomen: los del catálogo más algunos de peso corporal. Cardio: por tiempo.
   const extraCore = ['Plancha lateral', 'Rueda abdominal', 'Dead bug', 'Crunch en el suelo'];
   const cardioByMode = {
     gimnasio: ['Bicicleta estática', 'Caminata inclinada en cinta', 'Trote en cinta', 'Elíptica', 'Remo ergómetro', 'Escaladora'],
-    casa: ['Caminata', 'Trote', 'Saltar la cuerda', 'Burpees', 'Jumping jacks'],
+    casa: ['Caminata', 'Trote', 'Saltar la cuerda', 'Jumping jacks'],
   };
 
   // Un nombre propio ("Pierna B", "Torso A", "Push") también trae sugerencias.
@@ -2721,6 +2730,16 @@
         <label>Descanso <select name="rest"><option value="">Opcional</option><option value="120">2 min</option><option value="180">3 min</option><option value="240">4 min</option><option value="300">5 min</option></select></label>
         <label>Esfuerzo <select name="effort"><option value="rir">RIR</option><option value="rpe">RPE</option></select></label>
       </div>
+      <div class="pilot-cardio" hidden>
+        <label class="pilot-cardio-time">Tiempo (minutos) <input name="minutes" type="text" inputmode="numeric" maxlength="7" pattern="\\s*\\d{1,3}(\\s*[\\-–]\\s*\\d{1,3})?\\s*" title="Minutos: 20 o 20–30"></label>
+        <label>Intensidad <select name="intensity"><option value="">Opcional</option><option>Suave</option><option>Moderado</option><option>Intenso</option></select></label>
+        <div class="pilot-reps-quick pilot-cardio-quick" role="group" aria-label="Minutos rápidos">
+          <button type="button" data-minutes="10">10</button><button type="button" data-minutes="15">15</button><button type="button" data-minutes="20">20</button><button type="button" data-minutes="30">30</button><button type="button" data-minutes="45">45</button><button type="button" data-minutes="60">60</button>
+          <button type="button" data-cardio-mode="series">Pautar por series</button>
+        </div>
+        <p class="pilot-goal-hint pilot-cardio-hint"></p>
+      </div>
+      <button type="button" class="pilot-cardio-on" data-cardio-mode="time" hidden>⏱ Es cardio: pautar por tiempo</button>
       <div class="pilot-goal">
         <div class="pilot-goal-bar">
           <p class="pilot-goal-title">Objetivo de cada serie</p>
@@ -2770,9 +2789,66 @@
     for (const name of ['name','sets','reps','weight','rpe','rest','note','tipo','rir']) {
       row.querySelector('[name="' + name + '"]').value = exercise[name] ?? '';
     }
-    if (exercise.tipo === 'Cardio') row.querySelector('[name="reps"]').placeholder = 'Ej.: 20 min';
     if (Array.isArray(exercise.series)) setDetail(row, true, exercise.series);
+    row.querySelector('[name="intensity"]').value = exercise.intensity || '';
+    if (isTimed(exercise)) row.dataset.cardio = 'time';
+    else if (isCardio(exercise)) row.dataset.cardio = 'series';
+    showCardioRow(row);
     return row;
+  }
+
+  /* ── Cardio en el editor: solo tiempo e intensidad ── */
+  function cardioHint(row) {
+    const level = row.querySelector('[name="intensity"]').value;
+    row.querySelector('.pilot-cardio-hint').textContent = level ? level + ': ' + cardio.guide[level].toLowerCase()
+      : 'El cliente anota los minutos, la intensidad y la distancia que hizo.';
+  }
+  function showCardioRow(row) {
+    const timed = row.dataset.cardio === 'time';
+    row.classList.toggle('is-cardio', timed);
+    row.querySelector('.pilot-cardio').hidden = !timed;
+    row.querySelector('.pilot-goal').hidden = timed;
+    row.querySelector('.pilot-cardio-on').hidden = row.dataset.cardio !== 'series';
+    row.querySelector('[name="minutes"]').required = timed;
+    row.querySelector('[name="reps"]').required = !timed;
+    if (!timed) {
+      row.querySelector('[name="minutes"]').value = '';
+      return;
+    }
+    row.querySelector('[name="tipo"]').value = 'Cardio';
+    row.querySelector('[name="minutes"]').value = row.querySelector('[name="reps"]').value.replace(/\s*min.*$/i, '');
+    cardioHint(row);
+  }
+  // Pasa la fila a tiempo (guarda lo que tenía) o la devuelve a series.
+  function setCardioRow(row, timed) {
+    const field = name => row.querySelector('[name="' + name + '"]');
+    const names = ['sets', 'reps', 'weight', 'rpe', 'rest', 'rir'];
+    if (timed) {
+      if (field('detail').checked) setDetail(row, false);
+      row.strengthGoal = Object.fromEntries(names.map(name => [name, field(name).value]));
+      for (const name of names) field(name).value = '';
+      field('sets').value = '1';
+      field('reps').value = cardio.minutes(row.strengthGoal.reps) ? row.strengthGoal.reps : '20 min';
+      row.dataset.cardio = 'time';
+    } else {
+      const before = row.strengthGoal || { sets: '3' };
+      for (const name of names) field(name).value = cardio.minutes(before[name]) ? '' : before[name] || '';
+      field('intensity').value = '';
+      row.dataset.cardio = 'series';
+    }
+    showCardioRow(row);
+  }
+  // Al escribir o elegir otro nombre: si es cardio, la fila pasa sola a tiempo; si no, vuelve a series.
+  function followCardioName(row) {
+    const name = row.querySelector('[name="name"]').value.trim();
+    const matches = cardio.is(name, groupOf(name));
+    if (matches && !row.dataset.cardio) setCardioRow(row, true);
+    if (!matches && row.dataset.cardio) {
+      if (row.dataset.cardio === 'time') setCardioRow(row, false);
+      delete row.dataset.cardio;
+      row.querySelector('[name="tipo"]').value = '';
+      showCardioRow(row);
+    }
   }
 
   /* ── Cambiar un ejercicio por otro desde su fila ── */
@@ -2834,7 +2910,7 @@
   }
 
   function openSwapPicker({ name, mode, trigger, onPick, confirmText = 'Cambiar ejercicio',
-    hintText = 'Se mantienen series, repeticiones, esfuerzo, descanso y notas. El peso en kg se borra.' }) {
+    hintText = 'Se mantiene la pauta y se borra el peso en kg. Si pasas de fuerza a cardio, se pauta por tiempo.' }) {
     const { current, similar, muscle, all } = swapOptions(name, mode);
     const tabs = [
       ['similar', 'Parecidos', similar],
@@ -2986,11 +3062,15 @@
       weight.value = '';
     }
     input.value = name;
+    const wasTimed = row.dataset.cardio === 'time';
+    followCardioName(row);
+    const switched = wasTimed !== (row.dataset.cardio === 'time');
     numberRoutineRows();
     schedulePreview();
     row.querySelector('.pilot-routine-swap').focus();
     routineStatus.textContent = (previous ? previous + ' cambiado por ' + name : name + ' elegido') +
-      '. Se mantuvo la pauta' + (clearedWeight ? ' y se borró el peso en kg' : '') + '. Recuerda guardar la rutina.';
+      (switched ? (wasTimed ? '. Ahora se pauta por series' : '. Ahora se pauta por tiempo')
+        : '. Se mantuvo la pauta' + (clearedWeight ? ' y se borró el peso en kg' : '')) + '. Recuerda guardar la rutina.';
   }
 
   // «Al fallo», «AMRAP» o «RIR 1» con un toque: en la serie que se tocó último o en todas.
@@ -3022,6 +3102,19 @@
     if (!row || routineBusy) return;
     if (button.dataset.reps) {
       quickReps(row, button.dataset.reps);
+      return;
+    }
+    if (button.dataset.minutes) {
+      const minutes = row.querySelector('[name="minutes"]');
+      minutes.value = button.dataset.minutes;
+      minutes.dispatchEvent(new Event('input', { bubbles: true }));
+      return;
+    }
+    if (button.dataset.cardioMode) {
+      setCardioRow(row, button.dataset.cardioMode === 'time');
+      updateRoutineButtons();
+      schedulePreview();
+      row.querySelector(row.dataset.cardio === 'time' ? '[name="minutes"]' : '[name="sets"]').focus();
       return;
     }
     if (button.classList.contains('pilot-routine-swap')) {
@@ -3094,7 +3187,15 @@
   routineExercises.addEventListener('input', event => {
     const row = event.target.closest('.pilot-routine-row');
     if (event.target.name === 'sets') syncSetRows(row, false);
-    if (event.target.name === 'name') showRowHeading(row);
+    if (event.target.name === 'name') {
+      followCardioName(row);
+      showRowHeading(row);
+    }
+    if (event.target.name === 'minutes') {
+      const value = event.target.value.trim().replace(/\s*-\s*/, '–');
+      row.querySelector('[name="reps"]').value = value ? value + ' min' : '';
+    }
+    if (event.target.name === 'intensity') cardioHint(row);
     scheduleProgress();
   });
   routineExercises.addEventListener('change', scheduleProgress);
@@ -3347,8 +3448,10 @@
     const efforts = sets.map(set => set.rpe);
     const same = list => list.every(value => value === list[0]);
     const facts = [];
-    if (exercise.tipo) facts.push(exercise.tipo);
-    if (reps.length) {
+    const timed = isTimed(exercise);
+    if (timed) facts.push('Cardio', ...cardioGoal(exercise).split(' · '));
+    else if (exercise.tipo) facts.push(exercise.tipo);
+    if (reps.length && !timed) {
       facts.push(sets.length + (sets.length === 1 ? ' serie' : ' series'));
       if (same(reps)) facts.push(reps[0].replace('/lado', ' reps por lado').replace(/^([^ ]+)$/, '$1 reps'));
       if (efforts[0] && same(efforts)) facts.push(exercise.effort.toUpperCase() + ' ' + efforts[0]);
@@ -3359,7 +3462,7 @@
       const minutes = Math.floor(seconds / 60);
       facts.push('Descanso ' + (minutes ? minutes + (seconds % 60 ? ':' + String(seconds % 60).padStart(2, '0') : '') + ' min' : seconds + ' s'));
     }
-    if (reps.length && (!same(reps) || !same(efforts))) facts.push('Objetivo distinto en cada serie');
+    if (reps.length && !timed && (!same(reps) || !same(efforts))) facts.push('Objetivo distinto en cada serie');
     if (!facts.length && !exercise.note) return null;
     const box = previewNode('section', 'coach-brief');
     box.append(previewNode('p', 'coach-brief-title', 'Indicaciones del coach'));
@@ -3422,6 +3525,13 @@
       card.append(previewNode('p', 'pilot-preview-index', 'Ejercicio ' + (index + 1)), previewNode('h4', 'pilot-preview-name', exercise.name));
       const brief = previewBrief(exercise, sets);
       if (brief) card.append(brief);
+      if (isTimed(exercise)) {
+        card.append(previewNode('p', 'pilot-preview-cardio', cardio.kind(exercise.name, exercise.tipo || groupOf(exercise.name)).pace
+          ? '⏱ Anota minutos, intensidad y distancia. Ve sus calorías aproximadas, su ritmo y el cardio de la semana.'
+          : '⏱ Anota minutos e intensidad. Ve sus calorías aproximadas y el cardio de la semana.'));
+        nodes.push(card);
+        return;
+      }
       const list = previewNode('div', 'set-sheet-list');
       const scale = exercise.effort.toUpperCase();
       sets.forEach((set, setIndex) => list.append(previewSet(set, setIndex + 1, scale)));
@@ -3968,7 +4078,7 @@
         const item = logNode('li');
         item.append(logNode('strong', '', exercise.nombre));
         const targets = exercise.series.map(set => [
-          set.targetReps && set.targetReps + ' reps', set.targetPeso && set.targetPeso + ' kg',
+          set.targetReps && repsText(set.targetReps), set.targetPeso && set.targetPeso + ' kg',
           set.rpe && exercise.coachEffort.toUpperCase() + ' ' + set.rpe, set.coachType,
         ].filter(Boolean).join(' · '));
         const unique = new Set(targets);
@@ -4215,6 +4325,25 @@
     return row;
   }
 
+  // Cardio de una sesión: lo pautado como ejercicio y lo que el cliente añadió por su cuenta.
+  const cardioMinutes = session => session.exercises.reduce((total, item) => total + (item.cardio?.done && item.cardio.minutes || 0), 0) +
+    (session.cardio || []).reduce((total, item) => total + (item.minutes || 0), 0);
+  const cardioTarget = item => item.target ? [item.target.text, item.target.intensity].filter(Boolean).join(' · ') : '';
+  const cardioDid = item => [item.minutes ? item.minutes + ' min' : '', item.km ? decimal(item.km) + ' km' : '', item.pace,
+    item.intensity].filter(Boolean).join(' · ');
+  function logCardio(item) {
+    const box = logNode('dl', 'pilot-log-timed');
+    const add = (label, value, className) => {
+      const cell = logNode('div', className);
+      cell.append(logNode('dt', '', label), logNode('dd', '', value));
+      box.append(cell);
+    };
+    if (item.target) add('Objetivo', cardioTarget(item));
+    add('Hizo', cardioDid(item) || (item.done ? 'Hecho, sin minutos' : 'No lo registró'), 'is-actual');
+    if (item.below) box.append(logNode('span', 'pilot-log-flag', 'Menos tiempo que el pautado'));
+    return box;
+  }
+
   function logExercise(exercise, index) {
     const item = logNode('li', 'pilot-log-exercise');
     const head = logNode('div', 'pilot-log-ex-head');
@@ -4226,7 +4355,8 @@
       item.append(logNode('p', 'pilot-log-change',
         'Cambió «' + from + '» por esta variante' + (reason ? ' · ' + reason : '') + (detail ? ': ' + detail : '')));
     }
-    if (exercise.sets.length) {
+    if (exercise.cardio) item.append(logCardio(exercise.cardio));
+    else if (exercise.sets.length) {
       const withTarget = exercise.sets.some(set => set.target);
       const table = logNode('table', 'pilot-log-sets' + (withTarget ? '' : ' is-single'));
       const headRow = logNode('tr');
@@ -4276,12 +4406,12 @@
     const details = logNode('details');
     details.open = open;
     const summary = logHead(session, 'summary');
-    const sets = session.exercises.flatMap(exercise => exercise.sets);
+    const sets = session.exercises.flatMap(exercise => exercise.cardio ? [] : exercise.sets);
     const meta = [session.exercises.length + (session.exercises.length === 1 ? ' ejercicio' : ' ejercicios')];
     if (sets.length) meta.push(sets.filter(set => set.done).length + ' de ' + sets.length + ' series');
     if (session.effort) meta.push('RPE de la sesión ' + session.effort);
     if (session.sleep) meta.push('Sueño ' + sleepText(session.sleep));
-    if (session.cardio?.length) meta.push('Cardio ' + session.cardio.reduce((total, item) => total + (item.minutes || 0), 0) + ' min');
+    if (cardioMinutes(session)) meta.push('Cardio ' + cardioMinutes(session) + ' min');
     // Cada dato se queda junto («Sueño 7 h» no se parte entre dos líneas).
     summary.append(logNode('span', 'pilot-log-meta', meta.map(part => part.replace(/ /g, '\u00a0')).join(' · ')));
     const exercises = logNode('ol', 'pilot-log-exercises');
@@ -4417,6 +4547,8 @@
     if (week.count.due && week.count.done === week.count.due) count.dataset.level = 'ok';
     else if (week.count.due && !week.count.done) count.dataset.level = 'alert';
     summary.append(title, chips, count);
+    const cardioTotal = week.sessions.reduce((total, session) => total + cardioMinutes(session), 0);
+    if (cardioTotal) summary.append(logNode('span', 'pilot-hist-feel', '⏱ Cardio ' + cardioTotal + ' min'));
     if (week.checkin) {
       const feel = logNode('span', 'pilot-hist-feel', week.checkin.score === null ? 'Encuesta: comentario'
         : 'Se siente ' + checkinWord(week.checkin.score).toLowerCase() + ' · ' + scoreText(week.checkin.score) + '/5');
@@ -4536,6 +4668,16 @@
     thead.append(headRow);
     const tbody = logNode('tbody');
     for (const exercise of session.exercises) {
+      if (exercise.cardio) {
+        const row = logNode('tr', 'print-first');
+        const name = logNode('td', 'print-ex', exercise.name);
+        if (exercise.note) name.append(logNode('small', '', 'Nota: ' + exercise.note));
+        row.append(name, logNode('td', '', 'Cardio'), logNode('td', '', cardioTarget(exercise.cardio) || '—'),
+          logNode('td', exercise.cardio.below ? 'print-below' : '', cardioDid(exercise.cardio) || (exercise.cardio.done ? 'Hecho' : 'Sin anotar')),
+          logNode('td', 'print-done', exercise.cardio.done ? '✓' : ''));
+        tbody.append(row);
+        continue;
+      }
       const sets = exercise.sets.length ? exercise.sets : [null];
       sets.forEach((set, index) => {
         const row = logNode('tr', index === 0 ? 'print-first' : '');
@@ -4701,7 +4843,7 @@
   const planDays = document.getElementById('pilot-plan-days');
   const plan = { client: null, trigger: null, week: 1, data: null, log: null, ticket: 0, busy: false };
   const restText = seconds => !seconds ? '' : seconds % 60 ? Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0') + ' min' : seconds / 60 + ' min';
-  const repsText = reps => /^\d/.test(reps) ? reps + (/\/lado$/.test(reps) ? '' : ' reps') : reps;
+  const repsText = reps => /^[\d\s–-]+$/.test(reps) ? reps + ' reps' : reps;
 
   function planSlot(day) {
     const month = Math.ceil(plan.week / 4);
@@ -4710,11 +4852,35 @@
 
   // «3 × 8–10 · RPE 8 · 80 kg · Descanso 2 min»
   function prescription(exercise) {
+    if (isTimed(exercise)) return '⏱ ' + cardioGoal(exercise);
     const parts = [exercise.sets + ' × ' + (exercise.series ? 'por serie' : repsText(exercise.reps || '—'))];
     if (!exercise.series && exercise.rpe) parts.push(exercise.effort.toUpperCase() + ' ' + exercise.rpe.replace('.', ','));
     if (!exercise.series && exercise.weight) parts.push(exercise.weight.replace('.', ',') + ' kg');
     if (exercise.rest) parts.push('Descanso ' + restText(Number(exercise.rest)));
     return parts.join(' · ');
+  }
+
+  // Lo último que registró el cliente en ese cardio: «Última vez: 22 min · 8 km · 21,8 km/h · Moderado (15 dic)».
+  function lastCardioText(name) {
+    for (const session of plan.log?.sessions || []) {
+      const found = session.exercises.find(item => item.cardio?.done && item.cardio.minutes && plainText(item.name) === plainText(name));
+      if (found) return 'Última vez: ' + cardioDid(found.cardio) + (session.date ? ' (' + shortDate(session.date) + ')' : '');
+    }
+    return '';
+  }
+  // Cardio de la semana que se está viendo: lo pautado y lo que lleva hecho.
+  function renderPlanCardio() {
+    const line = document.getElementById('pilot-plan-cardio');
+    for (const last of planDays.querySelectorAll('.pilot-plan-cardio')) last.textContent = lastCardioText(last.dataset.name);
+    const timed = (plan.data?.days || []).map(day => day.exercises.filter(isTimed)
+      .reduce((total, exercise) => total + cardio.minutes(exercise.reps).low, 0)).filter(Boolean);
+    const slot = planSlot();
+    const month = (Number(slot.quarter) - 1) * 3 + Number(slot.month);
+    const done = (plan.log?.sessions || []).filter(session => session.mode === slot.mode && session.month === month && session.week === Number(slot.week))
+      .reduce((total, session) => total + cardioMinutes(session), 0);
+    line.hidden = !timed.length && !done;
+    line.textContent = '⏱ Cardio de la semana: ' + [timed.length ? timed.reduce((a, b) => a + b, 0) + ' min pautados en ' + plural(timed.length, 'día', 'días') : 'sin pauta',
+      done ? 'lleva ' + done + ' min hechos' : plan.log ? 'aún sin registrar' : ''].filter(Boolean).join(' · ');
   }
 
   function planExercise(exercise, index, day) {
@@ -4736,6 +4902,13 @@
     line.className = 'pilot-plan-line';
     line.textContent = prescription(exercise);
     body.append(name, line);
+    if (isTimed(exercise)) {
+      const last = document.createElement('span');
+      last.className = 'pilot-plan-cardio';
+      last.dataset.name = exercise.name;
+      last.textContent = lastCardioText(exercise.name);
+      body.append(last);
+    }
     if (exercise.series) {
       const sets = document.createElement('ol');
       sets.className = 'pilot-plan-sets';
@@ -4875,11 +5048,13 @@
   function renderPlanDays() {
     if (!plan.data) {
       planDays.replaceChildren();
+      document.getElementById('pilot-plan-cardio').hidden = true;
       return;
     }
     const scheduled = (plan.client.schedule || [1, 2, 3, 4, 5]).map((value, index) => value ? index + 1 : null).filter(Boolean);
     const days = plan.data.days.filter(day => scheduled.includes(day.day) || day.exercises.length);
     planDays.replaceChildren(...days.map(planDayCard));
+    renderPlanCardio();
   }
 
   async function loadPlanWeek() {
@@ -4910,6 +5085,7 @@
       plan.log = log;
       rememberActivity(client.id, log);
       renderPlanWeeks();
+      renderPlanCardio();
     } catch (error) {
       if (isSessionChange(error)) lockAndReload();
     }
@@ -4991,7 +5167,7 @@
       openSwapPicker({
         name: '', mode: planMode.value, trigger: button,
         confirmText: 'Añadir ejercicio',
-        hintText: 'Se añade al final del Día ' + day.day + ' con 3 series de 8–10. Después lo ajustas.',
+        hintText: 'Se añade al final del Día ' + day.day + ' con 3 series de 8–10 (el cardio, con 20 min). Después lo ajustas.',
         onPick: name => addInPlan(day, name),
       });
       return;
@@ -5050,7 +5226,7 @@
       planStatus.textContent = name + ' ya está en el Día ' + day.day + '. Elige otro.';
       return;
     }
-    const exercises = day.exercises.map((item, position) => position !== index ? item : { ...withoutWeight(item), name });
+    const exercises = day.exercises.map((item, position) => position !== index ? item : cardio.adapt(withoutWeight(item), name, groupOf(name)));
     await saveDayInPlan(day, exercises, 'Listo: ' + exercise.name + ' cambiado por ' + name + ' en el Día ' + day.day + '.');
   }
 
@@ -5060,7 +5236,7 @@
       planStatus.textContent = name + ' ya está en el Día ' + day.day + '. Elige otro.';
       return;
     }
-    const exercise = { name, sets: 3, reps: '8–10', weight: '', rpe: '', effort: 'rpe', rest: '', note: '', tipo: '', rir: '' };
+    const exercise = cardio.adapt({ name: '', sets: 3, reps: '8–10', weight: '', rpe: '', effort: 'rpe', rest: '', note: '', tipo: '', rir: '' }, name, groupOf(name));
     const saved = await saveDayInPlan(day, [...day.exercises, exercise], 'Listo: ' + name + ' añadido al Día ' + day.day + '.');
     const fresh = saved && plan.data?.days.find(item => item.day === day.day);
     if (fresh) openQuick(fresh, fresh.exercises.length - 1, planDays.querySelector('.pilot-plan-add[data-day="' + day.day + '"]'));
@@ -5117,10 +5293,52 @@
     return row;
   }
 
-  function openQuick(day, index, trigger) {
+  // Cardio: minutos (±5 o a mano), intensidad y lo último que hizo.
+  function quickCardio(draft) {
+    const goal = () => cardio.minutes(draft.reps) || { low: 0, high: 0 };
+    const row = quickNode('div', 'pilot-quick-field');
+    const label = quickNode('label', 'pilot-quick-label', 'Tiempo');
+    const box = quickNode('div', 'pilot-quick-time');
+    const minus = quickButton('−', '', 'Quitar 5 minutos');
+    const plus = quickButton('+', '', 'Sumar 5 minutos');
+    const input = quickNode('input', 'pilot-quick-input');
+    input.id = 'pilot-quick-minutes';
+    input.type = 'text';
+    input.inputMode = 'numeric';
+    input.maxLength = 7;
+    label.htmlFor = input.id;
+    const chips = chipRow([['10', '10'], ['15', '15'], ['20', '20'], ['30', '30'], ['45', '45'], ['60', '60']],
+      value => draft.reps === value + ' min', value => set(value), 'Minutos rápidos');
+    const set = value => {
+      draft.reps = value ? value + ' min' : '';
+      input.value = value;
+      chips.repaint();
+    };
+    input.addEventListener('input', () => {
+      const value = input.value.trim().replace(/\s*-\s*/, '–');
+      draft.reps = value ? value + ' min' : '';
+      chips.repaint();
+    });
+    minus.addEventListener('click', () => set(String(Math.max(5, Math.ceil(goal().low / 5) * 5 - 5))));
+    plus.addEventListener('click', () => set(String(Math.min(180, Math.floor(goal().high / 5) * 5 + 5))));
+    set(String(draft.reps || '').replace(/\s*min.*$/i, ''));
+    box.append(minus, input, quickNode('span', '', 'min'), plus);
+    row.append(label, box, chips);
+    const intensity = quickNode('div', 'pilot-quick-field');
+    const feel = quickNode('p', 'pilot-quick-hint');
+    const paint = () => { feel.textContent = draft.intensity ? cardio.guide[draft.intensity] : 'Opcional. Toca otra vez para quitarla.'; };
+    intensity.append(quickNode('span', 'pilot-quick-label', 'Intensidad'), chipRow(cardio.intensities.map(value => [value, value]),
+      value => draft.intensity === value, value => { draft.intensity = draft.intensity === value ? '' : value; paint(); }, 'Intensidad'), feel);
+    paint();
+    const last = lastCardioText(draft.name);
+    return [row, intensity, ...(last ? [quickNode('p', 'pilot-quick-note', last)] : [])];
+  }
+
+  function openQuick(day, index, trigger, changed) {
     const original = day.exercises[index];
     if (!original) return;
-    const draft = { ...original };
+    const draft = { ...original, ...changed };
+    const timed = isTimed(draft);
     const perSet = Boolean(original.series);
     quickTrigger = trigger;
     const sheet = quickNode('form', 'pilot-quick-sheet');
@@ -5141,7 +5359,15 @@
     const body = quickNode('div', 'pilot-quick-body');
     if (perSet) {
       body.append(quickNode('p', 'pilot-quick-note', 'Este ejercicio tiene metas distintas por serie (Top set, back off…). Aquí puedes cambiarlo, moverlo, quitarlo o editar su nota. Las series se ajustan en «Abrir editor».'));
+    } else if (timed) {
+      draft.tipo = 'Cardio';
+      body.append(...quickCardio(draft));
     } else {
+      if (isCardio(draft)) {
+        const byTime = quickButton('⏱ Es cardio: pautar por tiempo', 'pilot-quick-swap');
+        byTime.addEventListener('click', () => openQuick(day, index, trigger, cardio.adapt(draft, draft.name, groupOf(draft.name))));
+        body.append(byTime);
+      }
       body.append(stepper('Series', () => String(draft.sets), step => { draft.sets = Math.min(12, Math.max(1, Number(draft.sets) + step)); }));
       const repsRow = quickNode('div', 'pilot-quick-field');
       const repsLabel = quickNode('label', 'pilot-quick-label', 'Repeticiones');
@@ -5198,7 +5424,7 @@
     noteLabel.htmlFor = note.id;
     note.addEventListener('input', () => { draft.note = note.value; });
     noteField.append(noteLabel, note);
-    body.append(restField, noteField);
+    body.append(...(timed ? [] : [restField]), noteField);
 
     // Orden y quitar: se guardan al momento.
     const order = quickNode('div', 'pilot-quick-order');
@@ -5251,6 +5477,10 @@
     });
     sheet.addEventListener('submit', event => {
       event.preventDefault();
+      if (timed && !cardio.minutes(draft.reps)) {
+        status.textContent = 'Escribe los minutos (por ejemplo 20 o 20–30).';
+        return;
+      }
       if (!perSet && !String(draft.reps || '').trim()) {
         status.textContent = 'Escribe las repeticiones (por ejemplo 8–10, Al fallo o RIR 1).';
         return;
@@ -5260,7 +5490,7 @@
     });
 
     quickDialog.replaceChildren(sheet);
-    quickDialog.showModal();
+    if (!quickDialog.open) quickDialog.showModal();
     close.focus();
   }
   quickDialog.addEventListener('close', () => {
@@ -5293,6 +5523,11 @@
         continue;
       }
       for (const exercise of session.exercises) {
+        if (exercise.cardio) {
+          rows.push([...day, exercise.name, 1, 'Cardio', '', cardioTarget(exercise.cardio), '', '', cardioDid(exercise.cardio), '', '',
+            exercise.cardio.done ? 'Sí' : 'No', ...balance, exercise.note || '']);
+          continue;
+        }
         const sets = exercise.sets.length ? exercise.sets : [null];
         sets.forEach((set, index) => rows.push([...day, exercise.name, set ? index + 1 : '', set?.type || '',
           set?.target?.weight || '', set?.target?.reps || '', set?.target?.effort || '',
@@ -5340,9 +5575,12 @@
     if (!chip || routineBusy) return;
     const existing = rowNamed(chip.dataset.name);
     if (existing) {
-      const untouched = !existing.querySelector('[name="detail"]').checked &&
-        ['reps', 'weight', 'rpe', 'rest', 'note'].every(name => !existing.querySelector('[name="' + name + '"]').value.trim());
+      const blank = names => names.every(name => !existing.querySelector('[name="' + name + '"]').value.trim());
+      const timed = existing.dataset.cardio === 'time';
+      const untouched = timed ? existing.querySelector('[name="reps"]').value === '20 min' && blank(['intensity', 'note'])
+        : !existing.querySelector('[name="detail"]').checked && blank(['reps', 'weight', 'rpe', 'rest', 'note']);
       if (untouched) existing.remove();
+      else if (timed) existing.querySelector('[name="minutes"]').focus();
       else (existing.querySelector('[name="setReps"]') || existing.querySelector('[name="reps"]')).focus();
       numberRoutineRows();
       return;
@@ -5358,11 +5596,7 @@
       routineExercises.append(row);
     }
     row.querySelector('[name="name"]').value = chip.dataset.name;
-    if (chip.dataset.kind === 'cardio') {
-      row.querySelector('[name="sets"]').value = '1';
-      row.querySelector('[name="tipo"]').value = 'Cardio';
-      row.querySelector('[name="reps"]').placeholder = 'Ej.: 20 min';
-    }
+    followCardioName(row);
     numberRoutineRows();
   }
   routineSuggestGroups.addEventListener('click', onSuggestionClick);
@@ -6414,7 +6648,7 @@
     const filled = value => value !== null && value !== undefined && String(value).trim() !== '';
     return Array.isArray(exercises) && exercises.some(exercise => exercise && (exercise.hecho ||
       [exercise.nota, exercise.peso, exercise.reps, exercise.rpeReal].some(filled) ||
-      (Array.isArray(exercise.series) && exercise.series.some(set => set && (set.done || [set.peso, set.reps, set.rpeReal].some(filled))))));
+      (Array.isArray(exercise.series) && exercise.series.some(set => set && (set.done || [set.peso, set.reps, set.rpeReal, set.km, set.intensidad].some(filled))))));
   }
 
   // Une dos versiones de un plan, día por día, frente a la versión de la que salieron las dos.
