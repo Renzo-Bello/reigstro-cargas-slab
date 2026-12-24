@@ -28,6 +28,22 @@ test('narrated tutorials include a streamable movie, Spanish captions, and an ex
   }
 });
 
+test('each exercise links to the video of that same exercise', () => {
+  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  const videos = Object.fromEntries([...html.matchAll(/^\s*\{ nombre: '([^']+)'[^\n]*?videoUrl: '[^']*?([\w-]{11})'/gm)].map(match => [match[1], match[2]]));
+  // Estos estaban corridos un puesto o mostraban otra variante. Se revisaron uno a uno.
+  const reviewed = {
+    'Peso muerto': '7BdVi5qJ7E4', 'Peso muerto rumano': 'EiyvxSP-keA', Hiperextensiones: 'yA1PxiwLABg',
+    'Prensa de piernas': '4k8GkDBTrXE', 'Extensión de cuádriceps': 'uM86QE59Tgc', 'Curl femoral': 'XG2XVE_VcTM',
+    Zancadas: 'y8zPm7gJR_E', 'Sentadilla en Smith': 'iKCJCydYYrE', 'Muscle up': '75wy_Nk6nBQ',
+    'Aperturas pecho': '1VgEuf-z5Jg', 'Press militar': 'WREUHExSxDc', 'Curl bíceps predicador': '0AJueE--SMw'
+  };
+  for (const [name, id] of Object.entries(reviewed)) assert.equal(videos[name], id, name);
+  const owners = {};
+  for (const [name, id] of Object.entries(videos)) (owners[id] ||= []).push(name);
+  assert.deepEqual(Object.values(owners).filter(names => names.length > 1), [['Fondos', 'Fondos en paralelas']]);
+});
+
 test('video playback handles mobile probes, seeking, suffixes and invalid offsets', async () => {
   const { videoResponse } = await import('../pilot/assets.mjs');
   const get = range => videoResponse(new Response('0123456789'), 'GET', new Headers({ range }));

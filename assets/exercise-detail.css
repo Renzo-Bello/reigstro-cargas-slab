@@ -304,7 +304,6 @@
   font: 500 14px/1.5 var(--font-body);
   color: var(--text-mid);
 }
-#tecnicaDetailModal .tecnica-comparison + a { margin-top: 0; }
 #tecnicaPlayer {
   margin: auto;
   padding: 0;
@@ -339,6 +338,17 @@
   background: rgb(16 24 33 / 97%);
   font: 600 clamp(12px, min(3.7vw, 1.8vh), 20px) sans-serif;
 }
+#tecnicaPlayer video[hidden] { display: none; }
+#tecnicaPlayer iframe { display: block; width: 100%; aspect-ratio: 9 / 16; border: 0; background: #000; }
+/* Deja sitio al enlace de abajo para que el video vertical entre completo. */
+#tecnicaPlayer:has(iframe) {
+  width: min(96vw, 480px, (100vh - 130px) * 9 / 16);
+  width: min(96vw, 480px, (100dvh - 130px) * 9 / 16);
+}
+#tecnicaPlayer.is-wide:has(iframe) { width: min(96vw, 860px, (100dvh - 130px) * 16 / 9); }
+#tecnicaPlayer.is-wide iframe { aspect-ratio: 16 / 9; }
+#tecnicaPlayer .exd-player-external { display: flex; align-items: center; min-height: 44px; padding: 0 16px; font-size: 14px; }
+#tecnicaPlayer .exd-player-external[hidden] { display: none; }
 #tecnicaPlayer p { padding: 16px; }
 #tecnicaPlayer a { color: var(--gold); }
 #tecnicaPlayer:has(p:not([hidden])) video { display: none; }
