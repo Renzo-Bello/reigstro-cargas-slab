@@ -54,10 +54,32 @@ test('Today opens registration even when the calendar has no matching training d
     assert.equal(c.STATE.week,pos ? 4 : 3);
   }
 });
-test('blocked localStorage does not prevent initialization migration from returning', async () => {
-  const c=vm.createContext({localStorage:{getItem(){throw Error('Access denied');}}});
-  vm.runInContext(section('  async function migrateFromLocalStorage(', '  /* ── getItem'),c);
-  await c.migrateFromLocalStorage();
+const {clientStorage} = require('./support/client-storage.cjs');
+const planKey = 'slab-registro-plan';
+function registration(c) {
+  vm.runInContext(
+    section('  var STATE = { quarter:', '  function displayMonth(') +
+    section('  function quarterUnlockedMonths(', '  function isMonthUnlocked(') +
+    section('  function ensureRecords(', '  function emptyRecord(') +
+    section('  async function slabGetItem(', '  /* ═') +
+    section('  function queueWorkoutNotice(', '  async function updateWorkoutNotice(') +
+    'var saveTimeout, workoutSupported = false; function renderTrainingMode() {}', c);
+  return c;
+}
+test('blocked localStorage cannot prevent loading the authenticated plans or change them', async () => {
+  const gym = {m1w1d1:[{nombre:'Prensa',series:[{peso:'85',done:true}]}]};
+  const home = {m1w2d2_title:'Casa'};
+  const state = {
+    [planKey]: {value:JSON.stringify(gym),version:3},
+    [planKey+'-t2-casa']: {value:JSON.stringify(home),version:2},
+  };
+  const c = registration(clientStorage({state}));
+  vm.runInContext("Object.defineProperty(globalThis,'localStorage',{get(){throw Error('Access denied')}})",c);
+  await c.loadData();
+  assert.equal(c.STATE.data.m1w1d1[0].series[0].peso,'85');
+  assert.equal(c.quarterPlans[2].casa.m1w2d2_title,'Casa');
+  assert.equal(c.pilot.get(planKey),JSON.stringify(gym));
+  assert.equal(c.pilot.pending.size,0);
 });
 test('progress refresh preserves the day list used by add/delete controls', () => {
   const c = vm.createContext({ STATE: {data: {}, month: 1, week: 1, day: 1},
@@ -107,46 +129,82 @@ test('series deletion cancels safely and stale/repeated clicks cannot remove ano
   deleteButton(c.buildSerieRow(a,0)).onclick();
   assert.equal(c.ex.series.length, 1);
 });
-test('pending data is persisted synchronously and flushed when leaving the page', () => {
-  const data = new Map(), events = {}, timers = [];
-  let saves = 0;
-  const c = vm.createContext({ STATE:{data:{day:[{series:[{peso:'85',reps:'6'}]}]}},
-    trainingMode:'gimnasio', trainingStorageKey: () => 'plan', saveTimeout:null,
-    localStorage:{setItem:(k,v)=>data.set(k,v)}, clearTimeout() {},
-    setTimeout: fn => timers.push(fn), saveData:()=>saves++,
-    document:{visibilityState:'hidden',addEventListener:(k,v)=>events[k]=v},
-    window:{addEventListener:(k,v)=>events[k]=v} });
-  vm.runInContext(section('  var hasPendingSave', '  /* ═'), c);
+test('leaving the page immediately sends the last edit once and waits for confirmation', async () => {
+  const writes = [];
+  const ack = Promise.withResolvers();
+  const c = registration(clientStorage({fetch:(url,options)=>{
+    writes.push({url,options});
+    return ack.promise;
+  }}));
+  await c.loadData();
+  c.STATE.data.m1w1d1 = [{series:[{peso:'80',reps:'6'}]}];
   c.scheduleSave();
-  assert.equal(JSON.parse(data.get('plan')).day[0].series[0].peso, '85');
-  assert.equal(data.get('slab-pending-plan'), '1');
-  events.visibilitychange(); events.pagehide();
-  assert.equal(saves, 1);
+  c.STATE.data.m1w1d1[0].series[0].peso = '85';
+  c.scheduleSave();
+  assert.equal(c.hasPendingSave,true);
+  assert.equal(writes.length,0);
+  c.document.visibilityState = 'hidden';
+  c.document.dispatchEvent(new Event('visibilitychange'));
+  c.window.dispatchEvent(new Event('pagehide'));
+  assert.equal(writes.length,1);
+  assert.equal(c.hasPendingSave,false);
+  assert.equal(c.pilot.pending.size,1);
+  const {url,options} = writes[0];
+  const body = JSON.parse(options.body);
+  assert.equal(url,'/api/state');
+  assert.equal(options.method,'PUT');
+  assert.equal(options.headers['X-StrengthLab-Account'],c.user.email);
+  assert.equal(body.key,planKey);
+  assert.equal(JSON.parse(body.value).m1w1d1[0].series[0].peso,'85');
+  const flushed = c.pilot.flush();
+  ack.resolve({ok:true,json:async()=>({version:1})});
+  await flushed;
+  assert.equal(c.pilot.pending.size,0);
+  assert.equal(c.pilot.confirmed.get(planKey).value,body.value);
+  assert.equal(options.keepalive,true);
 });
-test('IndexedDB writes preserve call order, snapshots, and wait for transaction commit', async () => {
-  const txs = [], values = [];
-  const c = vm.createContext({IDB_STORE:'kv', openDB:async()=>({transaction() {
-    const tx = {objectStore:()=>({put(value) { values.push(value); return {}; }})};
-    txs.push(tx); return tx;
-  }})});
-  vm.runInContext(section('  var idbWriteQueue', '  /* ── Migración'), c);
-  const value = {peso:'80'};
-  let committed = false;
-  const first = c.idbSet('plan',value).then(()=>committed=true);
-  value.peso = '90';
-  const second = c.idbSet('plan',value);
-  await new Promise(r=>setImmediate(r));
-  assert.equal(txs.length,1); assert.equal(committed,false);
-  assert.equal(values[0].peso,'80');
-  txs[0].oncomplete(); await first;
-  await new Promise(r=>setImmediate(r));
-  assert.equal(values[1].peso,'90');
-  txs[1].oncomplete(); await second;
-  const aborted = c.idbSet('plan',{});
-  const rejection = assert.rejects(aborted, /cancelado/);
-  await new Promise(r=>setImmediate(r)); txs[2].onabort(); await rejection;
-  const retry = c.idbSet('plan',{peso:'95'});
-  await new Promise(r=>setImmediate(r)); txs[3].oncomplete(); await retry;
+
+test('cloud writes keep order, snapshots and versions, and retry after a failed request', async () => {
+  const writes = [];
+  const {pilot} = clientStorage({request:(path,method,body)=>{
+    const ack = Promise.withResolvers();
+    writes.push({path,method,body,ack});
+    return ack.promise;
+  }});
+  const value = {m1w1d1:[{series:[{peso:'80'}]}]};
+  const weight = text => JSON.parse(text).m1w1d1[0].series[0].peso;
+  let settled = false;
+  const first = pilot.set(planKey,value).then(ok=>{settled=true;return ok;});
+  value.m1w1d1[0].series[0].peso = '90';
+  const second = pilot.set(planKey,value);
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(writes.length,1);
+  assert.equal(settled,false);
+  assert.equal(writes[0].body.version,0);
+  assert.equal(weight(writes[0].body.value),'80');
+  assert.equal(weight(pilot.get(planKey)),'90');
+  writes[0].ack.resolve({version:1});
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(writes.length,2);
+  assert.equal(writes[1].body.version,1);
+  assert.equal(weight(writes[1].body.value),'90');
+  assert.equal(weight(pilot.confirmed.get(planKey).value),'80');
+  assert.equal(settled,false);
+  writes[1].ack.resolve({version:2});
+  assert.deepEqual(await Promise.all([first,second]),[true,true]);
+  value.m1w1d1[0].series[0].peso = '95';
+  const failed = pilot.set(planKey,value);
+  writes[2].ack.reject(Error('Sin conexión'));
+  assert.equal(await failed,false);
+  assert.equal(weight(pilot.confirmed.get(planKey).value),'90');
+  assert.equal(weight(pilot.get(planKey)),'95');
+  const retry = pilot.flush();
+  assert.equal(writes[3].body.version,2);
+  assert.equal(writes[3].body.value,writes[2].body.value);
+  writes[3].ack.resolve({version:3});
+  await retry;
+  assert.equal(pilot.pending.size,0);
+  assert.equal(weight(pilot.confirmed.get(planKey).value),'95');
 });
 
 test('each catalog exercise has a unique local photo and at least one primary muscle', () => {
@@ -164,7 +222,58 @@ test('each catalog exercise has a unique local photo and at least one primary mu
     assert.ok(fs.existsSync(path.join(__dirname, '..', photo)), photo);
     photos.add(photo);
   }
-  assert.equal(photos.size, 133);
+  assert.equal(photos.size, 137);
+});
+
+test('the coach library attaches the 12 home photos without duplicating or modifying exercises', () => {
+  const path = require('node:path');
+  const c = vm.createContext({window:{}, trainingMode:'casa', document:{getElementById:()=>null}});
+  for (const file of ['exercise-muscles.js','exercise-detail.js']) {
+    vm.runInContext(fs.readFileSync(path.join(__dirname, '../assets', file),'utf8'),c);
+  }
+  vm.runInContext(section('  var EXERCISE_REPLACEMENT_GROUPS','  /* ── Cambio de ejercicio') +
+    section('  var EXERCISE_DB = [','  function searchExerciseDB(') +
+    section('  function findExercise(', '  function exerciseMuscles(') +
+    section('  function getExerciseImgUrl(', '  var STORAGE_KEY ='), c);
+  const names = [
+    ['Vuelos laterales con banda', 'vuelos-laterales-con-banda'],
+    ['Caminata lateral con banda', 'caminata-lateral-con-banda'],
+    ['Press con mancuernas en el suelo', 'press-con-mancuernas-en-el-suelo'],
+    ['Elevación lateral', 'elevacion-lateral'],
+    ['Elevación de talón unilateral', 'elevacion-de-talon-unilateral'],
+    ['Remo inclinado con codos abiertos', 'remo-inclinado-con-codos-abiertos'],
+    ['Pullover en el suelo', 'pullover-en-el-suelo'],
+    ['Elevación en T boca abajo', 'elevacion-en-t-boca-abajo'],
+    ['Curl supino con mancuernas', 'curl-supino-con-mancuernas'],
+    ['Zancada hacia atrás', 'zancada-hacia-atras'],
+    ['Puente de glúteos unilateral', 'puente-de-gluteos-unilateral'],
+    ['Caminata de talones en puente', 'caminata-de-talones-en-puente'],
+  ];
+  const list = names.map(([nombre]) => ({nombre, lugar:'casa',nota:'Mi indicación',video:'https://example.test/video'}));
+  const catalog = c.window.SLAB_CATALOG;
+  const initial = catalog.exercises.length;
+  c.window.SLABCatalog.add(list);
+  c.window.SLABCatalog.add(list);
+  assert.equal(catalog.exercises.length, initial + list.length);
+  assert.equal(new Set(catalog.exercises.map(ex=>ex.photo)).size, initial + list.length);
+  for (const [nombre,slug] of names) {
+    const photo = 'assets/exercise-photos/'+slug+'.webp';
+    const ex = c.findExercise(nombre);
+    assert.ok(ex.homeOnly && ex.custom, nombre);
+    assert.equal(ex.imageLocal,photo);
+    assert.equal(catalog.photoFor('  '+nombre.toUpperCase()+' '),photo);
+    assert.equal(catalog.photoFor(slug.replaceAll('-',' ')),photo);
+    assert.ok(fs.existsSync(path.join(__dirname,'..',photo)),photo);
+    assert.ok(c.window.SLAB_EXERCISE_MUSCLES[ex.muscleProfile]?.[0].length,nombre);
+    assert.ok(c.window.SLABExerciseDetail.equipmentFor(nombre).length,nombre);
+    assert.equal(ex.videoUrl,'https://example.test/video');
+    assert.deepEqual(Array.from(c.getTecnicaInfo(nombre).tips),['Mi indicación']);
+    assert.equal(catalog.home.filter(name=>name===nombre).length,1);
+  }
+  c.window.SLABCatalog.add([{nombre:'Personalizado sin foto', lugar:'casa'}]);
+  assert.equal(catalog.photoFor('Personalizado sin foto'),'');
+  assert.equal(catalog.photoFor(names[0][0]),'');
+  assert.equal(catalog.exercises.length,initial+1);
 });
 
 test('coach suggestions, assigned names and every exercise swap have photos in the library', () => {
@@ -202,6 +311,25 @@ test('coach suggestions, assigned names and every exercise swap have photos in t
     assert.notEqual(c.exerciseCatalogKey(name), c.exerciseCatalogKey(target), 'keep separate logs for ' + name);
   }
   assert.equal(c.getExerciseImgUrl('Movimiento propio sin foto'), '');
+});
+
+test('the Romanian deadlift, reverse curl and one-arm preacher variations are in the library with technique and swaps', () => {
+  const c = vm.createContext({window: {}, trainingMode: 'gimnasio', document: {getElementById: () => null}});
+  vm.runInContext(section('  var EXERCISE_REPLACEMENT_GROUPS', '  /* ── Cambio de ejercicio') +
+    section('  var EXERCISE_DB = [', '  function searchExerciseDB(') +
+    section('  function searchExerciseDB(', '\n  /*') +
+    section('  function findExercise(', '  function exerciseMuscles('), c);
+  for (const [typed, name, swap] of [
+    ['peso muerto rumano mancuernas', 'Peso muerto rumano con mancuernas', 'Peso muerto rumano'],
+    ['Peso muerto rumano en Smith', 'Peso muerto rumano en máquina', 'Peso muerto rumano con mancuernas'],
+    ['curl inverso con barra', 'Curl inverso', 'Curl martillo'],
+    ['Curl biceps predicador unilateral con mancuerna', 'Curl bíceps predicador unilateral con mancuernas', 'Curl bíceps predicador'],
+  ]) {
+    assert.equal(c.findExercise(typed).nombre, name);
+    assert.equal(c.getTecnicaInfo(name).tips.length, 3);
+    assert.ok(Array.from(c.getExerciseReplacements(name)).includes(swap), name);
+  }
+  assert.match(c.getTecnicaInfo('Curl inverso').tips[0], /palmas hacia abajo/);
 });
 
 test('Step Up uses the same catalog entry for spelling variants in assigned routines', () => {

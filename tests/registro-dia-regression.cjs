@@ -11,6 +11,40 @@ function load() {
   return context.SLABRegistro;
 }
 
+test('day titles and aliases map to twelve distinct photos', () => {
+  const { dayCover } = load();
+  const names = [
+    ['Empuje', 'Empujes', 'Push A'], ['Jalón', 'Jalones B', 'Tirón', 'Pull 1'],
+    ['Pierna completa', 'Piernas', 'Lower'], ['Torso', 'Torso A', 'Tren superior'],
+    ['Full body', 'Fullbody 2', 'Cuerpo completo'], ['Brazos', 'Bíceps y tríceps'],
+    ['Pierna anterior', 'Cuádriceps'], ['Pierna posterior', 'Glúteos y femorales'],
+    ['Core', 'Abdominales'], ['Cardio', 'HIIT'], ['Hombros', 'Deltoides'], ['Pecho', 'Pectoral']
+  ];
+  const files = new Set();
+  for (const [title, ...aliases] of names) {
+    const image = dayCover(title);
+    assert.match(image, /^assets\/training-days\/[a-z-]+\.webp$/);
+    assert.ok(fs.statSync(path.join(__dirname, '..', image)).size > 1000);
+    files.add(image);
+    for (const alias of aliases) assert.equal(dayCover(alias), image, alias);
+  }
+  assert.equal(files.size, names.length);
+});
+
+test('coach titles override exercise mix and rest days keep the normal icon', () => {
+  const { dayCover } = load();
+  const mix = (...groups) => groups.map(musculo => ({musculo}));
+  assert.equal(dayCover('Torso B', mix('Pierna')), dayCover('Torso'));
+  assert.equal(dayCover('Día 1', mix('Pecho', 'Tríceps', 'Cardio')), dayCover('Empuje'));
+  assert.equal(dayCover('', mix('Espalda', 'Bíceps', 'Core')), dayCover('Jalón'));
+  assert.equal(dayCover('', mix('Bíceps', 'Tríceps')), dayCover('Brazos'));
+  assert.equal(dayCover('', mix('Espalda', 'Pecho')), dayCover('Torso'));
+  assert.equal(dayCover('', mix('Pierna', 'Pecho')), dayCover('Full body'));
+  assert.equal(dayCover('', [{muscleProfile:'romanianDeadlift'}]), dayCover('Pierna posterior'));
+  assert.equal(dayCover('', [null]), '');
+  assert.equal(dayCover('Descanso', []), '');
+});
+
 test('the day focus names the muscle group that repeats the most', () => {
   const { dayFocus } = load();
   assert.equal(dayFocus(['Pecho', 'Pecho', 'Tríceps', 'Hombros']), 'Foco en pecho');

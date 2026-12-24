@@ -133,12 +133,43 @@
       row.append(date,value,edit,remove);list.appendChild(row);
     });
   }
-  async function persist(next, success) {
+  async function readHistory() {
+    var saved = await adapter.get(KEY);
+    if (saved == null) return [];
+    return validate(typeof saved === 'string' ? JSON.parse(saved) : saved);
+  }
+  function showHistory(next) {
+    entries = next;
+    render();
+    document.dispatchEvent(new CustomEvent('slab:weights'));
+  }
+  // Solo cambia la vista. Nunca vuelve a enviar datos que llegaron de otra sesión.
+  async function refresh() {
+    if (!adapter || busy) return;
+    try {
+      var latest = await readHistory();
+      if (!busy && JSON.stringify(latest) !== JSON.stringify(entries)) showHistory(latest);
+    } catch (e) {
+      message('No se pudo leer el historial actualizado. Se conserva la última versión visible.');
+    }
+  }
+  async function persist(next, success, restoring) {
     if(busy)return false;
     busy=true;el('weightSave').disabled=true;
     try {
+      // El adaptador puede haber recibido una versión nueva mientras se editaba la fecha.
+      // Solo restaurar un respaldo validado y confirmado permite sustituir todo el historial.
+      if (!restoring) {
+        var latest;
+        try { latest = await readHistory(); }
+        catch (e) { throw new Error('No se pudo leer el historial. No se guardaron cambios.'); }
+        if (JSON.stringify(latest) !== JSON.stringify(entries) && JSON.stringify(latest) !== JSON.stringify(next)) {
+          showHistory(latest);
+          throw new Error('El historial cambió. Revisa los registros y vuelve a intentarlo.');
+        }
+      }
       if(!await adapter.set(KEY,next)) throw new Error('No se pudo guardar. Inténtalo nuevamente.');
-      entries=next;render();message(success);document.dispatchEvent(new CustomEvent('slab:weights'));
+      showHistory(next);message(success);
       if(entries.length) await adapter.onWeight(entries[entries.length-1].weight);
       return true;
     } catch(e) {message(e.message);return false;}
@@ -147,7 +178,7 @@
   async function init(api) {
     adapter=api;
     el('weightForm').onsubmit=function(event){event.preventDefault();};
-    try {var saved=await api.get(KEY);entries=saved ? validate(typeof saved==='string'?JSON.parse(saved):saved) : [];}
+    try {entries=await readHistory();}
     catch(e) {el('weightSave').disabled=true;message('No se pudo leer el historial de peso. Conserva tu respaldo antes de reemplazarlo.');return;}
     el('weightDate').max=today();el('weightDate').value=today();
     el('weightForm').onsubmit=async function(event) {
@@ -162,8 +193,8 @@
     el('weightRange').onclick=function(event){var button=event.target.closest('button[data-range]');if(!button)return;range=button.dataset.range;this.querySelectorAll('button').forEach(function(b){b.classList.toggle('active',b===button);b.setAttribute('aria-pressed',b===button?'true':'false');});render();};
     render();
   }
-  window.SLABProgress={init:init,render:render,validate:validate,upsert:upsert,
+  window.SLABProgress={init:init,render:render,refresh:refresh,validate:validate,upsert:upsert,
     exportHistory:function(){return entries.map(function(e){return {date:e.date,weight:e.weight};});},
-    restore:async function(value){var next=validate(value);if(!await persist(next,'Historial restaurado.'))throw new Error('No se pudo restaurar el historial de peso');}
+    restore:async function(value){var next=validate(value);if(!await persist(next,'Historial restaurado.',true))throw new Error('No se pudo restaurar el historial de peso');}
   };
 })();

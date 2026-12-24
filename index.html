@@ -35,7 +35,7 @@
 <title>Registro de Entrenamientos | SLAB</title>
 <link rel="stylesheet" href="assets/progress.css?v=20261125-progress-tabs">
 
-<script src="assets/progress.js?v=dinamica-1"></script>
+<script src="assets/progress.js?v=historial-1"></script>
 <script src="assets/motion.js?v=dinamica-1"></script>
 <script src="assets/progress-overview.js?v=dinamica-1"></script>
 <script src="assets/effort.js?v=escala-2"></script>
@@ -2892,6 +2892,13 @@ body.light-mode .home-primary { background:#856329; color:#fff; }
       // Solo «Día 1, 2, 3»: no se asume en qué día de la semana entrena.
       var name = document.createElement('span'); name.textContent = 'Día';
       var mark = document.createElement('strong'); mark.textContent = String(index + 1);
+      if (state.coverForDay) {
+        var photo = document.createElement('img');
+        photo.alt = '';
+        photo.hidden = true;
+        SLABRegistro.setDayCover(photo, state.coverForDay(day.position));
+        button.appendChild(photo);
+      }
       button.append(name, mark);
       if (day.done) {
         var check = document.createElement('i'); check.className = 'home-day-check'; check.textContent = '✓'; check.setAttribute('aria-hidden', 'true');
@@ -3018,7 +3025,7 @@ body.light-mode #journeyPercent {color:#765823;}
 @media(prefers-reduced-motion:reduce) {#journeyFill {transition:none;}}
 </style>
 <link rel="stylesheet" href="assets/app-enhancements.css?v=cardio-1">
-<link rel="stylesheet" href="pilot/browser.css?v=recordatorios-1">
+<link rel="stylesheet" href="pilot/browser.css?v=fotos-2">
 <style>
 .home .home-nutrition {margin-top:18px;}
 .home .home-nutrition .home-card-heading {margin-bottom:10px;}
@@ -3048,9 +3055,9 @@ nav.tabs button:focus-visible {outline:2px solid var(--gold);outline-offset:-3px
 <link rel="stylesheet" href="assets/menu.css?v=dinamica-1">
 <link rel="stylesheet" href="assets/effort.css?v=escala-2">
 <link rel="stylesheet" href="assets/engagement.css?v=adherencia-1">
+<link rel="stylesheet" href="assets/registro.css?v=portadas-1">
+<link rel="stylesheet" href="assets/exercise-detail.css?v=portadas-1">
 <link rel="stylesheet" href="assets/recordatorios.css?v=recordatorios-1">
-<link rel="stylesheet" href="assets/registro.css?v=cardio-1">
-<link rel="stylesheet" href="assets/exercise-detail.css?v=video-1">
 <link rel="stylesheet" href="assets/tecnica-plus.css?v=tecnica-2">
 </head>
 <body>
@@ -3491,6 +3498,7 @@ nav.tabs button:focus-visible {outline:2px solid var(--gold);outline-offset:-3px
           <h2 id="journeyTitle">Día 1</h2>
           <p id="registerDayFocus" hidden></p>
         </div>
+        <img id="registerDayPhoto" alt="" hidden>
         <span id="journeyPercent" aria-hidden="true">0%</span>
       </header>
       <div id="journeyTrack" class="journey-track" role="progressbar" aria-label="Avance del día" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="journeyFill"></div></div>
@@ -3565,7 +3573,7 @@ nav.tabs button:focus-visible {outline:2px solid var(--gold);outline-offset:-3px
       <div id="weightGraph" hidden></div><div id="weightEmpty" class="insight-empty"><strong>Un registro. Un punto de partida.</strong>Guarda tu peso para empezar la curva de evolución.<br>Si elegiste 30 días, prueba también la vista «Todo».</div>
       <form id="weightForm" class="weight-form"><label for="weightDate">Fecha<input type="date" id="weightDate" required></label><label for="weightValue">Peso corporal · kg<input id="weightValue" type="text" inputmode="decimal" placeholder="Ej. 75,5" autocomplete="off" required></label><button id="weightSave" type="submit">Guardar peso</button></form>
       <p id="weightFeedback" class="weight-feedback" role="status" aria-live="polite"></p>
-      <p class="insight-caption">Compara registros tomados en condiciones similares. El historial se guarda en este navegador y se incluye en tu respaldo JSON.</p>
+      <p class="insight-caption">Compara registros tomados en condiciones similares. El historial se sincroniza con tu cuenta y se incluye en tu respaldo JSON.</p>
       <details class="weight-history"><summary id="weightHistoryCount">Historial · 0 registros</summary><div class="weight-list" id="weightList"></div></details>
       </section>
     </section>
@@ -3954,12 +3962,12 @@ nav.tabs button:focus-visible {outline:2px solid var(--gold);outline-offset:-3px
 </div>
 
 <script src="assets/muscle-atlas-data.js?v=20261125-atlas"></script>
-<script src="assets/exercise-muscles.js?v=fotos-1"></script>
-<script src="assets/exercise-detail.js?v=video-1"></script>
-<script src="assets/registro-dia.js?v=dias-2"></script>
+<script src="assets/exercise-muscles.js?v=fotos-2"></script>
+<script src="assets/exercise-detail.js?v=fotos-2"></script>
+<script src="assets/registro-dia.js?v=portadas-1"></script>
 <script src="pilot/rutina-excel.js?v=correcciones-1"></script>
 <script src="pilot/rutina-doc.js?v=documento-1"></script>
-<script src="pilot/browser.js?v=recordatorios-1"></script>
+<script src="pilot/browser.js?v=fotos-2"></script>
 <script>
   /* ── MODAL IMAGEN EJERCICIO ── */
   window.openExImg = function(imgUrl, nombre, musculo) {
@@ -4807,7 +4815,7 @@ nav.tabs button:focus-visible {outline:2px solid var(--gold);outline-offset:-3px
     { nombre: 'Sentadilla sumo en Smith', muscleProfile: 'sumoSquat', imageLocal: 'assets/exercise-photos/sentadilla-sumo-en-smith.webp', musculo: 'Pierna', videoUrl: 'https://www.youtube.com/watch?v=O4MkGm9LB60', svg: '<svg viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="20" cy="5" r="3" fill="#C9A96E"/><line x1="20" y1="8" x2="20" y2="18" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><line x1="10" y1="12" x2="30" y2="12" stroke="#C9A96E" stroke-width="2.5" stroke-linecap="round"/><line x1="20" y1="18" x2="12" y2="30" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><line x1="20" y1="18" x2="28" y2="30" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><line x1="12" y1="30" x2="10" y2="38" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><line x1="28" y1="30" x2="30" y2="38" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/></svg>' },
     { nombre: 'Sentadilla sumo con mancuerna', muscleProfile: 'sumoSquat', imageLocal: 'assets/exercise-photos/sentadilla-sumo-con-mancuerna.webp', musculo: 'Pierna', videoUrl: 'https://www.youtube.com/watch?v=tKs9SI7PEz8', svg: '<svg viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="20" cy="5" r="3" fill="#C9A96E"/><line x1="20" y1="8" x2="20" y2="18" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><line x1="10" y1="12" x2="30" y2="12" stroke="#C9A96E" stroke-width="2.5" stroke-linecap="round"/><line x1="20" y1="18" x2="12" y2="30" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><line x1="20" y1="18" x2="28" y2="30" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><line x1="12" y1="30" x2="10" y2="38" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><line x1="28" y1="30" x2="30" y2="38" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/></svg>' },
     { nombre: 'Peso muerto', imgId: '10', muscleProfile: 'deadlift', imageLocal: 'assets/exercise-photos/peso-muerto.webp', tutorial: {file: 'peso-muerto-v1', seconds: 30}, musculo: 'Espalda',  videoUrl: 'https://www.youtube.com/shorts/iKCJCydYYrE', svg: '<svg viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="20" cy="5" r="3" fill="#C9A96E"/><line x1="20" y1="8" x2="20" y2="20" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><path d="M12 20 Q20 16 28 20" stroke="#C9A96E" stroke-width="2" fill="none" stroke-linecap="round"/><line x1="12" y1="20" x2="12" y2="30" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><line x1="28" y1="20" x2="28" y2="30" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><rect x="4" y="28" width="36" height="4" rx="2" fill="#A8895A"/><rect x="2" y="26" width="4" height="8" rx="1.5" fill="#C9A96E"/><rect x="34" y="26" width="4" height="8" rx="1.5" fill="#C9A96E"/></svg>' },
-    { nombre: 'Peso muerto rumano', imgId: '11', muscleProfile: 'romanianDeadlift', imageLocal: 'assets/exercise-photos/peso-muerto-rumano.webp',                  musculo: 'Pierna',   videoUrl: 'https://youtube.com/shorts/7BdVi5qJ7E4', svg: '<svg viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="20" cy="5" r="3" fill="#C9A96E"/><line x1="20" y1="8" x2="20" y2="18" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><line x1="10" y1="12" x2="30" y2="12" stroke="#C9A96E" stroke-width="2.5" stroke-linecap="round"/><line x1="20" y1="18" x2="12" y2="30" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><line x1="20" y1="18" x2="28" y2="30" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><line x1="12" y1="30" x2="10" y2="38" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><line x1="28" y1="30" x2="30" y2="38" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/></svg>' },
+    { nombre: 'Peso muerto rumano', imgId: '11', muscleProfile: 'romanianDeadlift', imageLocal: 'assets/exercise-photos/peso-muerto-rumano.webp', tutorial: {file: 'peso-muerto-higgsfield', seconds: 30, comparison: 'Peso muerto convencional'}, musculo: 'Pierna',   videoUrl: 'https://youtube.com/shorts/7BdVi5qJ7E4', svg: '<svg viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="20" cy="5" r="3" fill="#C9A96E"/><line x1="20" y1="8" x2="20" y2="18" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><line x1="10" y1="12" x2="30" y2="12" stroke="#C9A96E" stroke-width="2.5" stroke-linecap="round"/><line x1="20" y1="18" x2="12" y2="30" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><line x1="20" y1="18" x2="28" y2="30" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><line x1="12" y1="30" x2="10" y2="38" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><line x1="28" y1="30" x2="30" y2="38" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/></svg>' },
     { nombre: 'Hiperextensiones', imgId: '12', muscleProfile: 'backExtension', imageLocal: 'assets/exercise-photos/hiperextensiones.webp',                    musculo: 'Pierna',   videoUrl: 'https://www.youtube.com/shorts/EiyvxSP-keA', svg: '<svg viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="20" cy="5" r="3" fill="#C9A96E"/><line x1="20" y1="8" x2="20" y2="18" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><line x1="10" y1="12" x2="30" y2="12" stroke="#C9A96E" stroke-width="2.5" stroke-linecap="round"/><line x1="20" y1="18" x2="12" y2="30" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><line x1="20" y1="18" x2="28" y2="30" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><line x1="12" y1="30" x2="10" y2="38" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><line x1="28" y1="30" x2="30" y2="38" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/></svg>' },
     { nombre: 'Prensa de piernas', imgId: '13', muscleProfile: 'squat', imageLocal: 'assets/exercise-photos/prensa-de-piernas.webp',                   musculo: 'Pierna',   videoUrl: 'https://www.youtube.com/shorts/yA1PxiwLABg', svg: '<svg viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="20" cy="5" r="3" fill="#C9A96E"/><line x1="20" y1="8" x2="20" y2="18" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><line x1="10" y1="12" x2="30" y2="12" stroke="#C9A96E" stroke-width="2.5" stroke-linecap="round"/><line x1="20" y1="18" x2="12" y2="30" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><line x1="20" y1="18" x2="28" y2="30" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><line x1="12" y1="30" x2="10" y2="38" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><line x1="28" y1="30" x2="30" y2="38" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/></svg>' },
     { nombre: 'Extensión de cuádriceps', imgId: '14', muscleProfile: 'legExtension', imageLocal: 'assets/exercise-photos/extension-de-cuadriceps.webp',             musculo: 'Pierna',   videoUrl: 'https://www.youtube.com/shorts/4k8GkDBTrXE', svg: '<svg viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="20" cy="5" r="3" fill="#C9A96E"/><line x1="20" y1="8" x2="20" y2="18" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><line x1="10" y1="12" x2="30" y2="12" stroke="#C9A96E" stroke-width="2.5" stroke-linecap="round"/><line x1="20" y1="18" x2="12" y2="30" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><line x1="20" y1="18" x2="28" y2="30" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><line x1="12" y1="30" x2="10" y2="38" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><line x1="28" y1="30" x2="30" y2="38" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/></svg>' },
@@ -4939,14 +4947,18 @@ nav.tabs button:focus-visible {outline:2px solid var(--gold);outline-offset:-3px
     { nombre: 'Press banca con agarre cerrado', musculo: 'Tríceps', muscleProfile: 'jmPress', imageLocal: 'assets/exercise-photos/press-banca-con-agarre-cerrado.webp' },
     { nombre: 'Extensión de tríceps sobre la cabeza en polea', musculo: 'Tríceps', muscleProfile: 'overheadTriceps', imageLocal: 'assets/exercise-photos/extension-de-triceps-sobre-la-cabeza-en-polea.webp' },
     { nombre: 'Plancha con antebrazos sobre banco', musculo: 'Core', muscleProfile: 'plank', imageLocal: 'assets/exercise-photos/plancha-con-antebrazos-sobre-banco.webp' },
-    { nombre: 'Crunch abdominal en polea', musculo: 'Core', muscleProfile: 'crunch', imageLocal: 'assets/exercise-photos/crunch-abdominal-en-polea.webp', videoUrl: 'https://www.youtube.com/watch?v=0KEP6A1deBE', svg: '' }
+    { nombre: 'Crunch abdominal en polea', musculo: 'Core', muscleProfile: 'crunch', imageLocal: 'assets/exercise-photos/crunch-abdominal-en-polea.webp', videoUrl: 'https://www.youtube.com/watch?v=0KEP6A1deBE', svg: '' },
+    { nombre: 'Peso muerto rumano con mancuernas', musculo: 'Pierna', muscleProfile: 'romanianDeadlift', imageLocal: 'assets/exercise-photos/peso-muerto-rumano-con-mancuernas.webp' },
+    { nombre: 'Peso muerto rumano en máquina', musculo: 'Pierna', muscleProfile: 'romanianDeadlift', imageLocal: 'assets/exercise-photos/peso-muerto-rumano-en-maquina.webp' },
+    { nombre: 'Curl inverso', musculo: 'Bíceps', muscleProfile: 'reverseCurl', imageLocal: 'assets/exercise-photos/curl-inverso.webp' },
+    { nombre: 'Curl bíceps predicador unilateral con mancuernas', musculo: 'Bíceps', muscleProfile: 'bicepsCurl', imageLocal: 'assets/exercise-photos/curl-biceps-predicador-unilateral-con-mancuernas.webp' }
   );
   // Casa: ejercicios disponibles con mancuernas, bandas, barra y peso corporal.
   var HOME_EXERCISES = [
     'Flexiones', 'Burpees',
     'Plancha lateral', 'Rueda abdominal', 'Dead bug', 'Crunch en el suelo',
     'Caminata', 'Trote', 'Saltar la cuerda', 'Jumping jacks',
-    'Peso muerto con mancuernas', 'Puente de glúteos con carga', 'Plancha con antebrazos sobre banco',
+    'Peso muerto con mancuernas', 'Peso muerto rumano con mancuernas', 'Curl inverso', 'Puente de glúteos con carga', 'Plancha con antebrazos sobre banco',
     'Dominadas lastradas', 'Mantención isométrica de dominadas con banda', 'Remo invertido en TRX',
     'Sentadilla', 'Sentadilla con barra', 'Sentadilla búlgara con barra', 'Sentadilla búlgara', 'Sentadilla goblet', 'Sentadilla sumo con mancuerna', 'Zancadas', 'Step Up con mancuernas', 'Elevación de talones',
     'Peso muerto', 'Peso muerto rumano', 'Hip thrust en barra', 'Remo con barra', 'Press militar',
@@ -4986,6 +4998,23 @@ nav.tabs button:focus-visible {outline:2px solid var(--gold);outline-offset:-3px
     EXERCISE_DB_INDEX[replacementKey(ex.nombre)] = ex;
   });
 
+  // Solo estas claves tienen una foto local. El nombre, la nota y la modalidad
+  // de cada ejercicio siguen perteneciendo a la biblioteca del entrenador.
+  var CUSTOM_EXERCISE_MEDIA = new Map([
+    ['vuelos laterales con banda', 'lateralRaise'],
+    ['caminata lateral con banda', 'hipAbduction'],
+    ['press con mancuernas en el suelo', 'chestPress'],
+    ['elevacion lateral', 'lateralRaise'],
+    ['elevacion de talon unilateral', 'calfRaise'],
+    ['remo inclinado con codos abiertos', 'wideRow'],
+    ['pullover en el suelo', 'pullover'],
+    ['elevacion en t boca abajo', 'proneT'],
+    ['curl supino con mancuernas', 'bicepsCurl'],
+    ['zancada hacia atras', 'splitSquat'],
+    ['puente de gluteos unilateral', 'hipThrust'],
+    ['caminata de talones en puente', 'bridgeWalkout'],
+  ]);
+
   // Ejercicios propios del entrenador: se suman a la biblioteca (búsqueda, técnica, cambios
   // de ejercicio y el editor de rutinas del panel). Uno con el mismo nombre que uno de la
   // biblioteca no la reemplaza.
@@ -5005,6 +5034,10 @@ nav.tabs button:focus-visible {outline:2px solid var(--gold);outline-offset:-3px
         nombre: item.nombre.trim(), musculo: item.musculo || 'Cuerpo completo', videoUrl: item.video || '', svg: '',
         custom: true, customNote: item.nota || '', homeOnly: item.lugar === 'casa',
       };
+      if (CUSTOM_EXERCISE_MEDIA.has(key)) {
+        ex.imageLocal = 'assets/exercise-photos/' + key.replace(/ /g, '-') + '.webp';
+        ex.muscleProfile = CUSTOM_EXERCISE_MEDIA.get(key);
+      }
       EXERCISE_DB.push(ex);
       EXERCISE_DB_INDEX[key] = ex;
       if (item.lugar === 'casa' || item.lugar === 'ambos') HOME_EXERCISES.push(ex.nombre);
@@ -5085,6 +5118,18 @@ nav.tabs button:focus-visible {outline:2px solid var(--gold);outline-offset:-3px
         'Coloca un escalón firme frente a una polea baja, con el cable libre a un costado',
         'Sostén la manilla junto al cuerpo y sube empujando con todo el pie de apoyo',
         'Controla la bajada con la misma pierna y completa las repeticiones por lado'
+      ]
+    },
+    rumano_barra: {
+      tips: [
+        'Empieza de pie con la barra frente a los muslos y las rodillas ligeramente flexionadas.',
+        'Lleva la cadera hacia atrás y mantén la barra cerca de las piernas, con la espalda neutra.',
+        'Detén la bajada al sentir tensión detrás de los muslos. Vuelve de pie extendiendo la cadera.'
+      ],
+      errores: [
+        'Intentar tocar el suelo en cada repetición',
+        'Doblar cada vez más las rodillas durante la bajada',
+        'Separar la barra de las piernas o redondear la espalda'
       ]
     },
     hinge: {
@@ -5227,6 +5272,30 @@ nav.tabs button:focus-visible {outline:2px solid var(--gold);outline-offset:-3px
         'Desciende con control y completa las repeticiones por lado'
       ]
     },
+    rumano_mancuernas: {
+      errores: ['Convertirlo en una sentadilla doblando mucho las rodillas', 'Alejar las mancuernas de las piernas', 'Redondear la espalda por buscar más recorrido'],
+      tips: [
+        'Parte de pie con las mancuernas delante de los muslos y las rodillas apenas flexionadas',
+        'Lleva la cadera hacia atrás y baja las mancuernas pegadas a las piernas hasta sentir el estiramiento atrás del muslo',
+        'Sube empujando la cadera hacia delante, sin inclinar el tronco hacia atrás al terminar'
+      ]
+    },
+    rumano_maquina: {
+      errores: ['Pararse tan lejos que la barra tire de la espalda', 'Bajar doblando las rodillas en vez de llevar la cadera atrás', 'Entrenar sin ajustar los topes de seguridad'],
+      tips: [
+        'En Smith u otra máquina guiada, ajusta los topes y ponte con la barra casi rozando los muslos',
+        'Lleva la cadera hacia atrás con las rodillas apenas flexionadas y la espalda neutra',
+        'Baja hasta sentir el estiramiento atrás del muslo y vuelve empujando la cadera hacia delante'
+      ]
+    },
+    curl_inverso: {
+      errores: ['Doblar las muñecas hacia abajo al subir', 'Balancear el tronco o adelantar los codos', 'Usar el mismo peso que en el curl normal'],
+      tips: [
+        'Toma la barra con las palmas hacia abajo, al ancho de los hombros',
+        'Flexiona los codos sin separarlos del cuerpo y mantén las muñecas firmes y rectas',
+        'Baja lento y con control: trabaja el antebrazo y el braquial, así que necesita menos peso'
+      ]
+    },
     curl_polea_cajon: {
       errores: ['Apoyar solo parte del pie en el cajón', 'Balancear el tronco o adelantar los codos', 'Doblar las muñecas o acortar la bajada'],
       tips: [
@@ -5346,7 +5415,7 @@ nav.tabs button:focus-visible {outline:2px solid var(--gold);outline-offset:-3px
     'sentadilla belt squat': 'sentadilla', 'sentadilla en smith': 'sentadilla', 'sentadilla búlgara con barra': 'sentadilla',
     'sentadilla sumo en smith': 'sentadilla', 'sentadilla sumo con mancuerna': 'sentadilla',
     'zancadas': 'sentadilla', 'step up con mancuernas': 'step_up', 'step up en máquina': 'step_up_smith', 'step up en polea': 'step_up_polea',
-    'peso muerto': 'hinge', 'peso muerto rumano': 'hinge', 'hip thrust en barra': 'hinge',
+    'peso muerto': 'hinge', 'peso muerto rumano': 'rumano_barra', 'hip thrust en barra': 'hinge',
     'hip thrust en máquina': 'hinge', 'hiperextensiones': 'hinge', 'patada de glúteo': 'hinge',
     'press pecho en máquina': 'press_horizontal', 'press inclinado en smith': 'press_horizontal',
     'peck deck': 'pecho_aislamiento',
@@ -5363,7 +5432,8 @@ nav.tabs button:focus-visible {outline:2px solid var(--gold);outline-offset:-3px
     'elevación de talones en prensa': 'pantorrilla', 'elevación de talones en máquina': 'pantorrilla',
     'plancha lateral': 'core', 'crunch en el suelo': 'core', 'plancha con antebrazos sobre banco': 'core',
     'jalón al pecho en máquina': 'traccion_vertical', 'jalón unilateral en máquina': 'traccion_vertical',
-    'peso muerto con mancuernas': 'hinge', 'muscle up asistido con banda': 'muscle_up',
+    'peso muerto con mancuernas': 'hinge', 'peso muerto rumano con mancuernas': 'rumano_mancuernas', 'peso muerto rumano en máquina': 'rumano_maquina',
+    'curl inverso': 'curl_inverso', 'curl bíceps predicador unilateral con mancuernas': 'curl_predicador_mancuerna', 'muscle up asistido con banda': 'muscle_up',
     'curl martillo con cuerda en polea': 'curl_biceps', 'curl bíceps en polea': 'curl_biceps',
     'press inclinado en máquina': 'press_horizontal', 'press banca con agarre cerrado': 'press_horizontal',
     'mantención isométrica de dominadas': 'traccion_vertical', 'muscle up': 'muscle_up',
@@ -5590,6 +5660,14 @@ nav.tabs button:focus-visible {outline:2px solid var(--gold);outline-offset:-3px
     }
   }
 
+  function coverForDay(position) {
+    var title = dayTitle(position.month, position.week, position.day);
+    var cover = SLABRegistro.dayCover(title);
+    if (cover) return cover;
+    var rows = STATE.data[dayKey(position.month, position.week, position.day)] || [];
+    return SLABRegistro.dayCover('', namedExercises(rows).map(function(ex) { return findExercise(ex.nombre); }));
+  }
+
   // La semana: un renglón por día con su nombre, foco y avance.
   function renderDayPills() {
     var el = document.getElementById('dayStrip');
@@ -5634,6 +5712,11 @@ nav.tabs button:focus-visible {outline:2px solid var(--gold);outline-offset:-3px
       icon.innerHTML = complete
         ? '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>'
         : EXERCISE_ICON;
+      var photo = document.createElement('img');
+      photo.alt = '';
+      photo.hidden = true;
+      SLABRegistro.setDayCover(photo, coverForDay({month: STATE.month, week: STATE.week, day: d}));
+      icon.appendChild(photo);
       // «Día 1 · 6 ejercicios», el nombre del día («Torso A») y, más chico, «Foco en pecho».
       var text = document.createElement('span');
       text.className = 'week-day-text';
@@ -5725,6 +5808,8 @@ nav.tabs button:focus-visible {outline:2px solid var(--gold);outline-offset:-3px
   [
     "Peso muerto",
     "Peso muerto rumano",
+    "Peso muerto rumano con mancuernas",
+    "Peso muerto rumano en máquina",
     "Peso muerto con mancuernas"
   ],
   [
@@ -5850,7 +5935,8 @@ nav.tabs button:focus-visible {outline:2px solid var(--gold);outline-offset:-3px
   ],
   [
     "Curl martillo",
-    "Curl martillo con cuerda en polea"
+    "Curl martillo con cuerda en polea",
+    "Curl inverso"
   ],
   [
     "Curl bíceps banco inclinado",
@@ -5859,6 +5945,7 @@ nav.tabs button:focus-visible {outline:2px solid var(--gold);outline-offset:-3px
   [
     "Curl bíceps predicador",
     "Curl bíceps predicador con mancuerna",
+    "Curl bíceps predicador unilateral con mancuernas",
     "Curl predicador en máquina"
   ],
   [
@@ -6016,6 +6103,10 @@ nav.tabs button:focus-visible {outline:2px solid var(--gold);outline-offset:-3px
     ['remo en polea baja', 'remo en polea'], ['remo sentado en polea', 'remo en polea'],
     ['hiperextensiones en banco a 45°', 'hiperextensiones'], ['curl femoral sentado', 'curl femoral'],
     ['pull over en polea', 'pull over'], ['face pull con banda', 'face pull con banda elastica'],
+    ['curl inverso con barra', 'curl inverso'], ['curl inverso con barra z', 'curl inverso'],
+    ['peso muerto rumano en smith', 'peso muerto rumano en maquina'], ['peso muerto rumano mancuernas', 'peso muerto rumano con mancuernas'],
+    ['curl biceps predicador unilateral con mancuerna', 'curl biceps predicador unilateral con mancuernas'],
+    ['curl biceps predicador unilateral', 'curl biceps predicador unilateral con mancuernas'],
     ['curl biceps con mancuernas', 'curl biceps'], ['patada de gluteo en polea', 'patada de gluteo'],
     ['dominadas con pausa', 'mantencion isometrica de dominadas']
   ]);
@@ -6147,6 +6238,7 @@ nav.tabs button:focus-visible {outline:2px solid var(--gold);outline-offset:-3px
     var progress = sessionProgressState(arr);
     var name = dayTitle(STATE.month, STATE.week, STATE.day);
     title.textContent = name || 'Día ' + STATE.day;
+    if (SLABRegistro.setDayCover) SLABRegistro.setDayCover(document.getElementById('registerDayPhoto'), coverForDay(STATE));
     document.getElementById('registerDayEyebrow').textContent = 'Semana ' + ((STATE.month - 1) * 4 + STATE.week) + ' · Día ' + STATE.day;
     var focus = document.getElementById('registerDayFocus');
     focus.textContent = dayFocusText(arr);
@@ -9067,7 +9159,7 @@ nav.tabs button:focus-visible {outline:2px solid var(--gold);outline-offset:-3px
   /* ══════════════════════════════════════
      TABS — orden: Registro, Progreso, Calcular RPE, Récords
   ══════════════════════════════════════ */
-  function renderHome() { renderPersonalProfile(); if (window.SLABCheckin) SLABCheckin.render(); SLABHome.render({data: STATE.data, startDate: _startDateStr, trainingDays: trainingDays, name: getClientName(), mode: trainingMode === 'casa' ? 'Casa' : 'Gimnasio', quarter: STATE.quarter, position: {month: STATE.month, week: STATE.week, day: STATE.day}}, function(pos) { STATE.month = pos.month; STATE.week = pos.week; STATE.day = pos.day; registerView = 'day'; renderAll(); switchTab('registro'); }); }
+  function renderHome() { renderPersonalProfile(); if (window.SLABCheckin) SLABCheckin.render(); SLABHome.render({coverForDay: coverForDay, data: STATE.data, startDate: _startDateStr, trainingDays: trainingDays, name: getClientName(), mode: trainingMode === 'casa' ? 'Casa' : 'Gimnasio', quarter: STATE.quarter, position: {month: STATE.month, week: STATE.week, day: STATE.day}}, function(pos) { STATE.month = pos.month; STATE.week = pos.week; STATE.day = pos.day; registerView = 'day'; renderAll(); switchTab('registro'); }); }
   function renderAll() { ensureUnlockedPosition(); renderQuarterSelectors(); renderHome(); renderNavSelector(); renderDayPills(); applyRegisterView(); renderExercises(); updateBtnHoy(); renderTopbarSub(); }
   var TAB_TITLES = {
     'inicio': 'INICIO',
@@ -10434,9 +10526,9 @@ nav.tabs button:focus-visible {outline:2px solid var(--gold);outline-offset:-3px
     var videoLabel = '';
     if (tutorial) {
       player.querySelector('a').href = videoUrl;
-      player.querySelector('strong').textContent = entry.nombre;
+      player.querySelector('strong').textContent = tutorial.comparison || entry.nombre;
       videoUrl = player.dataset.videoRoot + tutorial.file + '.mp4';
-      videoLabel = 'Ver técnica con voz · ' + tutorial.seconds + ' s';
+      videoLabel = (tutorial.comparison ? 'Comparar con el convencional' : 'Ver técnica con voz') + ' · ' + tutorial.seconds + ' s';
     }
     videoBtn.querySelector('span').textContent = videoLabel || 'Ver video';
     videoBtn.onclick = tutorial ? playTecnicaVideo : null;
@@ -10457,6 +10549,24 @@ nav.tabs button:focus-visible {outline:2px solid var(--gold);outline-offset:-3px
       detail.renderGuide(document.getElementById('exdGuia'), {
         name: entry.nombre, info: getTecnicaInfo(entry.nombre), muscles: exerciseMuscles(catalogEntry),
         videoUrl: videoUrl, videoLabel: videoLabel, playVideo: videoBtn.onclick
+      });
+    }
+    // La demostración parte del suelo. En el rumano se ofrece como comparación
+    // y el video de la variante asignada sigue disponible en ambas pestañas.
+    modal.querySelectorAll('.tecnica-comparison').forEach(function(node) { node.remove(); });
+    if (tutorial && tutorial.comparison) {
+      modal.querySelectorAll('#tecnicaDetailVideo, #exdGuia .exd-video-link').forEach(function(link) {
+        var comparison = document.createElement('div');
+        comparison.className = 'tecnica-comparison';
+        var primary = document.createElement('a');
+        primary.href = entry.videoUrl;
+        primary.target = '_blank';
+        primary.rel = 'noopener noreferrer';
+        primary.textContent = 'Ver técnica del rumano en YouTube ↗';
+        var note = document.createElement('p');
+        note.textContent = 'El rumano empieza de pie. En el video comparativo, el peso muerto convencional parte del suelo.';
+        comparison.append(primary, note);
+        link.before(comparison);
       });
     }
     showTecnicaTab(options.tab || 'resumen');
@@ -10607,6 +10717,8 @@ nav.tabs button:focus-visible {outline:2px solid var(--gold);outline-offset:-3px
           if (hasPendingSave) flushPendingSave();
           await loadData();
           if (keys.indexOf('slab-training-days') >= 0) await loadTrainingDays();
+          if (keys.indexOf('slab-bodyweight-history') >= 0) await SLABProgress.refresh();
+          if (keys.indexOf('slab_peso_corporal') >= 0) await loadPesoCorporal();
           renderAll();
           if (keys.some(function(key) { return /^slab-registro-plan/.test(key); })) showToast('Tu rutina está al día', 'ok', 2000);
         } catch (error) {

@@ -291,6 +291,20 @@
   border-color: var(--gold);
   font-weight: 700;
 }
+#tecnicaDetailModal .tecnica-comparison a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--text);
+  font: 600 14px/1.4 var(--font-body);
+  text-underline-offset: 3px;
+}
+#tecnicaDetailModal .tecnica-comparison p {
+  margin: 5px 0 10px;
+  font: 500 14px/1.5 var(--font-body);
+  color: var(--text-mid);
+}
+#tecnicaDetailModal .tecnica-comparison + a { margin-top: 0; }
 #tecnicaPlayer {
   margin: auto;
   padding: 0;

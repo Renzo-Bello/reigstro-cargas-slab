@@ -5,12 +5,15 @@ const vm=require('node:vm');
 const path=require('node:path');
 const source=fs.readFileSync(path.join(__dirname,'../assets/progress.js'),'utf8');
 const html=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8');
-function node(){return {children:[],value:'',hidden:false,disabled:false,textContent:'',dataset:{},classList:{toggle(){}},setAttribute(){},focus(){},appendChild(n){this.children.push(n);},append(...items){this.children.push(...items);},replaceChildren(...items){this.children=items;},querySelectorAll(){return [];}};}
+function node(){return {children:[],value:'',hidden:false,disabled:false,textContent:'',dataset:{},style:{},classList:{toggle(){}},setAttribute(){},focus(){},appendChild(n){this.children.push(n);},append(...items){this.children.push(...items);},replaceChildren(...items){this.children=items;},querySelectorAll(){return [];}};}
 function harness(initial){
   const nodes=new Proxy({}, {get(target,key){return target[key]||(target[key]=node());}});let saved=initial,allowSave=true,weight=null;
-  const c=vm.createContext({window:{},document:{getElementById:id=>nodes[id]||(nodes[id]=node()),createElement:node,createElementNS:node},confirm:()=>true});vm.runInContext(source,c);
+  const document=Object.assign(new EventTarget(),{getElementById:id=>nodes[id],createElement:node,createElementNS:node});
+  let changes=0;
+  document.addEventListener('slab:weights',()=>changes++);
+  const c=vm.createContext({window:{},document,CustomEvent,confirm:()=>true});vm.runInContext(source,c);
   const api=c.window.SLABProgress;
-  return {api,nodes,init:()=>api.init({get:async()=>saved,set:async(k,v)=>{if(!allowSave)return false;saved=JSON.parse(JSON.stringify(v));return true;},onWeight:async v=>weight=v}),saved:()=>saved,weight:()=>weight,fail:()=>allowSave=false};
+  return {api,nodes,init:()=>api.init({get:async()=>saved,set:async(k,v)=>{if(!allowSave)return false;saved=JSON.parse(JSON.stringify(v));return true;},onWeight:async v=>weight=v}),saved:()=>saved,weight:()=>weight,fail:()=>allowSave=false,changes:()=>changes,remote:value=>{saved=value;}};
 }
 test('weight accepts comma, sorts dates, replaces duplicates and rejects invalid values',()=>{
   const {api}=harness();let log=api.upsert([],'2026-01-03','75,5');log=api.upsert(log,'2026-01-01','76');log=api.upsert(log,'2026-01-03','75,2');
@@ -21,6 +24,7 @@ test('weight accepts comma, sorts dates, replaces duplicates and rejects invalid
 test('weight form saves, redraws, edits, deletes and reloads',async()=>{
   const h=harness();await h.init();h.nodes.weightDate.value='2026-01-03';h.nodes.weightValue.value='75,5';await h.nodes.weightForm.onsubmit({preventDefault(){}});
   assert.equal(h.saved()[0].weight,75.5);assert.equal(h.nodes.weightGraph.children.length,1);assert.equal(h.nodes.weightEmpty.hidden,true);
+  assert.equal(h.changes(),1);assert.equal(h.weight(),75.5);
   h.nodes.weightValue.value='75,2';await h.nodes.weightForm.onsubmit({preventDefault(){}});assert.equal(h.saved().length,1);
   h.nodes.weightDate.value='2026-01-01';h.nodes.weightValue.value='76';await h.nodes.weightForm.onsubmit({preventDefault(){}});assert.equal(h.weight(),75.2);
   const reload=harness(JSON.stringify(h.saved()));await reload.init();assert.equal(reload.api.exportHistory().length,2);
@@ -29,6 +33,27 @@ test('weight form saves, redraws, edits, deletes and reloads',async()=>{
 test('failed writes preserve history and show an error',async()=>{
   const h=harness([{date:'2026-01-01',weight:76}]);await h.init();h.fail();h.nodes.weightDate.value='2026-01-02';h.nodes.weightValue.value='75';await h.nodes.weightForm.onsubmit({preventDefault(){}});
   assert.equal(h.api.exportHistory().length,1);assert.match(h.nodes.weightFeedback.textContent,/No se pudo guardar/);assert.equal(h.nodes.weightSave.disabled,false);
+  assert.deepEqual(h.saved(),[{date:'2026-01-01',weight:76}]);assert.equal(h.changes(),0);assert.equal(h.weight(),null);
+});
+test('a stale weight form cannot replace a newer journal from another device',async()=>{
+  const first={date:'2026-01-01',weight:76};
+  const other={date:'2026-01-02',weight:75.7};
+  const h=harness([first]);await h.init();
+  h.remote(JSON.stringify([first,other]));
+  h.nodes.weightDate.value='2026-01-03';h.nodes.weightValue.value='75,4';
+  const submit=()=>h.nodes.weightForm.onsubmit({preventDefault(){}});
+  await submit();
+  assert.equal(h.saved(),JSON.stringify([first,other]));
+  assert.equal(h.api.exportHistory().length,2);assert.match(h.nodes.weightFeedback.textContent,/cambió/);
+  assert.equal(h.nodes.weightValue.value,'75,4');
+  await submit();
+  assert.deepEqual(h.saved(),[first,other,{date:'2026-01-03',weight:75.4}]);
+});
+test('a damaged remote journal cannot be silently replaced by the open form',async()=>{
+  const first={date:'2026-01-01',weight:76};
+  const h=harness([first]);await h.init();h.remote('broken');
+  await h.nodes.weightList.children[0].children[3].onclick();
+  assert.equal(h.saved(),'broken');assert.equal(h.api.exportHistory()[0].weight,76);assert.equal(h.changes(),0);
 });
 test('empty and corrupted journals never invent measurements',async()=>{
   const h=harness();await h.init();assert.equal(h.api.exportHistory().length,0);assert.equal(h.nodes.weightLatest.textContent,'—');

@@ -1013,6 +1013,12 @@ html.pilot-locked body > :not(#pilot-auth, #pilot-password-dialog, #pilot-codes-
   margin-bottom: 10px;
 }
 
+#pilot-routine-cover { width: 62px; height: 62px; border-radius: 12px; object-fit: cover; }
+.pilot-routine-day:has(#pilot-routine-cover:not([hidden])) {
+  grid-template-columns: 62px minmax(0, 1fr);
+  align-items: center;
+}
+.pilot-routine-day #pilot-routine-daytitle-label { grid-column: 1 / -1; }
 .pilot-routine-day label[hidden],
 .pilot-suggest[hidden] {
   display: none;
@@ -3205,7 +3211,27 @@ body.light-mode .pilot-overview-value {
   min-width: 0;
 }
 
+.pilot-library-list li div:has(.pilot-library-photo) {
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 10px;
+}
+
+.pilot-library-photo {
+  grid-row: 1 / 3;
+  width: 56px;
+  height: 56px;
+  object-fit: contain;
+  border-radius: 9px;
+  background: #fff;
+}
+
+@media (max-width: 560px) {
+  .pilot-library-list li { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pilot-library-list li div { grid-column: 1 / -1; }
+}
+
 .pilot-library-list strong {
+  align-self: end;
   overflow-wrap: anywhere;
   font-size: 14px;
 }

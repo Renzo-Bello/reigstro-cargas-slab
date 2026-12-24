@@ -10,6 +10,8 @@ window.SLAB_EXERCISE_MUSCLES = {
   legExtension:       [['Cuádriceps'], []],
   legCurl:            [['Isquiotibiales'], ['Gastrocnemio']],
   hipThrust:          [['Glúteo mayor'], ['Isquiotibiales', 'Aductor mayor']],
+  bridgeWalkout:      [['Isquiotibiales'], ['Glúteo mayor', 'Core']],
+  proneT:             [['Deltoides posterior', 'Trapecio medio'], ['Romboides']],
   calfRaise:          [['Gastrocnemio', 'Sóleo'], []],
   legRaise:           [['Flexores de cadera', 'Recto abdominal'], ['Oblicuos']],
   hipAdduction:       [['Aductores de cadera'], []],

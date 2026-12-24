@@ -14,6 +14,67 @@
     'Bíceps': 'bíceps', 'Tríceps': 'tríceps', 'Core': 'core', 'Cuerpo completo': 'cuerpo completo',
   };
 
+  // El nombre elegido por el entrenador tiene prioridad. Los sufijos A/B y los números son opcionales.
+  function coverByTitle(title) {
+    var text = String(title || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+      .replace(/[^a-z]+/g, ' ').trim();
+    if (/\b(full ?body|cuerpo (completo|entero)|full|global)\b/.test(text)) return 'full-body';
+    if (/\b(torso|tren superior|upper|superior)\b/.test(text) || (/\bpecho\b/.test(text) && /\bespalda\b/.test(text))) return 'torso';
+    if (/\b(empujes?|push)\b/.test(text)) return 'empuje';
+    if (/\b(jalon(es)?|tiron(es)?|traccion(es)?|pull|espalda)\b/.test(text)) return 'jalon';
+    if (/\b(piernas? anterior(es)?|cuadriceps?|quads?)\b/.test(text)) return 'cuadriceps';
+    if (/\b(piernas? posterior(es)?|gluteos?|femoral(es)?|isquio[a-z]*|cadena posterior|hamstrings?)\b/.test(text)) return 'posterior';
+    if (/\b(piernas?|tren inferior|inferior|lower|legs?)\b/.test(text)) return 'pierna';
+    if (/\b(brazos?|arms?)\b/.test(text)) return 'brazos';
+    if (/\b(pecho|pectoral(es)?|chest)\b/.test(text)) return 'pecho';
+    if (/\b(hombros?|deltoides|shoulders?)\b/.test(text)) return 'hombros';
+    if (/\b(biceps?|triceps?)\b/.test(text)) return 'brazos';
+    if (/\b(core|abs|abdomen|abdominal(es)?)\b/.test(text)) return 'core';
+    if (/\b(cardio|hiit|running|trote|carrera|caminata|aerobico)\b/.test(text)) return 'cardio';
+    return '';
+  }
+
+  function coverByExercises(entries) {
+    var groups = new Set();
+    (entries || []).forEach(function(ex) {
+      if (!ex) return;
+      var profile = ex.muscleProfile || ex.profile;
+      if (['deadlift', 'romanianDeadlift', 'hipThrust', 'legCurl'].includes(profile)) groups.add('posterior');
+      else if (profile === 'legExtension') groups.add('cuadriceps');
+      else if (profile === 'facePull') groups.add('jalon');
+      else if (ex.musculo === 'Bíceps') groups.add('biceps');
+      else if (ex.musculo === 'Tríceps') groups.add('triceps');
+      else groups.add(coverByTitle(ex.musculo));
+    });
+    var has = function(key) { return groups.has(key); };
+    var legs = has('posterior') || has('cuadriceps') || has('pierna');
+    var push = has('pecho') || has('hombros');
+    var pull = has('jalon');
+    if (has('full-body') || (legs && (push || pull))) return 'full-body';
+    if (has('pierna') || (has('posterior') && has('cuadriceps'))) return 'pierna';
+    if (legs) return has('posterior') ? 'posterior' : 'cuadriceps';
+    if (push && pull) return 'torso';
+    if (pull) return 'jalon';
+    if (push && (has('triceps') || (has('pecho') && has('hombros')))) return 'empuje';
+    if (push) return has('pecho') ? 'pecho' : 'hombros';
+    if (has('biceps') || has('triceps') || has('brazos')) return 'brazos';
+    return has('core') ? 'core' : has('cardio') ? 'cardio' : '';
+  }
+
+  function dayCover(title, entries) {
+    var key = coverByTitle(title) || coverByExercises(entries);
+    return key ? 'assets/training-days/' + key + '.webp' : '';
+  }
+
+  function setDayCover(img, url) {
+    if (!img || img.getAttribute('src') === (url || null)) return;
+    img.hidden = true;
+    if (!url) { img.removeAttribute('src'); return; }
+    img.onload = function() { img.hidden = false; };
+    img.onerror = function() { img.hidden = true; };
+    img.src = url;
+  }
+
   // groups: el grupo de cada ejercicio del día («Pecho», «Espalda»…; vacío si no está en la biblioteca).
   function dayFocus(groups) {
     var counts = {};
@@ -54,5 +115,6 @@
     return Math.min(REST_MAX, Math.max(REST_MIN, next));
   }
 
-  root.SLABRegistro = { dayFocus: dayFocus, clock: clock, restFor: restFor, stepRest: stepRest, validRest: validRest };
+  root.SLABRegistro = { dayFocus: dayFocus, dayCover: dayCover, setDayCover: setDayCover,
+    clock: clock, restFor: restFor, stepRest: stepRest, validRest: validRest };
 })(typeof window !== 'undefined' ? window : globalThis);

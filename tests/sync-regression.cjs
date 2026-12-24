@@ -6,6 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const { setup, invite, coach } = require('./support/pilot-api.cjs');
+const { clientStorage } = require('./support/client-storage.cjs');
 
 const root = path.join(__dirname, '..');
 const slot = { mode: 'gimnasio', quarter: '1', month: '1', week: '1' };
@@ -79,6 +80,47 @@ test('the client app can ask which keys changed and fetch only those', async () 
 
   const coachAsks = await context.call('state', { cookie: context.coachCookie });
   assert.equal(coachAsks.status, 403, 'only the client reads its own state here');
+});
+
+test('a lost reply can be retried without duplicating weights or overwriting another device', async t => {
+  const { context, clientCookie } = await clientWithPlan();
+  t.after(()=>context.sqlite.close());
+  const key = 'slab-bodyweight-history';
+  const call = (path,method,body) => context.call(path,{method, body, cookie:clientCookie, account:'sync@sync.test'});
+  let lost = true;
+  const {pilot} = clientStorage({request:async (path,method,body)=>{
+    const result = await call(path,method,body);
+    if (result.status !== 200) throw Object.assign(Error('API'),{status:result.status,code:result.body.code});
+    if (lost) { lost=false; throw Error('Respuesta perdida'); }
+    return result.body;
+  }});
+  const a = [{date:'2026-01-04',weight:75}];
+  assert.equal(await pilot.set(key,a),false);
+  assert.equal(pilot.pending.size,1);
+  await pilot.flush();
+  assert.equal(pilot.conflicts.size,0);
+  assert.equal(pilot.pending.size,0);
+  assert.equal(pilot.confirmed.get(key).version,1,'no duplicate write');
+  const b = JSON.stringify([...a,{date:'2026-01-05',weight:76}]);
+  assert.equal((await call('state','PUT',{key,value:b,version:1})).status,200);
+  assert.equal(await pilot.set(key,[...a,{date:'2026-01-06',weight:77}]),false);
+  assert.equal(pilot.conflicts.has(key),true);
+  await pilot.flush();
+  const stored = (await call('state?keys='+key)).body.state[key];
+  assert.equal(stored.version,2);assert.equal(stored.value,b);
+  assert.equal(JSON.parse(pilot.get(key))[1].weight,77,'the unsent edit remains available');
+});
+
+test('large plans use ordinary fetch and the size threshold counts UTF-8 bytes',async()=>{
+  const calls = [];
+  const {pilot} = clientStorage({fetch:async (url,options)=>{
+    calls.push(options);
+    return {ok:true,json:async()=>({version:1})};
+  }});
+  const plan = {m1w1d1:[{nota:'á'.repeat(32000)}]};
+  assert.equal(await pilot.set('slab-registro-plan',plan),true);
+  assert.equal(calls[0].keepalive,false);
+  assert.equal(JSON.parse(calls[0].body).value,JSON.stringify(plan));
 });
 
 // La unión que hace la app del cliente (pilot/browser.js) cuando el plan cambió en el servidor.

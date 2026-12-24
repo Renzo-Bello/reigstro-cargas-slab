@@ -1,6 +1,8 @@
 # Imágenes de ejercicios y equipamiento de StrengthLab
 
-El catálogo reúne 133 fichas de ejercicios. Esta actualización conserva las 88 imágenes anteriores y añade 45 de ejercicios y 20 de equipamiento. ImageGen integrado generó los originales. Las fichas usan archivos WebP de 880 × 880 píxeles para ejercicios y de 640 × 640 para equipamiento, con el encuadre completo.
+El catálogo base reúne 137 fichas con foto propia. Otras 12 fotos se asignan a ejercicios personalizados del entrenador cuando su biblioteca los incluye. ImageGen integrado generó los originales. Las fichas usan archivos WebP de 880 × 880 píxeles para ejercicios y de 640 × 640 para equipamiento, con el encuadre completo.
+
+Las [16 imágenes nuevas y sus instrucciones de generación](fotos-casa-variantes.md) cubren los 12 movimientos de casa y las cuatro variantes de peso muerto y curl. Cada ejercicio personalizado conserva su nombre, modalidad, notas y video en la cuenta. Para asociar una imagen a otro ejercicio personalizado, añade su nombre normalizado a `CUSTOM_EXERCISE_MEDIA` y guarda el WebP con espacios sustituidos por guiones.
 
 Los nombres alternativos de las rutinas y de la opción «Cambiar» comparten la ficha del movimiento correspondiente. El registro conserva el nombre original y sus cargas. En los nombres genéricos se interpretó «Sentadilla libre» como sentadilla con barra y «Vuelos laterales» como vuelos con mancuernas.
 

@@ -446,6 +446,7 @@
             <section class="pilot-step" aria-labelledby="pilot-daytype-title">
             <h3 id="pilot-daytype-title" class="pilot-routine-step"><span class="pilot-step-num" aria-hidden="true">3</span>Tipo de día</h3>
             <div class="pilot-routine-day">
+              <img id="pilot-routine-cover" alt="" hidden>
               <label>Tipo de día
                 <select id="pilot-routine-daytype">
                   <option value="">Sin nombre</option>
@@ -455,6 +456,12 @@
                   <option>Pierna completa</option>
                   <option>Pierna anterior</option>
                   <option>Pierna posterior</option>
+                  <option>Torso</option>
+                  <option value="Cuerpo completo">Full body</option>
+                  <option>Core</option>
+                  <option>Cardio</option>
+                  <option>Pecho</option>
+                  <option>Hombros</option>
                   <option value="otro">Escribir otro nombre…</option>
                 </select>
               </label>
@@ -780,13 +787,19 @@
     const timer = setTimeout(() => timeout.abort(), 25000);
     let response;
     try {
+      const payload = body === undefined ? undefined : JSON.stringify(body);
+      // El navegador puede terminar un guardado al ocultar o cerrar la pestaña.
+      // Los planes grandes siguen usando fetch normal para no superar el cupo de keepalive.
+      const keepalive = path === 'state' && method === 'PUT' &&
+        new TextEncoder().encode(payload).byteLength <= 60 * 1024;
       response = await fetch('/api/' + path, {
         method,
         headers,
         credentials: 'same-origin',
         cache: 'no-store',
         signal: timeout.signal,
-        body: body === undefined ? undefined : JSON.stringify(body),
+        body: payload,
+        keepalive,
       });
     } finally {
       clearTimeout(timer);
@@ -2497,6 +2510,10 @@
     'Pierna anterior': ex => legFront.has(ex.profile),
     'Pierna posterior': ex => legBack.has(ex.profile),
     'Torso': ex => upperGroups.includes(ex.musculo),
+    'Core': ex => ex.musculo === 'Core',
+    'Cardio': ex => ex.musculo === 'Cardio',
+    'Pecho': ex => ex.musculo === 'Pecho',
+    'Hombros': ex => ex.musculo === 'Hombros',
     'Cuerpo completo': () => true,
   };
   const groupOrder = ['Espalda', 'Pecho', 'Hombros', 'Bíceps', 'Tríceps', 'Pierna', 'Glúteos', 'Core', 'Cuerpo completo'];
@@ -2609,6 +2626,11 @@
 
   function updateSuggestionState() {
     const assigned = new Set(Array.from(routineExercises.querySelectorAll('[name="name"]'), input => plainText(input.value)));
+    const cover = document.getElementById('pilot-routine-cover');
+    if (cover && window.SLABRegistro) {
+      const picked = (window.SLAB_CATALOG?.exercises || []).filter(ex => assigned.has(plainText(ex.nombre)));
+      SLABRegistro.setDayCover(cover, SLABRegistro.dayCover(currentDayTitle(), picked));
+    }
     for (const chip of routineForm.querySelectorAll('.pilot-suggest-chip')) {
       const pressed = String(assigned.has(plainText(chip.dataset.name)));
       if (chip.getAttribute('aria-pressed') !== pressed) chip.setAttribute('aria-pressed', pressed);
@@ -6348,6 +6370,8 @@
       const meta = document.createElement('span');
       meta.textContent = [item.musculo, { gimnasio: 'Gimnasio', casa: 'Casa', ambos: 'Gimnasio y casa' }[item.lugar],
         item.video ? 'con video' : ''].filter(Boolean).join(' · ');
+      const image = photoNode(item.nombre, 'pilot-library-photo');
+      if (image) text.appendChild(image);
       text.append(name, meta);
       const edit = document.createElement('button');
       edit.type = 'button';
@@ -6808,7 +6832,8 @@
     if (mine === undefined) return true;
     let merged;
     if (isPlanKey(key)) merged = mergePlans(base, mine, latest.value);
-    else if (latest.value === base) merged = mine;
+    // Si la respuesta del primer envío se perdió, la nube ya puede tener ese valor.
+    else if (latest.value === mine || latest.value === base) merged = mine;
     else return false;
     if (merged === latest.value) pending.delete(key);
     else pending.set(key, {value: merged});
