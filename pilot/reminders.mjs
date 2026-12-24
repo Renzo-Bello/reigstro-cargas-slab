@@ -1,6 +1,11 @@
 // Recordatorios diarios del cliente y alerta al entrenador cuando se acumulan sesiones sin registrar.
 // Solo decide qué decir; el envío (Web Push) está en api.mjs.
 import { clientLogView, dayNumber } from './client-log.mjs';
+import '../assets/videollamada.js';
+
+const { SLABCall, SLABSteps } = globalThis;
+export const callKey = SLABCall.key;
+export const stepsKey = SLABSteps.key;
 
 export const reminderKey = 'slab-reminders';
 export const defaultReminderHour = 9;
@@ -136,4 +141,37 @@ export function missedNotice(state, today) {
     dedupe: 'missed:' + rhythm.missedSince,
     detail: { missed: rhythm.missedStreak, since: rhythm.missedSince },
   };
+}
+
+// Los 10.000 pasos van aparte del mensaje del día: por la tarde, con tiempo para completarlos.
+// A quien pidió su recordatorio por la tarde le llegan al mediodía, para no juntar dos avisos.
+export const stepsHour = prefs => (prefs.hour >= 16 ? 12 : 18);
+const stepLines = [
+  'Una caminata de 20 minutos suma unos 2.000 pasos.',
+  'Si te faltan, sal a caminar un rato: también ayuda a recuperar.',
+  'Usa las escaleras o camina mientras hablas por teléfono.',
+  'Diez minutos después de comer también cuentan.',
+  'Revisa cuántos llevas en la app Salud o en tu reloj.',
+];
+// null si el cliente ya marcó los pasos de hoy.
+export function stepsMessage({ state, today }) {
+  if (SLABSteps.days(state?.[stepsKey]).includes(today)) return null;
+  return { title: '¿Cómo van tus 10.000 pasos?', body: stepLines[(dayNumber(today) ?? 0) % stepLines.length] };
+}
+
+// Aviso de la videollamada: el día antes, a la hora del recordatorio, y cuando falta entre 1 y 2 horas.
+// `claim` identifica cada aviso para no repetirlo. null si ahora no toca.
+export function callMessage({ state, now, prefs, window = 3 }) {
+  const time = now.getTime();
+  const start = SLABCall.next(state?.[callKey], time);
+  if (start === null || start <= time) return null;
+  const at = SLABCall.clock(start, prefs.tz);
+  if (start - time < 2 * 3600000) {
+    return { claim: start + ':hoy', title: 'Tu videollamada es a las ' + at,
+      body: SLABCall.countdown(start, time, prefs.tz) + '. Ten a mano tus dudas y cómo te has sentido.', ttl: Math.round((start - time) / 1000) };
+  }
+  const { hour } = localClock(now, prefs.tz);
+  if (SLABCall.daysLeft(start, time, prefs.tz) !== 1 || hour < prefs.hour || hour >= prefs.hour + window) return null;
+  return { claim: start + ':antes', title: 'Mañana tienes videollamada',
+    body: 'Es a las ' + at + '. Si no puedes, avísale hoy a tu coach.', ttl: 6 * 3600 };
 }

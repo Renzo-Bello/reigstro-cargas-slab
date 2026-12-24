@@ -1,11 +1,15 @@
 import { demoAccounts } from './fixtures.mjs';
 import { checkinKey, clientLogView, dayNumber, daySwaps, exerciseHistory, planDay, weeklyCheckins } from './client-log.mjs';
-import { dailyMessage, localClock, missedNotice, reminderKey, reminderPrefs } from './reminders.mjs';
+import {
+  callKey, callMessage, dailyMessage, localClock, missedNotice, reminderKey, reminderPrefs, stepsHour, stepsKey, stepsMessage,
+} from './reminders.mjs';
 
 import {
   approveWeeklyPlan, canEditRoutine, chileWeek, hasEntry, weeklyPlan, weeklySnapshots, writeWeeklyPlan,
 } from './weekly-plans.mjs';
 
+// Reglas de la videollamada (assets/videollamada.js, que carga reminders.mjs).
+const { SLABCall } = globalThis;
 const encoder = new TextEncoder();
 const sessionSeconds = 7 * 24 * 60 * 60;
 const inviteSeconds = 48 * 60 * 60;
@@ -798,7 +802,7 @@ async function putState(request, env, url, ctx) {
       version < 0 || version === Number.MAX_SAFE_INTEGER) {
     throw invalid('invalid_state', 'El cambio requiere una clave, un texto y una versión válidos.');
   }
-  if (key === unlockKey || key.startsWith('slab-weekly-review-')) {
+  if (key === unlockKey || key === callKey || key.startsWith('slab-weekly-review-')) {
     throw new ApiError(403, 'state_forbidden', 'Este ajuste lo cambia tu entrenador.');
   }
   // De un plan se lee lo guardado: conserva los meses bloqueados y dice qué días empezó o terminó.
@@ -839,18 +843,20 @@ const clientFields = `id, email, username, coach_alias AS alias, status, EXISTS 
   SELECT value FROM pilot_state WHERE user_id = pilot_users.id AND key = 'slab-training-days'
 ) AS scheduleValue, (
   SELECT value FROM pilot_state WHERE user_id = pilot_users.id AND key = '${unlockKey}'
-) AS unlockedValue`;
+) AS unlockedValue, (
+  SELECT value FROM pilot_state WHERE user_id = pilot_users.id AND key = '${callKey}'
+) AS callValue`;
 
 // Días que entrena el cliente (para el panel): [1, 2, 3, 4, 5] si no hay otros.
 function clientView(row) {
-  const { scheduleValue, unlockedValue, ...client } = row;
+  const { scheduleValue, unlockedValue, callValue, ...client } = row;
   let schedule = null;
   try {
     schedule = trainingSchedule(JSON.parse(scheduleValue));
   } catch {
     schedule = null;
   }
-  return { ...client, schedule: schedule || [1, 2, 3, 4, 5], unlocked: readUnlocked(unlockedValue) };
+  return { ...client, schedule: schedule || [1, 2, 3, 4, 5], unlocked: readUnlocked(unlockedValue), call: SLABCall.read(callValue) };
 }
 
 async function coachClients(request, env, url) {
@@ -1258,6 +1264,30 @@ async function coachUnlock(request, env, url) {
   return json({ months });
 }
 
+// La videollamada del cliente: si el servicio la incluye, cuándo es la próxima y cada cuánto se repite.
+// Con `date` vacío queda «falta la fecha».
+function readCall(input) {
+  const { included, date, tz, every } = input;
+  if (typeof included !== 'boolean' || (date !== '' && SLABCall.wallTime(date) === null) ||
+      !SLABCall.validZone(tz) || !SLABCall.repeats.includes(every)) {
+    throw invalid('invalid_call', 'Revisa la fecha, la hora y cada cuánto se repite la videollamada.');
+  }
+  return { incluye: included, fecha: date, tz, repite: every };
+}
+
+async function coachCall(request, env, url) {
+  const db = env.DB;
+  const coach = await requireSession(request, db, url, 'coach');
+  const input = await readJson(request);
+  const clientId = readClientId(input.clientId);
+  const call = readCall(input);
+  if (!await writeClientSetting(db, coach, clientId, callKey, JSON.stringify(call))) {
+    await getClient(db, coach, clientId);
+    throw sessionRequired();
+  }
+  return json({ client: await getClient(db, coach, clientId) });
+}
+
 // Alias del cliente para el entrenador. Vacío vuelve a mostrar el nombre que eligió el cliente.
 async function coachClientAlias(request, env, url) {
   const db = env.DB;
@@ -1495,7 +1525,9 @@ async function coachInvite(request, env, url) {
   if (name && !usernamePattern.test(name)) {
     throw invalid('invalid_username', 'Usa de 2 a 40 caracteres con letras, números o separadores de nombre.');
   }
-  const initialState = { ...(template?.initialState ?? {}), ...(name ? { 'slab-client-name': name } : {}) };
+  const initialState = { ...(template?.initialState ?? {}), ...(name ? { 'slab-client-name': name } : {}),
+    // Todos los servicios incluyen videollamada salvo que el entrenador lo quite al invitar.
+    ...(body.call === false ? { [callKey]: JSON.stringify({ incluye: false }) } : {}) };
   const duplicate = new ApiError(409, 'email_exists', 'Ya existe una cuenta con ese correo.');
   if (bootstrapAccount(env, email)) throw duplicate;
 
@@ -1998,7 +2030,8 @@ const clientPush = (request, env, url) => pushDevice(request, env, url, 'client'
 /* ── Recordatorios diarios del cliente (cron cada hora) ── */
 const reminderWindow = 3;
 
-// Una vez por hora: a cada cliente con recordatorios, su mensaje del día a la hora que eligió;
+// Una vez por hora: a cada cliente con recordatorios, su mensaje del día a la hora que eligió,
+// los 10.000 pasos si aún no los marcó y su videollamada (el día antes y poco antes de empezar);
 // y al entrenador, quién lleva dos o más sesiones sin registrar.
 export async function sendReminders(env, now = new Date()) {
   const db = env.DB;
@@ -2007,7 +2040,7 @@ export async function sendReminders(env, now = new Date()) {
     SELECT client.id, client.username, state.key, state.value FROM pilot_users client
     LEFT JOIN pilot_state state ON state.user_id = client.id AND (
       state.key LIKE 'slab-registro-plan%' OR state.key LIKE 'slab-start-date%' OR
-      state.key IN ('${trainingDaysKey}', '${unlockKey}', '${reminderKey}'))
+      state.key IN ('${trainingDaysKey}', '${unlockKey}', '${reminderKey}', '${callKey}', '${stepsKey}'))
     WHERE client.role = 'client' AND client.status = 'active'
   `).all();
   const clients = new Map();
@@ -2037,24 +2070,34 @@ export async function sendReminders(env, now = new Date()) {
         if (alert) alerts.push({ id, ...alert });
       }
       const phones = devices.get(id) || [];
-      if (!host || !prefs.on || !phones.length || clock.hour < prefs.hour || clock.hour >= prefs.hour + reminderWindow) continue;
-      // Ya registró algo hoy (de cualquier día del plan): no hace falta recordarle.
-      const trainedToday = await trainedOn(db, id, now, clock);
-      const message = dailyMessage({ state: client.state, today: clock.date, name: client.name, trainedToday });
-      if (!message || message.kind === 'done') continue;
-      // Un recordatorio por día: la fila se reclama antes de enviar, así dos ejecuciones no repiten.
-      const claimed = await db.prepare(`
-        INSERT INTO pilot_settings (key, value) VALUES (?, ?)
-        ON CONFLICT (key) DO UPDATE SET value = excluded.value WHERE pilot_settings.value <> excluded.value
-        RETURNING key
-      `).bind('reminder:' + id, clock.date).first('key');
-      if (!claimed) continue;
-      await sendPushes(db, phones, [{
-        title: message.title, body: message.body, tag: 'recordatorio', kind: 'reminder',
-        open: message.kind === 'training' || message.kind === 'comeback' ? 'registro' : 'inicio',
-        ttl: 6 * 3600, urgency: 'normal',
-      }], host);
-      sent += 1;
+      if (!host || !prefs.on || !phones.length) continue;
+      const inWindow = hour => clock.hour >= hour && clock.hour < hour + reminderWindow;
+      // Cada aviso sale una sola vez: su fila se reclama antes de enviar, así dos ejecuciones no repiten.
+      const send = async (name, value, payload) => {
+        const claimed = await db.prepare(`
+          INSERT INTO pilot_settings (key, value) VALUES (?, ?)
+          ON CONFLICT (key) DO UPDATE SET value = excluded.value WHERE pilot_settings.value <> excluded.value
+          RETURNING key
+        `).bind(name + ':' + id, value).first('key');
+        if (!claimed) return;
+        await sendPushes(db, phones, [{ kind: 'reminder', open: 'inicio', ttl: 6 * 3600, urgency: 'normal', ...payload }], host);
+        sent += 1;
+      };
+      const call = callMessage({ state: client.state, now, prefs, window: reminderWindow });
+      if (call) {
+        await send('videollamada', call.claim, { title: call.title, body: call.body, tag: 'videollamada', ttl: call.ttl, urgency: 'high' });
+      }
+      if (inWindow(prefs.hour)) {
+        // Ya registró algo hoy (de cualquier día del plan): no hace falta recordarle.
+        const trainedToday = await trainedOn(db, id, now, clock);
+        const message = dailyMessage({ state: client.state, today: clock.date, name: client.name, trainedToday });
+        if (message && message.kind !== 'done') {
+          await send('reminder', clock.date, { title: message.title, body: message.body, tag: 'recordatorio',
+            open: message.kind === 'training' || message.kind === 'comeback' ? 'registro' : 'inicio' });
+        }
+      }
+      const steps = inWindow(stepsHour(prefs)) ? stepsMessage({ state: client.state, today: clock.date }) : null;
+      if (steps) await send('pasos', clock.date, { ...steps, tag: 'pasos' });
     } catch (error) {
       console.error('StrengthLab reminder failed', error?.name);
     }
@@ -2197,6 +2240,7 @@ const routes = new Map([
   ['/api/coach/password-link', ['POST', coachPasswordLink]],
   ['/api/coach/recovery-codes', ['GET, POST', coachRecoveryCodes]],
   ['/api/coach/client-alias', ['PUT', coachClientAlias]],
+  ['/api/coach/call', ['PUT', coachCall]],
   ['/api/coach/client-state', ['GET', coachClientState]],
   ['/api/invite/accept', ['POST', acceptInvite]],
 ]);

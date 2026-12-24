@@ -41,7 +41,9 @@
 <script src="assets/effort.js?v=escala-2"></script>
 <script src="assets/set-keypad.js?v=teclado-1"></script>
 <script src="assets/cardio.js?v=cardio-1"></script>
-<script src="assets/engagement.js?v=cardio-1"></script>
+<script src="assets/videollamada.js?v=recordatorios-1"></script>
+<script src="assets/engagement.js?v=recordatorios-1"></script>
+<script src="assets/recordatorios.js?v=recordatorios-1"></script>
 <link rel="stylesheet" href="assets/set-keypad.css?v=teclado-1">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
@@ -3016,7 +3018,7 @@ body.light-mode #journeyPercent {color:#765823;}
 @media(prefers-reduced-motion:reduce) {#journeyFill {transition:none;}}
 </style>
 <link rel="stylesheet" href="assets/app-enhancements.css?v=cardio-1">
-<link rel="stylesheet" href="pilot/browser.css?v=cardio-1">
+<link rel="stylesheet" href="pilot/browser.css?v=recordatorios-1">
 <style>
 .home .home-nutrition {margin-top:18px;}
 .home .home-nutrition .home-card-heading {margin-bottom:10px;}
@@ -3046,6 +3048,7 @@ nav.tabs button:focus-visible {outline:2px solid var(--gold);outline-offset:-3px
 <link rel="stylesheet" href="assets/menu.css?v=dinamica-1">
 <link rel="stylesheet" href="assets/effort.css?v=escala-2">
 <link rel="stylesheet" href="assets/engagement.css?v=adherencia-1">
+<link rel="stylesheet" href="assets/recordatorios.css?v=recordatorios-1">
 <link rel="stylesheet" href="assets/registro.css?v=cardio-1">
 <link rel="stylesheet" href="assets/exercise-detail.css?v=video-1">
 <link rel="stylesheet" href="assets/tecnica-plus.css?v=tecnica-2">
@@ -3359,6 +3362,7 @@ nav.tabs button:focus-visible {outline:2px solid var(--gold);outline-offset:-3px
     </div>
     <label class="reminder-hour" id="reminderHourRow" hidden>Hora del aviso <select id="reminderHour"></select></label>
     <p class="drawer-note" id="reminderHint" hidden></p>
+    <button type="button" class="drawer-install" id="drawerInstall" hidden>Cómo instalar la app</button>
     <div class="drawer-theme-row">
       <div class="drawer-theme-label">
         <span class="drawer-icon" id="themeIcon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/></svg></span>
@@ -3399,11 +3403,12 @@ nav.tabs button:focus-visible {outline:2px solid var(--gold);outline-offset:-3px
       <span class="home-daily-icon" aria-hidden="true"></span>
       <div class="home-daily-text"><p id="homeDailyKicker" class="home-daily-kicker">Mensaje de hoy</p><h2 id="homeDailyTitle"></h2><p id="homeDailyBody"></p></div>
       <div id="homeDailyRemind" class="home-daily-remind" hidden>
-        <p>¿Te lo recordamos cada día en el teléfono?</p>
+        <p>¿Te avisamos de tu entreno, tus 10.000 pasos y tu videollamada?</p>
         <button type="button" id="homeDailyRemindNo">Ahora no</button>
         <button type="button" id="homeDailyRemindYes">Activar</button>
       </div>
     </section>
+    <section id="homeInstall" class="home-today" aria-label="Instalar la app" hidden></section>
     <section class="home-profile" aria-labelledby="homeProfileTitle">
       <div class="home-profile-head">
         <div id="homeProfileAvatar" class="profile-avatar" aria-hidden="true"></div>
@@ -3414,6 +3419,7 @@ nav.tabs button:focus-visible {outline:2px solid var(--gold);outline-offset:-3px
       <button id="homeTrain" class="home-primary">Ir a entrenar <span aria-hidden="true">↗</span></button>
       <p id="homeSession" class="home-session-context"></p>
     </section>
+    <section id="homeToday" class="home-today" aria-label="Videollamada y pasos de hoy" hidden></section>
     <section id="homeCheckin" class="home-card home-checkin" hidden></section>
     <section class="home-card home-week" aria-labelledby="homeWeekTitle"><div class="home-card-heading"><h2 id="homeWeekTitle">Esta semana</h2><span id="homeWeekCount"></span></div><div id="homeWeekDays" class="home-days"></div>
       <details class="home-streak"><summary><span class="streak-mark" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M13 3c1 5-5 5-3 10 1-1 2-2 2-4 4 3 6 6 4 9a6 6 0 01-10-1C3 12 8 8 13 3z"/></svg></span><span>Racha semanal</span><strong id="homeStreakValue">0 semanas</strong><span class="streak-info" aria-hidden="true">i</span></summary><p>Semanas seguidas del plan, en el modo seleccionado, con al menos una sesión completada. La semana actual puede estar pendiente sin romper la racha. Cada sesión cuenta en su semana, sin importar qué día la entrenaste.</p></details>
@@ -3953,7 +3959,7 @@ nav.tabs button:focus-visible {outline:2px solid var(--gold);outline-offset:-3px
 <script src="assets/registro-dia.js?v=dias-2"></script>
 <script src="pilot/rutina-excel.js?v=correcciones-1"></script>
 <script src="pilot/rutina-doc.js?v=documento-1"></script>
-<script src="pilot/browser.js?v=cardio-1"></script>
+<script src="pilot/browser.js?v=recordatorios-1"></script>
 <script>
   /* ── MODAL IMAGEN EJERCICIO ── */
   window.openExImg = function(imgUrl, nombre, musculo) {
@@ -10680,6 +10686,7 @@ nav.tabs button:focus-visible {outline:2px solid var(--gold);outline-offset:-3px
     pilot.reveal();
     initWorkoutNotice();
     SLABEngage.init({get: pilot.get, set: slabSetItem, toast: showToast});
+    SLABToday.init({get: pilot.get, set: slabSetItem, toast: showToast});
     watchDayChange();
   }
 

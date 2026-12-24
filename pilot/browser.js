@@ -220,6 +220,7 @@
               <option value="diego">Rutina de ejemplo B</option>
             </select>
           </label>
+          <label class="pilot-check"><input name="call" type="checkbox" checked> El servicio incluye videollamada</label>
           <p class="pilot-invite-note">Con su nombre, el cliente entra a la app solo creando su contraseña. Después te damos el mensaje listo para enviárselo.</p>
           <div class="pilot-routine-actions">
             <button type="button" id="pilot-invite-cancel" class="pilot-secondary">Cancelar</button>
@@ -1905,6 +1906,7 @@
       unlocked.dataset.client = client.id;
       unlocked.textContent = unlockedText(client.unlocked);
       facts.append(activity, unlocked);
+      if (client.status !== 'suspended') facts.append(callButton(client, item));
       if (client.status === 'active') {
         const plan = document.createElement('span');
         plan.className = 'pilot-client-plan';
@@ -1971,6 +1973,100 @@
     });
     clientList.replaceChildren(...rows);
     loadActivity(true);
+  }
+
+  /* ── Videollamada: si el servicio la incluye y cuándo es la próxima ── */
+  const callRepeats = [[0, 'No se repite'], [7, 'Cada semana'], [14, 'Cada 2 semanas'], [28, 'Cada 4 semanas']];
+  const coachZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || SLABCall.defaultZone;
+  function callText(call) {
+    if (!call.incluye) return { text: 'Sin videollamada', level: 'off' };
+    const start = SLABCall.next(call, Date.now());
+    if (start === null) return { text: 'Videollamada: falta la fecha', level: 'warn' };
+    const day = new Date(start).toLocaleDateString('es-CL', { weekday: 'short', day: 'numeric', month: 'short', timeZone: coachZone() }).replace(',', '');
+    return { text: 'Videollamada: ' + day + ', ' + SLABCall.clock(start, coachZone()), level: '' };
+  }
+  function callButton(client, item) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'pilot-client-call';
+    const { text, level } = callText(client.call);
+    button.textContent = text;
+    button.dataset.level = level;
+    button.setAttribute('aria-label', text + '. Cambiar la videollamada de ' + clientName(client));
+    button.addEventListener('click', () => editCall(client, item, button));
+    return button;
+  }
+  function editCall(client, item, trigger) {
+    const opened = item.querySelector('.pilot-call-form');
+    if (opened) {
+      opened.remove();
+      return;
+    }
+    const zone = coachZone();
+    const start = SLABCall.next(client.call, Date.now());
+    const saved = start === null ? '' : new Date(SLABCall.wall(start, zone)).toISOString();
+    const form = document.createElement('form');
+    form.className = 'pilot-alias-form pilot-call-form';
+    form.innerHTML = `
+      <label class="pilot-check"><input name="included" type="checkbox"> El servicio incluye videollamada</label>
+      <div class="pilot-call-fields">
+        <label>Próxima fecha <input name="date" type="date"></label>
+        <label>Hora <input name="time" type="time"></label>
+        <label>Se repite <select name="every"></select></label>
+      </div>
+      <p class="pilot-alias-hint">El cliente ve cuánto falta y, si activó los avisos, le llega uno el día antes y otro poco antes de empezar.</p>
+      <p class="pilot-alias-status" role="status"></p>
+      <div class="pilot-routine-actions"><button type="button" class="pilot-secondary">Cancelar</button><button type="submit">Guardar</button></div>`;
+    const { included, date, time, every } = form.elements;
+    const status = form.querySelector('.pilot-alias-status');
+    const [cancel, save] = form.querySelectorAll('.pilot-routine-actions button');
+    every.append(...callRepeats.map(([value, label]) => new Option(label, String(value))));
+    included.checked = client.call.incluye;
+    date.value = saved.slice(0, 10);
+    time.value = saved.slice(11, 16);
+    every.value = String(client.call.repite);
+    const update = () => { form.querySelector('.pilot-call-fields').hidden = !included.checked; };
+    included.addEventListener('change', update);
+    update();
+    item.querySelector('.pilot-client-facts').after(form);
+    included.focus();
+    cancel.addEventListener('click', () => {
+      form.remove();
+      trigger.focus();
+    });
+    form.addEventListener('submit', async event => {
+      event.preventDefault();
+      if (save.disabled) return;
+      const keep = included.checked;
+      if (keep && Boolean(date.value) !== Boolean(time.value)) {
+        status.textContent = 'Completa la fecha y la hora, o deja las dos vacías.';
+        (date.value ? time : date).focus();
+        return;
+      }
+      const next = { included: keep, date: keep && date.value ? date.value + 'T' + time.value : '', tz: zone, every: Number(every.value) };
+      // Una fecha pasada solo sirve si se repite: cuenta desde ahí.
+      if (next.date && SLABCall.next({ incluye: true, fecha: next.date, tz: zone, repite: next.every }, Date.now()) === null) {
+        status.textContent = 'Esa fecha ya pasó. Elige una que venga.';
+        date.focus();
+        return;
+      }
+      save.disabled = true;
+      cancel.disabled = true;
+      status.textContent = '';
+      try {
+        const { client: updated } = await request('coach/call', 'PUT', { clientId: client.id, ...next });
+        await refreshClients(clientName(updated) + ' · ' + callText(updated.call).text + '.');
+      } catch (error) {
+        if (isSessionChange(error)) {
+          lockAndReload();
+          return;
+        }
+        status.textContent = 'No pudimos guardar la videollamada. Inténtalo de nuevo.';
+      } finally {
+        save.disabled = false;
+        cancel.disabled = false;
+      }
+    });
   }
 
   // Alias del cliente: solo lo ve el entrenador (panel y avisos). Vacío vuelve al nombre que eligió el cliente.
@@ -6468,10 +6564,10 @@
 
   coachInvite.addEventListener('submit', event => {
     event.preventDefault();
-    const {name, email, template} = coachInvite.elements;
+    const {name, email, template, call} = coachInvite.elements;
     coachAction(coachInvite.querySelector('button[type="submit"]'), async () => {
       const {client, token} = await request('coach/invite', 'POST',
-        {name: name.value.trim(), email: email.value.trim(), template: template.value});
+        {name: name.value.trim(), email: email.value.trim(), template: template.value, call: call.checked});
       coachInvite.reset();
       showInviteForm(false);
       showIssuedInvite(client, token);

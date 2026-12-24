@@ -379,12 +379,13 @@
     hourRow.hidden = !on;
     hourSelect.value = String(prefs().hour);
     var text = '';
-    if (!supported) text = apple && !standalone ? 'Para recibir un recordatorio diario en el iPhone, añade StrengthLab a tu pantalla de inicio (Compartir → «Añadir a pantalla de inicio») y ábrela desde ahí.' : '';
+    if (!supported) text = apple && !standalone ? 'Para recibir avisos de tu entreno, tus pasos y tu videollamada en el iPhone, instala StrengthLab y ábrela desde su ícono.' : '';
     else if (Notification.permission === 'denied') text = 'Las notificaciones están bloqueadas para StrengthLab. Puedes permitirlas en los ajustes del teléfono.';
-    else if (on) text = 'Un mensaje al día: qué toca entrenar, cómo retomar si se te pasaron sesiones o un consejo de recuperación en tus días de descanso.';
-    else text = 'Te escribimos una vez al día con lo que toca. Si ya entrenaste, no te molestamos.';
+    else if (on) text = 'Cada día: qué toca entrenar o un consejo de descanso, y tus 10.000 pasos si aún no los marcaste. También te avisamos de tu videollamada.';
+    else text = 'Te recordamos tu entreno, tus 10.000 pasos y tu videollamada. Si ya lo hiciste, no te molestamos.';
     hint.textContent = text;
     hint.hidden = !text;
+    document.dispatchEvent(new CustomEvent('slab:reminders'));
   }
   function bindReminders() {
     var toggle = document.getElementById('reminderToggle');
@@ -480,6 +481,13 @@
     valueText: valueText,
     // Se marcó una serie hoy: el mensaje del día pasa a «¡Bien hecho!».
     trained: function() { if (!trainedNow) { trainedNow = true; renderDaily(); } },
-    reminders: {enable: enable, disable: disable, on: reminderOn},
+    reminders: {
+      enable: enable, disable: disable, on: reminderOn,
+      // Se ofrece una vez; en la app recién instalada del iPhone, aunque los activara en otro teléfono.
+      canOffer: function() {
+        var p = prefs();
+        return supported && !busy && !reminderOn() && p.offer !== 'no' && Notification.permission !== 'denied' && (!p.on || (apple && standalone));
+      },
+    },
   };
 })();
