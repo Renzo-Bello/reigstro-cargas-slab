@@ -154,7 +154,7 @@
               <h2 id="pilot-library-title">Mis ejercicios</h2>
               <button type="button" id="pilot-library-close" class="pilot-menu-close" aria-label="Cerrar biblioteca">×</button>
             </div>
-            <p class="pilot-menu-hint">Lo que crees aquí aparece en todas partes: en el editor de rutinas, en la búsqueda y la técnica de tus clientes, y al cambiar un ejercicio.</p>
+            <p class="pilot-menu-hint">Al guardar, la IA crea una foto con el nombre y el grupo muscular. Indica el equipo y el agarre en el nombre para que se vea la variante correcta. Tus clientes verán la foto en cuanto esté lista.</p>
             <form id="pilot-library-form" class="pilot-library-form" novalidate>
               <h3 id="pilot-library-form-title">Nuevo ejercicio</h3>
               <label>Nombre <input name="nombre" type="text" maxlength="60" autocomplete="off" required placeholder="Ej.: Remo Meadows"></label>
@@ -185,6 +185,14 @@
             </form>
             <h3 class="pilot-library-list-title">Tus ejercicios <span id="pilot-library-count"></span></h3>
             <ul id="pilot-library-list" class="pilot-library-list"></ul>
+            <dialog id="pilot-photo-preview" aria-labelledby="pilot-photo-title">
+              <div class="pilot-menu-head">
+                <h2 id="pilot-photo-title"></h2>
+                <button type="button" class="pilot-menu-close" aria-label="Cerrar foto">×</button>
+              </div>
+              <img alt="">
+              <p class="pilot-menu-hint">Foto generada con IA. Comprueba la postura, el agarre y el equipo.</p>
+            </dialog>
             <p id="pilot-library-empty" class="pilot-menu-hint">Todavía no tienes ejercicios propios.</p>
           </div>
         </dialog>
@@ -816,6 +824,7 @@
   function adopt(payload) {
     user = payload.user;
     sessionCatalog = Array.isArray(payload.catalog) ? payload.catalog : [];
+    schedulePhotoRefresh();
     sessionDaily = payload.daily || null;
     // La biblioteca propia nunca impide entrar.
     try {
@@ -6340,6 +6349,82 @@
   let libraryEditing = -1;
   let libraryTarget = null;
   let libraryBusy = false;
+  let photoTimer;
+  const photoPreview = document.getElementById('pilot-photo-preview');
+  photoPreview.querySelector('button').addEventListener('click', () => photoPreview.close());
+  const pendingPhoto = item => item.photoStatus === 'queued' || item.photoStatus === 'working';
+
+  // Las fotos cambian sin modificar la versión de la rutina ni el formulario abierto.
+  function schedulePhotoRefresh(delay = 4000) {
+    clearTimeout(photoTimer);
+    const waiting = sessionCatalog.filter(pendingPhoto);
+    if (!waiting.length || document.hidden) return;
+    const due = Math.min(...waiting.map(item => (item.photoDue || 0) * 1000));
+    photoTimer = setTimeout(refreshPhotos, Math.max(delay, Math.min(300000, due - Date.now())));
+  }
+  document.addEventListener('visibilitychange', () => schedulePhotoRefresh(100));
+
+  function showCatalog(exercises) {
+    sessionCatalog = exercises;
+    schedulePhotoRefresh();
+    window.SLABCatalog?.add(exercises);
+    if (user.role === 'coach') {
+      updateLibraryCount();
+      for (const row of routineExercises.children) showRowHeading(row);
+    }
+  }
+
+  async function refreshPhotos() {
+    if (libraryBusy) return schedulePhotoRefresh();
+    const account = user;
+    const previous = sessionCatalog;
+    const coach = account?.role === 'coach';
+    try {
+      const data = await request(coach ? 'coach/exercises' : 'exercise-catalog');
+      if (user !== account || sessionCatalog !== previous) return;
+      if (libraryBusy) return schedulePhotoRefresh();
+      if (coach && library.open && data.version !== libraryVersion) {
+        libraryStatus.textContent = 'Tu biblioteca cambió en otro dispositivo. Ciérrala y vuelve a abrirla.';
+        return;
+      }
+      if (JSON.stringify(previous) === JSON.stringify(data.exercises)) return schedulePhotoRefresh(7500);
+      showCatalog(data.exercises);
+      if (coach && library.open) {
+        libraryItems = data.exercises;
+        renderLibrary();
+        const completed = libraryItems.find(item => !pendingPhoto(item) &&
+          previous.some(old => old.nombre === item.nombre && pendingPhoto(old)));
+        if (completed && libraryEditing === -1) {
+          libraryStatus.textContent = completed.photoStatus === 'ready'
+            ? 'Foto lista para «' + completed.nombre + '». Tócala en la lista para revisarla.'
+            : 'Guardamos «' + completed.nombre + '». Puedes reintentar la foto en la lista.';
+        }
+      }
+    } catch (error) {
+      if (isSessionChange(error)) return lockAndReload();
+      schedulePhotoRefresh(20000);
+    }
+  }
+
+  async function regeneratePhoto(item) {
+    if (libraryBusy || pendingPhoto(item)) return;
+    libraryBusy = librarySave.disabled = true;
+    try {
+      await request('coach/exercise-photo', 'POST', {
+        nombre: item.nombre, version: libraryVersion, photoId: item.photoId,
+      });
+      item.photoStatus = 'queued';
+      delete item.photoDue;
+      showCatalog(libraryItems);
+      renderLibrary();
+      libraryStatus.textContent = '';
+    } catch (error) {
+      if (isSessionChange(error)) return lockAndReload();
+      libraryStatus.textContent = 'No pudimos solicitar la foto. Vuelve a abrir la biblioteca e inténtalo de nuevo.';
+    } finally {
+      libraryBusy = librarySave.disabled = false;
+    }
+  }
   let lastRoutineName = null;
   const libraryKey = name => String(name || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
 
@@ -6371,7 +6456,20 @@
       meta.textContent = [item.musculo, { gimnasio: 'Gimnasio', casa: 'Casa', ambos: 'Gimnasio y casa' }[item.lugar],
         item.video ? 'con video' : ''].filter(Boolean).join(' · ');
       const image = photoNode(item.nombre, 'pilot-library-photo');
-      if (image) text.appendChild(image);
+      if (image && item.photoId) {
+        const zoom = document.createElement('button');
+        zoom.type = 'button';
+        zoom.className = 'pilot-photo-zoom';
+        zoom.setAttribute('aria-label', 'Ver foto de ' + item.nombre);
+        zoom.appendChild(image);
+        zoom.addEventListener('click', () => {
+          document.getElementById('pilot-photo-title').textContent = item.nombre;
+          photoPreview.querySelector('img').src = image.src;
+          photoPreview.querySelector('img').alt = item.nombre;
+          photoPreview.showModal();
+        });
+        text.appendChild(zoom);
+      } else if (image) text.appendChild(image);
       text.append(name, meta);
       const edit = document.createElement('button');
       edit.type = 'button';
@@ -6398,6 +6496,24 @@
         if (await saveLibrary(next, '«' + item.nombre + '» salió de tu biblioteca.')) resetLibraryForm();
       });
       row.append(text, edit, remove);
+      if (item.photoStatus) {
+        const photo = document.createElement('footer');
+        photo.className = 'pilot-photo-state';
+        const status = document.createElement('span');
+        status.textContent = pendingPhoto(item)
+          ? item.photoDue > Date.now() / 1000 ? 'Foto en cola · el proceso se reanudará automáticamente' : 'Generando foto…'
+          : item.photoStatus === 'failed' ? 'No se pudo generar la foto' : 'Foto con IA';
+        photo.appendChild(status);
+        if (!pendingPhoto(item)) {
+          const retry = document.createElement('button');
+          retry.type = 'button';
+          retry.textContent = item.photoStatus === 'failed' ? 'Reintentar' : 'Regenerar foto';
+          retry.setAttribute('aria-label', retry.textContent + ' de ' + item.nombre);
+          retry.addEventListener('click', () => regeneratePhoto(item));
+          photo.appendChild(retry);
+        }
+        row.appendChild(photo);
+      }
       return row;
     }));
   }
@@ -6414,6 +6530,7 @@
       const data = await request('coach/exercises');
       libraryItems = data.exercises;
       libraryVersion = data.version;
+      showCatalog(libraryItems);
       libraryStatus.textContent = '';
       renderLibrary();
     } catch (error) {
@@ -6434,11 +6551,9 @@
       const data = await request('coach/exercises', 'PUT', { exercises: next, version: libraryVersion });
       libraryItems = data.exercises;
       libraryVersion = data.version;
-      sessionCatalog = libraryItems;
-      window.SLABCatalog?.add(libraryItems);
+      showCatalog(libraryItems);
       renderLibrary();
-      updateLibraryCount();
-      libraryStatus.textContent = message;
+      libraryStatus.textContent = message + (libraryItems.some(pendingPhoto) ? ' La foto se genera en segundo plano.' : '');
       return true;
     } catch (error) {
       if (isSessionChange(error)) {
@@ -6855,6 +6970,7 @@
       const changed = Object.entries(versions || {})
         .filter(([key, version]) => version > (confirmed.get(key)?.version ?? 0) && !pending.has(key))
         .map(([key]) => key);
+      if (user === expected && (force || changed.some(isPlanKey))) void refreshPhotos();
       if (!changed.length || user !== expected) return;
       const {state} = await request('state?keys=' + changed.map(encodeURIComponent).join(','));
       if (user !== expected) return;

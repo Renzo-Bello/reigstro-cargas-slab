@@ -2,10 +2,10 @@ const CACHE_NAME = 'strengthlab-pilot-shell-v62';
 const APP_SHELL = [
   './',
   './index.html',
-  './pilot/browser.css?v=fotos-2',
+  './pilot/browser.css?v=fotos-auto-1',
   './pilot/rutina-excel.js?v=correcciones-1',
   './pilot/rutina-doc.js?v=documento-1',
-  './pilot/browser.js?v=fotos-2',
+  './pilot/browser.js?v=fotos-auto-1',
   './pilot/progression.mjs?v=progresion-2',
   './assets/app-enhancements.css?v=cardio-1',
   './assets/app-enhancements.js?v=interfaz-1',

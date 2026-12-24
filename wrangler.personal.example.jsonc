@@ -2,6 +2,7 @@
   "name": "strengthlab-nube-personal",
   "account_id": "TU_ID_DE_CUENTA_CLOUDFLARE",
   "main": "dist/server/index.js",
+  "ai": { "binding": "AI" },
   "assets": {
     "directory": "./dist/public",
     "binding": "ASSETS",

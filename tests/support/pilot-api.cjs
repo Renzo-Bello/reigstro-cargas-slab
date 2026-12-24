@@ -59,7 +59,9 @@ async function setup(extraEnv = {}) {
       const pair = line.split(';')[0];
       return [pair.slice(0, pair.indexOf('=')), pair];
     }));
-    return { status: response.status, body: await response.json(), cookie: setCookie ? setCookie.split(';')[0] : null, cookies };
+    const result = response.headers.get('Content-Type') === 'image/jpeg'
+      ? new Uint8Array(await response.arrayBuffer()) : await response.json();
+    return { status: response.status, body: result, cookie: setCookie ? setCookie.split(';')[0] : null, cookies };
   };
   const login = await call('login', { method: 'POST', body: coach });
   assert.equal(login.status, 200);

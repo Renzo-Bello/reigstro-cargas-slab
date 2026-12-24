@@ -1,6 +1,7 @@
 import { handlePilotApi, sendReminders } from './api.mjs';
 import { appAsset, videoResponse } from './assets.mjs';
 import { runWeeklyRollover } from './weekly-plans.mjs';
+import { processPhotos } from './exercise-photos.mjs';
 
 const inlineAssets = __PILOT_ASSETS__;
 const inlineMedia = __PILOT_MEDIA__;
@@ -11,6 +12,7 @@ export default {
   // Cada hora (triggers.crons): semana nueva de las rutinas, recordatorios del día a los clientes
   // y alertas al entrenador. Cada tarea corre aunque la otra falle.
   async scheduled(event, env, ctx) {
+    ctx.waitUntil(processPhotos(env, 10));
     ctx.waitUntil(runWeeklyRollover(env.DB, event.scheduledTime));
     ctx.waitUntil(sendReminders(env, new Date(event.scheduledTime)).catch(error => {
       console.error('StrengthLab reminders failed', error?.name);

@@ -1,4 +1,5 @@
 import { demoAccounts } from './fixtures.mjs';
+import { exerciseKey, exercisePhoto, retryPhoto, saveWithPhotos, startPhotos, withPhotos } from './exercise-photos.mjs';
 import { checkinKey, clientLogView, dayNumber, daySwaps, exerciseHistory, planDay, weeklyCheckins } from './client-log.mjs';
 import {
   callKey, callMessage, dailyMessage, localClock, missedNotice, reminderKey, reminderPrefs, stepsHour, stepsKey, stepsMessage,
@@ -297,7 +298,9 @@ async function sessionView(db, tokenHash) {
   const user = publicUser(results[0]);
   const state = Object.fromEntries(results.filter(row => row.key !== null)
     .map(({ key, value, version }) => [key, { value, version }]));
-  const catalog = user.role === 'coach' ? customExercises(state[customExercisesKey]?.value) : await coachCatalog(db);
+  const catalog = user.role === 'coach'
+    ? await withPhotos(db, results[0].id, customExercises(state[customExercisesKey]?.value))
+    : await coachCatalog(db);
   if (user.role !== 'client') return { user, state, catalog };
   const visible = clientVisibleState(state);
   return { user, state: visible, catalog, daily: await clientDaily(db, results[0].id, visible, results[0].username) };
@@ -2116,7 +2119,6 @@ const customExercisesKey = 'slab-custom-exercises';
 const maxCustomExercises = 150;
 const exerciseGroups = ['Pierna', 'Glúteos', 'Espalda', 'Pecho', 'Hombros', 'Bíceps', 'Tríceps', 'Core', 'Cuerpo completo', 'Cardio'];
 const exercisePlaces = ['gimnasio', 'casa', 'ambos'];
-const exerciseKey = name => name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
 
 function exerciseVideo(value) {
   const text = optionalText(value, 300);
@@ -2175,39 +2177,72 @@ function customExercises(value) {
 }
 
 async function coachCatalog(db) {
-  const value = await db.prepare(`
-    SELECT state.value FROM pilot_state state JOIN pilot_users coach ON coach.id = state.user_id
+  const stored = await db.prepare(`
+    SELECT state.user_id, state.value FROM pilot_state state JOIN pilot_users coach ON coach.id = state.user_id
     WHERE state.key = '${customExercisesKey}' AND coach.role = 'coach' AND coach.status = 'active'
     ORDER BY state.version DESC LIMIT 1
-  `).first('value');
-  return customExercises(value);
+  `).first();
+  return withPhotos(db, stored?.user_id, customExercises(stored?.value));
 }
 
-async function coachExercises(request, env, url) {
+async function photoFile(request, env, url) {
+  await requireSession(request, env.DB, url);
+  return await exercisePhoto(env.DB, url.searchParams.get('id')) || json({ error: 'Foto no disponible.' }, 404);
+}
+
+async function exerciseCatalog(request, env, url) {
+  const account = await requireSession(request, env.DB, url);
+  enforceExpectedAccount(request, account);
+  return json({ exercises: await coachCatalog(env.DB) });
+}
+
+async function regeneratePhoto(request, env, url, ctx) {
+  const coach = await requireSession(request, env.DB, url, 'coach');
+  const { nombre, version, photoId } = await readJson(request, 1024);
+  if (!env.AI || typeof nombre !== 'string' || !Number.isInteger(version) || (photoId != null && typeof photoId !== 'string') ||
+      !await retryPhoto(env.DB, coach, nombre, version, photoId ?? null)) {
+    throw new ApiError(409, 'state_conflict', 'Vuelve a abrir la biblioteca para ver el estado de la foto.');
+  }
+  startPhotos(env, ctx);
+  return json({ ok: true }, 202);
+}
+
+async function coachExercises(request, env, url, ctx) {
   const db = env.DB;
   const coach = await requireSession(request, db, url, 'coach');
   const stored = await db.prepare(`SELECT value, version FROM pilot_state WHERE user_id = ? AND key = ?`)
     .bind(coach.id, customExercisesKey).first();
   const version = stored?.version ?? 0;
-  if (request.method === 'GET') return json({ exercises: customExercises(stored?.value), version });
+  const previous = customExercises(stored?.value);
+  if (request.method === 'GET') {
+    enforceExpectedAccount(request, coach);
+    const exercises = await withPhotos(db, coach.id, previous);
+    if (exercises.some(item => item.photoStatus === 'queued' || item.photoStatus === 'working')) startPhotos(env, ctx);
+    return json({ exercises, version });
+  }
   const input = await readJson(request, 200000);
   if (input.version !== version) throw new ApiError(409, 'state_conflict', 'La biblioteca cambió en otra sesión. Vuelve a abrirla.');
   const exercises = customExerciseList(input.exercises);
   const value = JSON.stringify(exercises);
-  const saved = version === 0
-    ? await db.prepare(`
+  const write = version === 0
+    ? db.prepare(`
         INSERT INTO pilot_state (user_id, key, value, version) SELECT ?, ?, ?, 1 WHERE ${activeCoachSession}
         ON CONFLICT (user_id, key) DO NOTHING RETURNING version
-      `).bind(coach.id, customExercisesKey, value, coach.token_hash).first()
-    : await db.prepare(`
+      `).bind(coach.id, customExercisesKey, value, coach.token_hash)
+    : db.prepare(`
         UPDATE pilot_state SET value = ?, version = version + 1
         WHERE user_id = ? AND key = ? AND version = ? AND ${activeCoachSession} RETURNING version
-      `).bind(value, coach.id, customExercisesKey, version, coach.token_hash).first();
+      `).bind(value, coach.id, customExercisesKey, version, coach.token_hash);
+  const saved = env.AI
+    ? await saveWithPhotos(db, write, coach.id, version, previous, exercises)
+    : await write.first();
   if (!saved) {
     await requireSession(request, db, url, 'coach');
     throw new ApiError(409, 'state_conflict', 'La biblioteca cambió en otra sesión. Vuelve a abrirla.');
   }
-  return json({ exercises, version: saved.version });
+  const catalog = await withPhotos(db, coach.id, exercises);
+  startPhotos(env, ctx);
+  return json({ exercises: catalog, version: saved.version });
 }
 
 const routes = new Map([
@@ -2228,6 +2263,9 @@ const routes = new Map([
   ['/api/coach/push', ['GET, PUT, DELETE', coachPush]],
   ['/api/coach/weekly-plan', ['GET, POST', coachWeeklyPlan]],
   ['/api/coach/exercises', ['GET, PUT', coachExercises]],
+  ['/api/coach/exercise-photo', ['POST', regeneratePhoto]],
+  ['/api/exercise-photo', ['GET', photoFile]],
+  ['/api/exercise-catalog', ['GET', exerciseCatalog]],
   ['/api/push', ['GET, PUT, DELETE', clientPush]],
   ['/api/coach/routine', ['GET, PUT', coachRoutine]],
   ['/api/coach/routine-week', ['GET', coachRoutineWeek]],
