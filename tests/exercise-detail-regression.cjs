@@ -39,6 +39,43 @@ test('each exercise links to the video of that same exercise', () => {
     'Aperturas pecho': '1VgEuf-z5Jg', 'Press militar': 'WREUHExSxDc', 'Curl bíceps predicador': '0AJueE--SMw'
   };
   for (const [name, id] of Object.entries(reviewed)) assert.equal(videos[name], id, name);
+  // Los que no tenían video: se miró cada uno contra la foto del ejercicio.
+  const added = {
+    'Mantención isométrica de dominadas australianas': 'xQrk5ZG_vS4', 'Negativa de dominadas asistida': '-gWX9XacAl0',
+    'JM Press en Smith': 'b-nyTZBLpWo', 'Step Up con mancuernas': 'RYk4G6ibcu4',
+    'Step Up en máquina': 'v7sKByhveaA', 'Step Up en polea': 'wDviO9RYBII',
+    'Remo unilateral en polea': 'sNXQOwL28uU', 'Crunch abdominal en máquina': 'AkyF4rGHhqg',
+    'Curl bíceps predicador con mancuerna': 'B9vO75D5mZw', 'Curl bíceps predicador unilateral con mancuernas': '9eMb1AfMafM',
+    'Curl bíceps en polea con cajón bajo': 'h7U1MkLY6s8', 'Curl bíceps en polea': 'M6O2A4t3P9U',
+    'Remo T': 'JLvoftF6t_M', 'Curl predicador en máquina': 'Hg93EDN1eto',
+    'Dominadas lastradas': 'qd78mqvHQ2w', 'Remo agarre abierto': '9B7dYd-1sBg',
+    'Remo en polea': 'v7-oOnwdzU0', 'Fondos lastrados': '7Amh1osyXlk',
+    'Elevación de talones en prensa': '_lQQSKnFD_s', 'Elevación de rodillas en fondera': '7KDDZtaUaxw',
+    'Plancha lateral': 'kyOeSuh7LLo', 'Rueda abdominal': '3D0gH8OYrAI',
+    'Dead bug': 'HN3wyEcYC2g', 'Crunch en el suelo': 'ZBasmWeF6W8',
+    'Bicicleta estática': 'uIhuvUCRF9I', 'Caminata inclinada en cinta': 'uTWg6-ug7es',
+    'Trote en cinta': 'mQSnptuyyWk', 'Elíptica': 'RakIFxUmSpA',
+    'Remo ergómetro': '7HmiYD4diBc', 'Escaladora': 'sfMUO5Robac',
+    'Caminata': 'RrphLKih470', 'Trote': 'GvVKL_7PxiQ',
+    'Saltar la cuerda': 'I8XemIi122c', 'Jumping jacks': 'CcSADh4EbXc',
+    'Peso muerto con mancuernas': 'jLmZCDBqzx0', 'Extensión de cuádriceps unilateral': 'KYAs22BHuMs',
+    'Curl femoral acostado': 'dgC_vfiXVHg', 'Puente de glúteos con carga': 'pbqYDNHBWj4',
+    'Elevación de talones en máquina': 'XvHhG4E4tDo', 'Aducción de cadera en polea': 'DAF8tFwzJCg',
+    'Abducción de cadera en polea': 'xEgP9MRtNlg', 'Patada de glúteo en máquina': 'X6cqiB6wFCA',
+    'Jalón al pecho en máquina': 'IYVK1-DXBBg', 'Remo invertido en TRX': '4xkcDUwj-Oo',
+    'Mantención isométrica de dominadas con banda': 'G6yC5_S9NqI', 'Jalón unilateral en máquina': 'tBw6EVTTpmI',
+    'Pull over en máquina': 'TZ8P7YKsqUU', 'Muscle up asistido con banda': 'KErk_AIAAhg',
+    'Press inclinado en máquina': 'CDAOnnvmD54', 'Fondos asistidos en máquina': 'BmUhbJR11SE',
+    'Elevaciones laterales en máquina': '7Q4czuxD9qk', 'Curl martillo con cuerda en polea': 'gL428OTY9Bo',
+    'Tríceps en máquina de fondos': '-tnYdPDikMw', 'Extensión de tríceps con cuerda': 'Fv7v6IAHc0I',
+    'Press banca con agarre cerrado': 'v8z-nqlNfaE', 'Extensión de tríceps sobre la cabeza en polea': 'bYdklJB74UU',
+    'Plancha con antebrazos sobre banco': 'jiovn6XEDdI', 'Peso muerto rumano con mancuernas': 'uHjmzu_JRXk',
+    'Peso muerto rumano en máquina': 'G_6_oqqsrlg', 'Curl inverso': 'G1sPWP1Pxe0'
+  };
+  for (const [name, id] of Object.entries(added)) assert.equal(videos[name], id, name);
+  const catalog = [...html.matchAll(/^\s*\{ nombre: '([^']+)'[^\n]*?musculo:/gm)].map(match => match[1]);
+  assert.ok(catalog.length >= 137);
+  assert.deepEqual(catalog.filter(name => !videos[name]), [], 'every exercise has a video');
   const owners = {};
   for (const [name, id] of Object.entries(videos)) (owners[id] ||= []).push(name);
   assert.deepEqual(Object.values(owners).filter(names => names.length > 1), [['Fondos', 'Fondos en paralelas']]);

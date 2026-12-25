@@ -1914,125 +1914,6 @@
   ══════════════════════════════════════ */
   #tab-tecnica { display: none; }
 
-  .tecnica-search-wrap {
-    position: sticky; top: 0; z-index: 5;
-    background: rgba(13,13,13,0.95);
-    backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
-    padding: 12px 16px 12px;
-    border-bottom: 1px solid var(--border);
-    margin: -16px -16px 20px;
-  }
-  .tecnica-search-row { position: relative; }
-  .tecnica-search {
-    width: 100%; background: var(--dark-2);
-    border: 1px solid var(--border); border-radius: var(--radius-md);
-    padding: 11px 14px 11px 38px;
-    font-family: var(--font-body); font-size: 14px; color: var(--text);
-    outline: none; box-sizing: border-box;
-    transition: border-color var(--dur-base);
-  }
-  .tecnica-search:focus { border-color: rgba(201,169,110,0.4); }
-  .tecnica-search::placeholder { color: var(--text-dim); }
-  .tecnica-search-icon {
-    position: absolute; left: 13px; top: 50%;
-    transform: translateY(-50%);
-    color: var(--text-dim); pointer-events: none;
-  }
-
-  /* Contador de resultados */
-  .tecnica-count {
-    font-family: var(--font-mono); font-size: 9px;
-    color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.6px;
-    margin-top: 8px; text-align: right; padding-right: 2px;
-  }
-
-  /* Grupos */
-  .tecnica-group { margin-bottom: 28px; }
-  .tecnica-group-header {
-    display: flex; align-items: center; gap: 10px;
-    margin-bottom: 8px;
-  }
-  .tecnica-group-title {
-    font-family: var(--font-mono); font-size: 9px;
-    color: var(--gold); text-transform: uppercase; letter-spacing: 1px;
-    white-space: nowrap;
-  }
-  .tecnica-group-line { flex: 1; height: 1px; background: var(--border); }
-  .tecnica-group-count {
-    font-family: var(--font-mono); font-size: 9px;
-    color: var(--text-dim); white-space: nowrap;
-  }
-
-  /* Lista de ejercicios */
-  .tecnica-list { display: flex; flex-direction: column; }
-
-  .tecnica-row {
-    display: flex; align-items: center; gap: 12px;
-    padding: 11px 0;
-    border-bottom: 1px solid rgba(255,255,255,0.04);
-    text-decoration: none;
-    -webkit-tap-highlight-color: transparent;
-    cursor: pointer;
-    transition: opacity var(--dur-fast);
-  }
-  .tecnica-row:last-child { border-bottom: none; }
-  .tecnica-row:active { opacity: 0.7; }
-  .tecnica-row.no-video { cursor: default; }
-
-  /* Foto del ejercicio */
-  .tecnica-row-img {
-    flex-shrink: 0; width: 38px; height: 38px;
-    border-radius: 50%; overflow: hidden;
-    border: 1.5px solid rgba(201,169,110,0.3);
-    background: var(--card-alt);
-    box-shadow: 0 0 8px rgba(201,169,110,0.08);
-  }
-  .tecnica-row-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
-  .tecnica-row-img .tecnica-row-img-fallback {
-    width: 100%; height: 100%; display: flex; align-items: center; justify-content: center;
-  }
-  .tecnica-row-img .tecnica-row-img-fallback svg { width: 60%; height: 60%; opacity: 0.85; }
-
-  /* Número */
-  .tecnica-row-num {
-    flex-shrink: 0; width: 14px;
-    font-family: var(--font-mono); font-size: 9px;
-    color: var(--text-dim); text-align: right; opacity: 0.4;
-  }
-
-  /* Nombre */
-  .tecnica-row-name {
-    flex: 1; min-width: 0;
-    font-family: var(--font-body); font-size: 14px; font-weight: 500;
-    color: var(--text); line-height: 1.35;
-    white-space: normal; word-break: break-word;
-  }
-  .tecnica-row.no-video .tecnica-row-name { color: var(--text-dim); }
-
-  /* Botón play / sin video */
-  .tecnica-row-action {
-    flex-shrink: 0;
-    width: 32px; height: 32px; border-radius: 50%;
-    display: flex; align-items: center; justify-content: center;
-  }
-  .tecnica-row-action.has-video {
-    background: var(--gold); color: var(--dark);
-    box-shadow: 0 2px 8px rgba(201,169,110,0.25);
-  }
-  .tecnica-row-action.no-video-icon {
-    background: transparent;
-    border: 1px solid var(--border);
-    color: var(--border);
-  }
-
-  .tecnica-empty {
-    text-align: center; padding: 40px 20px;
-    font-family: var(--font-mono); font-size: 11px;
-    color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.5px;
-  }
-
-  /* ── Modal de detalle de técnica ── */
   .tecnica-detail-modal {
     position: fixed; inset: 0; z-index: 520;
     background: rgba(0,0,0,0.72);
@@ -2056,78 +1937,11 @@
     from { transform: translateY(24px); opacity: 0; }
     to   { transform: translateY(0);    opacity: 1; }
   }
-  .tecnica-detail-close {
-    position: absolute; top: 14px; right: 14px;
-    width: 32px; height: 32px; border-radius: 50%;
-    background: var(--card-alt); border: 1px solid var(--border);
-    color: var(--text-dim); font-size: 14px;
-    display: flex; align-items: center; justify-content: center;
-    cursor: pointer;
-  }
-  .tecnica-detail-head {
-    display: flex; flex-direction: column; align-items: center;
-    text-align: center;
-    margin-bottom: 20px;
-  }
-  .tecnica-detail-img-wrap {
-    width: 132px; height: 132px; border-radius: 50%;
-    overflow: hidden; flex-shrink: 0;
-    border: 3px solid var(--gold);
-    background: var(--card-alt);
-    box-shadow: 0 0 32px rgba(201,169,110,0.18);
-    animation: imgPop 0.25s cubic-bezier(0.34,1.56,0.64,1) both;
-  }
   .tecnica-detail-img-wrap:has(img[src^="/api/exercise-photo?"]) { position: relative; }
   .tecnica-detail-img-wrap:has(img[src^="/api/exercise-photo?"])::after {
     content: 'Foto con IA'; position: absolute; bottom: 6px; right: 6px;
     padding: 4px 7px; border-radius: 5px; background: #f3f3f3; color: #454545; font: 500 11px/1.2 system-ui;
   }
-  .tecnica-detail-img-wrap img {
-    width: 100%; height: 100%; object-fit: cover; display: block;
-  }
-  .tecnica-detail-img-wrap .tecnica-detail-img-fallback {
-    width: 100%; height: 100%; display: flex; align-items: center; justify-content: center;
-  }
-  .tecnica-detail-img-wrap .tecnica-detail-img-fallback svg { width: 62%; height: 62%; }
-  .tecnica-detail-name {
-    font-family: var(--font-display); font-size: 20px; font-weight: 600;
-    color: var(--text); line-height: 1.25;
-    margin-top: 14px;
-  }
-  .tecnica-detail-muscle {
-    font-family: var(--font-mono); font-size: 10px;
-    color: var(--gold); text-transform: uppercase; letter-spacing: 1px;
-    margin-top: 5px;
-  }
-  .tecnica-detail-body { display: flex; flex-direction: column; gap: 16px; }
-  .tecnica-detail-section-title {
-    font-family: var(--font-mono); font-size: 10px;
-    text-transform: uppercase; letter-spacing: 1px;
-    font-weight: 600; margin-bottom: 8px;
-  }
-  .tecnica-detail-section-title.errores { color: #E0828C; }
-  .tecnica-detail-section-title.tips    { color: var(--gold); }
-  .tecnica-detail-list {
-    list-style: none; padding: 0; margin: 0;
-    display: flex; flex-direction: column; gap: 7px;
-  }
-  .tecnica-detail-list li {
-    font-family: var(--font-body); font-size: 13px; line-height: 1.4;
-    color: var(--text-mid);
-    padding-left: 16px; position: relative;
-  }
-  .tecnica-detail-list li::before {
-    content: '–'; position: absolute; left: 0; color: var(--text-dim);
-  }
-  .tecnica-detail-video-btn {
-    display: flex; align-items: center; justify-content: center; gap: 8px;
-    margin-top: 20px;
-    width: 100%; padding: 13px;
-    background: var(--gold); color: var(--dark);
-    font-family: var(--font-body); font-size: 13px; font-weight: 600;
-    border-radius: 10px; text-decoration: none;
-  }
-  .tecnica-detail-video-btn.hidden { display: none; }
 
 /* ══════════════════════════════════════
      INLINE EXERCISE SELECTOR
@@ -2561,7 +2375,6 @@
 
 /* StrengthLab — refined mobile interface */
 #view-tecnica,#view-rir { max-width:620px; margin-left:auto; margin-right:auto; }
-.tecnica-search-wrap { margin:0 0 20px; padding:12px 0; background:var(--dark); backdrop-filter:none; -webkit-backdrop-filter:none; }
 :root {
  --dark:#101211; --dark-2:#171a18; --card:#1b1e1c; --card-alt:#232723;
  --text:#f3f1e9; --text-mid:#bebfb5; --text-dim:#a0a59b;
@@ -2597,13 +2410,6 @@ nav.tabs button.active,nav.tabs #tab-recursos.active { background:var(--card-alt
 .serie-hevy-del-btn { height:44px; }
 .session-card { border-color:var(--gold-dim); background:var(--card); }
 .session-card .session-label { font:600 13px var(--font-body); letter-spacing:1px; text-align:center; }
-.tecnica-row { padding:14px 12px; background:var(--card); border:1px solid var(--border); border-radius:16px; margin-bottom:9px; gap:12px; }
-.tecnica-row:last-child { border-bottom:1px solid var(--border); }
-.tecnica-row-img { width:58px; height:58px; border-radius:14px; border:1px solid var(--border); box-shadow:none; }
-.tecnica-row-name { font-size:15px; font-weight:600; }
-.tecnica-row-action { width:44px; height:44px; }
-.tecnica-detail-img-wrap { width:160px; height:160px; border-radius:24px; border-width:1px; box-shadow:none; }
-.tecnica-detail-sheet { border-radius:26px 26px 0 0; }
 .ex-inline-filter { min-height:44px; padding:10px 14px; }
 .drawer-nav { padding:12px; }
 .drawer-item { border-radius:12px; margin-bottom:4px; padding:14px; }
@@ -2676,7 +2482,7 @@ body.profile-open {overflow:hidden;}
 
 /* Sobre RIR — coaching guide */
 #view-rir { padding-top:12px; padding-bottom:calc(36px + env(safe-area-inset-bottom)); }
-.rir-video-card { display:block; padding:22px; border:1px solid var(--gold-dim); border-radius:22px; background:linear-gradient(125deg,var(--card-alt),var(--dark-2)); color:var(--text); text-decoration:none; }
+.rir-video-card { display:block; width:100%; padding:22px; font:inherit; text-align:left; cursor:pointer; border:1px solid var(--gold-dim); border-radius:22px; background:linear-gradient(125deg,var(--card-alt),var(--dark-2)); color:var(--text); text-decoration:none; }
 .rir-video-top,.rir-video-bottom,.rir-section-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; }
 .rir-guide-kicker { font:500 9px var(--font-mono); letter-spacing:1.4px; color:var(--gold); }
 .rir-info-badge { padding:5px 7px; border:1px solid var(--gold-dim); border-radius:5px; font:500 9px var(--font-mono); color:var(--gold); }
@@ -2686,7 +2492,6 @@ body.profile-open {overflow:hidden;}
 .rir-video-play { display:grid; place-items:center; width:44px; height:44px; flex-shrink:0; border-radius:50%; background:var(--gold); color:var(--dark); }
 .rir-video-bottom strong { display:block; font-size:13px; font-weight:600; }
 .rir-video-bottom small { display:block; margin-top:5px; color:var(--text-dim); font-size:11px; }
-.rir-video-arrow { margin-left:auto; color:var(--gold); font-size:24px; }
 .rir-guide-intro { padding:30px 2px 24px; }
 .rir-guide-intro h2 { font:600 25px var(--font-display); margin:10px 0 12px; }
 .rir-guide-intro p,.rir-comparison p,.rir-guide-footer p { color:var(--text-mid); font-size:13px; line-height:1.75; margin:0; }
@@ -2718,10 +2523,8 @@ body.profile-open {overflow:hidden;}
 
 /* Local exercise illustrations: show the entire movement and equipment. */
 .tecnica-row-img img, .tecnica-detail-img-wrap img, #exImgModalImg, .cl-focus-image { object-fit:contain!important;background:#fff; }
-.tecnica-row-img { border-radius:6px!important;background:#fff; }
 .exercise-picker-photo { width:52px;height:52px;flex-shrink:0;object-fit:contain;background:#fff;border:1px solid var(--border);border-radius:6px; }
 .ex-inline-item { gap:12px; }
-.tecnica-detail-img-wrap { width:min(280px,70vw);height:min(280px,70vw);border-radius:6px!important;box-shadow:none!important; }
 #exImgModalImg { width:min(460px,86vw);height:min(460px,65dvh);border-radius:6px!important;box-shadow:none!important; }
 
 </style>
@@ -3029,7 +2832,7 @@ body.light-mode .home-primary { background:#856329; color:#fff; }
 body.light-mode #journeyPercent {color:#765823;}
 @media(prefers-reduced-motion:reduce) {#journeyFill {transition:none;}}
 </style>
-<link rel="stylesheet" href="assets/app-enhancements.css?v=cardio-1">
+<link rel="stylesheet" href="assets/app-enhancements.css?v=app-1">
 <link rel="stylesheet" href="pilot/browser.css?v=fotos-auto-1">
 <style>
 .home .home-nutrition {margin-top:18px;}
@@ -3048,22 +2851,16 @@ nav.tabs button:focus-visible {outline:2px solid var(--gold);outline-offset:-3px
   #view-progreso .progress-section-nav [role=tab] {min-height:44px;padding:4px}
 }
 </style>
-<style>
-#tecnicaDetailVideo {margin:0 0 18px;min-height:44px;color:#17140f}
-#tecnicaDetailModal .tecnica-detail-head {margin-bottom:12px}
-@media(max-height:560px) {
-  #tecnicaDetailModal .tecnica-detail-img-wrap {height:28vh;min-height:0}
-}
-</style>
 <link rel="stylesheet" href="assets/motion.css?v=dinamica-1">
 <link rel="stylesheet" href="assets/progress-overview.css?v=dinamica-1">
 <link rel="stylesheet" href="assets/menu.css?v=dinamica-1">
 <link rel="stylesheet" href="assets/effort.css?v=escala-2">
 <link rel="stylesheet" href="assets/engagement.css?v=adherencia-1">
 <link rel="stylesheet" href="assets/registro.css?v=portadas-1">
-<link rel="stylesheet" href="assets/exercise-detail.css?v=video-2">
+<link rel="stylesheet" href="assets/exercise-detail.css?v=app-1">
 <link rel="stylesheet" href="assets/recordatorios.css?v=recordatorios-1">
-<link rel="stylesheet" href="assets/tecnica-plus.css?v=tecnica-2">
+<link rel="stylesheet" href="assets/tecnica-plus.css?v=app-1">
+<link rel="stylesheet" href="assets/video-player.css?v=app-1">
 </head>
 <body>
 <main id="pilot-auth" aria-labelledby="pilot-auth-title">
@@ -3968,7 +3765,8 @@ nav.tabs button:focus-visible {outline:2px solid var(--gold);outline-offset:-3px
 
 <script src="assets/muscle-atlas-data.js?v=20261125-atlas"></script>
 <script src="assets/exercise-muscles.js?v=fotos-2"></script>
-<script src="assets/exercise-detail.js?v=fotos-2"></script>
+<script src="assets/exercise-detail.js?v=app-1"></script>
+<script src="assets/video-player.js?v=app-1"></script>
 <script src="assets/registro-dia.js?v=portadas-1"></script>
 <script src="pilot/rutina-excel.js?v=correcciones-1"></script>
 <script src="pilot/rutina-doc.js?v=documento-1"></script>
@@ -4834,15 +4632,15 @@ nav.tabs button:focus-visible {outline:2px solid var(--gold);outline-offset:-3px
     { nombre: 'Aductor', imgId: '22', muscleProfile: 'hipAdduction', imageLocal: 'assets/exercise-photos/aductor.webp',                             musculo: 'Pierna',   videoUrl: 'https://www.youtube.com/shorts/76uNT_VMhPI', svg: '<svg viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="20" cy="5" r="3" fill="#C9A96E"/><line x1="20" y1="8" x2="20" y2="18" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><line x1="10" y1="12" x2="30" y2="12" stroke="#C9A96E" stroke-width="2.5" stroke-linecap="round"/><line x1="20" y1="18" x2="12" y2="30" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><line x1="20" y1="18" x2="28" y2="30" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><line x1="12" y1="30" x2="10" y2="38" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><line x1="28" y1="30" x2="30" y2="38" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/></svg>' },
     { nombre: 'Abductor', imgId: '23', muscleProfile: 'hipAbduction', imageLocal: 'assets/exercise-photos/abductor.webp',                            musculo: 'Pierna',   videoUrl: 'https://youtube.com/shorts/Vw32LcBYYrI', svg: '<svg viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="20" cy="5" r="3" fill="#C9A96E"/><line x1="20" y1="8" x2="20" y2="18" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><line x1="10" y1="12" x2="30" y2="12" stroke="#C9A96E" stroke-width="2.5" stroke-linecap="round"/><line x1="20" y1="18" x2="12" y2="30" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><line x1="20" y1="18" x2="28" y2="30" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><line x1="12" y1="30" x2="10" y2="38" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><line x1="28" y1="30" x2="30" y2="38" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/></svg>' },
     // ── ESPALDA ──
-    { nombre: 'Mantención isométrica de dominadas australianas', muscleProfile: 'isometricInvertedRow', imageLocal: 'assets/exercise-photos/mantencion-isometrica-de-dominadas-australianas.webp', musculo: 'Espalda' },
-    { nombre: 'Negativa de dominadas asistida', muscleProfile: 'verticalPull', imageLocal: 'assets/exercise-photos/negativa-de-dominadas-asistida.webp', musculo: 'Espalda' },
+    { nombre: 'Mantención isométrica de dominadas australianas', muscleProfile: 'isometricInvertedRow', imageLocal: 'assets/exercise-photos/mantencion-isometrica-de-dominadas-australianas.webp', videoUrl: 'https://www.youtube.com/watch?v=xQrk5ZG_vS4', musculo: 'Espalda' },
+    { nombre: 'Negativa de dominadas asistida', muscleProfile: 'verticalPull', imageLocal: 'assets/exercise-photos/negativa-de-dominadas-asistida.webp', videoUrl: 'https://www.youtube.com/watch?v=-gWX9XacAl0', musculo: 'Espalda' },
     { nombre: 'Dominadas', imgId: '24', muscleProfile: 'verticalPull', imageLocal: 'assets/exercise-photos/dominadas.webp',                           musculo: 'Espalda',  videoUrl: 'https://www.youtube.com/watch?v=ivej7xcU5Cw', svg: '<svg viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="2" y="4" width="36" height="4" rx="2" fill="#A8895A"/><circle cx="20" cy="15" r="3" fill="#C9A96E"/><line x1="13" y1="8" x2="15" y2="14" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><line x1="27" y1="8" x2="25" y2="14" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><line x1="20" y1="18" x2="20" y2="26" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><line x1="20" y1="22" x2="13" y2="28" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><line x1="20" y1="22" x2="27" y2="28" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><line x1="13" y1="28" x2="12" y2="36" stroke="#C9A96E" stroke-width="1.5" stroke-linecap="round"/><line x1="27" y1="28" x2="28" y2="36" stroke="#C9A96E" stroke-width="1.5" stroke-linecap="round"/></svg>' },
-    { nombre: 'Dominadas supinas', imgId: '25', muscleProfile: 'underhandPull', imageLocal: 'assets/exercise-photos/dominadas-supinas.webp',                   musculo: 'Espalda',  videoUrl: 'https://www.youtube.com/watch?v=UgBaT5Cf2DM', svg: '<svg viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="2" y="4" width="36" height="4" rx="2" fill="#A8895A"/><circle cx="20" cy="15" r="3" fill="#C9A96E"/><line x1="13" y1="8" x2="15" y2="14" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><line x1="27" y1="8" x2="25" y2="14" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><line x1="20" y1="18" x2="20" y2="26" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><line x1="20" y1="22" x2="13" y2="28" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><line x1="20" y1="22" x2="27" y2="28" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><line x1="13" y1="28" x2="12" y2="36" stroke="#C9A96E" stroke-width="1.5" stroke-linecap="round"/><line x1="27" y1="28" x2="28" y2="36" stroke="#C9A96E" stroke-width="1.5" stroke-linecap="round"/></svg>' },
+    { nombre: 'Dominadas supinas', imgId: '25', muscleProfile: 'underhandPull', imageLocal: 'assets/exercise-photos/dominadas-supinas.webp',                   musculo: 'Espalda',  videoUrl: 'https://www.youtube.com/shorts/UgBaT5Cf2DM', svg: '<svg viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="2" y="4" width="36" height="4" rx="2" fill="#A8895A"/><circle cx="20" cy="15" r="3" fill="#C9A96E"/><line x1="13" y1="8" x2="15" y2="14" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><line x1="27" y1="8" x2="25" y2="14" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><line x1="20" y1="18" x2="20" y2="26" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><line x1="20" y1="22" x2="13" y2="28" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><line x1="20" y1="22" x2="27" y2="28" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><line x1="13" y1="28" x2="12" y2="36" stroke="#C9A96E" stroke-width="1.5" stroke-linecap="round"/><line x1="27" y1="28" x2="28" y2="36" stroke="#C9A96E" stroke-width="1.5" stroke-linecap="round"/></svg>' },
     { nombre: 'Dominadas australianas', imgId: '26', muscleProfile: 'row', imageLocal: 'assets/exercise-photos/dominadas-australianas.webp',              musculo: 'Espalda',  videoUrl: 'https://www.youtube.com/shorts/qfsEK96Px-E', svg: '<svg viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="2" y="4" width="36" height="4" rx="2" fill="#A8895A"/><circle cx="20" cy="15" r="3" fill="#C9A96E"/><line x1="13" y1="8" x2="15" y2="14" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><line x1="27" y1="8" x2="25" y2="14" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><line x1="20" y1="18" x2="20" y2="26" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><line x1="20" y1="22" x2="13" y2="28" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><line x1="20" y1="22" x2="27" y2="28" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><line x1="13" y1="28" x2="12" y2="36" stroke="#C9A96E" stroke-width="1.5" stroke-linecap="round"/><line x1="27" y1="28" x2="28" y2="36" stroke="#C9A96E" stroke-width="1.5" stroke-linecap="round"/></svg>' },
     { nombre: 'Mantención isométrica de dominadas', imgId: '27', muscleProfile: 'verticalPull', imageLocal: 'assets/exercise-photos/mantencion-isometrica-de-dominadas.webp',  musculo: 'Espalda',  videoUrl: 'https://www.youtube.com/watch?v=V6FDukR8-LQ', svg: '<svg viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="2" y="4" width="36" height="4" rx="2" fill="#A8895A"/><circle cx="20" cy="15" r="3" fill="#C9A96E"/><line x1="13" y1="8" x2="15" y2="14" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><line x1="27" y1="8" x2="25" y2="14" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><line x1="20" y1="18" x2="20" y2="26" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><line x1="20" y1="22" x2="13" y2="28" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><line x1="20" y1="22" x2="27" y2="28" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><line x1="13" y1="28" x2="12" y2="36" stroke="#C9A96E" stroke-width="1.5" stroke-linecap="round"/><line x1="27" y1="28" x2="28" y2="36" stroke="#C9A96E" stroke-width="1.5" stroke-linecap="round"/></svg>' },
     { nombre: 'Jalón al pecho', imgId: '30', muscleProfile: 'verticalPull', imageLocal: 'assets/exercise-photos/jalon-al-pecho.webp',                      musculo: 'Espalda',  videoUrl: 'https://www.youtube.com/shorts/TcYwpzaRS1I', svg: '<svg viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="20" cy="5" r="3" fill="#C9A96E"/><line x1="20" y1="8" x2="20" y2="20" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><path d="M12 20 Q20 16 28 20" stroke="#C9A96E" stroke-width="2" fill="none" stroke-linecap="round"/><line x1="12" y1="20" x2="12" y2="30" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><line x1="28" y1="20" x2="28" y2="30" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><rect x="4" y="28" width="36" height="4" rx="2" fill="#A8895A"/><rect x="2" y="26" width="4" height="8" rx="1.5" fill="#C9A96E"/><rect x="34" y="26" width="4" height="8" rx="1.5" fill="#C9A96E"/></svg>' },
     { nombre: 'Jalón al pecho unilateral', imgId: '31', muscleProfile: 'verticalPull', imageLocal: 'assets/exercise-photos/jalon-al-pecho-unilateral.webp',           musculo: 'Espalda',  videoUrl: 'https://www.youtube.com/shorts/CwXhNVqpCxo', svg: '<svg viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="20" cy="5" r="3" fill="#C9A96E"/><line x1="20" y1="8" x2="20" y2="20" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><path d="M12 20 Q20 16 28 20" stroke="#C9A96E" stroke-width="2" fill="none" stroke-linecap="round"/><line x1="12" y1="20" x2="12" y2="30" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><line x1="28" y1="20" x2="28" y2="30" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><rect x="4" y="28" width="36" height="4" rx="2" fill="#A8895A"/><rect x="2" y="26" width="4" height="8" rx="1.5" fill="#C9A96E"/><rect x="34" y="26" width="4" height="8" rx="1.5" fill="#C9A96E"/></svg>' },
-    { nombre: 'Jalón al pecho agarre supino', imgId: '32', muscleProfile: 'underhandPull', imageLocal: 'assets/exercise-photos/jalon-al-pecho-agarre-supino-v2.webp',        musculo: 'Espalda',  videoUrl: 'https://www.youtube.com/watch?v=OBbz3dOeR4Q', svg: '<svg viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="20" cy="5" r="3" fill="#C9A96E"/><line x1="20" y1="8" x2="20" y2="20" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><path d="M12 20 Q20 16 28 20" stroke="#C9A96E" stroke-width="2" fill="none" stroke-linecap="round"/><line x1="12" y1="20" x2="12" y2="30" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><line x1="28" y1="20" x2="28" y2="30" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><rect x="4" y="28" width="36" height="4" rx="2" fill="#A8895A"/><rect x="2" y="26" width="4" height="8" rx="1.5" fill="#C9A96E"/><rect x="34" y="26" width="4" height="8" rx="1.5" fill="#C9A96E"/></svg>' },
+    { nombre: 'Jalón al pecho agarre supino', imgId: '32', muscleProfile: 'underhandPull', imageLocal: 'assets/exercise-photos/jalon-al-pecho-agarre-supino-v2.webp',        musculo: 'Espalda',  videoUrl: 'https://www.youtube.com/shorts/OBbz3dOeR4Q', svg: '<svg viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="20" cy="5" r="3" fill="#C9A96E"/><line x1="20" y1="8" x2="20" y2="20" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><path d="M12 20 Q20 16 28 20" stroke="#C9A96E" stroke-width="2" fill="none" stroke-linecap="round"/><line x1="12" y1="20" x2="12" y2="30" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><line x1="28" y1="20" x2="28" y2="30" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><rect x="4" y="28" width="36" height="4" rx="2" fill="#A8895A"/><rect x="2" y="26" width="4" height="8" rx="1.5" fill="#C9A96E"/><rect x="34" y="26" width="4" height="8" rx="1.5" fill="#C9A96E"/></svg>' },
     { nombre: 'Remo con barra', imgId: '33', muscleProfile: 'row', imageLocal: 'assets/exercise-photos/remo-con-barra.webp',                      musculo: 'Espalda',  videoUrl: 'https://www.youtube.com/watch?v=FEFjR70BPt8', svg: '<svg viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="20" cy="5" r="3" fill="#C9A96E"/><line x1="20" y1="8" x2="20" y2="20" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><path d="M12 20 Q20 16 28 20" stroke="#C9A96E" stroke-width="2" fill="none" stroke-linecap="round"/><line x1="12" y1="20" x2="12" y2="30" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><line x1="28" y1="20" x2="28" y2="30" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><rect x="4" y="28" width="36" height="4" rx="2" fill="#A8895A"/><rect x="2" y="26" width="4" height="8" rx="1.5" fill="#C9A96E"/><rect x="34" y="26" width="4" height="8" rx="1.5" fill="#C9A96E"/></svg>' },
     { nombre: 'Remo con mancuerna', imgId: '34', muscleProfile: 'row', imageLocal: 'assets/exercise-photos/remo-con-mancuerna.webp',                  musculo: 'Espalda',  videoUrl: 'https://www.youtube.com/shorts/qTOaWaCxB8U', svg: '<svg viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="20" cy="5" r="3" fill="#C9A96E"/><line x1="20" y1="8" x2="20" y2="20" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><path d="M12 20 Q20 16 28 20" stroke="#C9A96E" stroke-width="2" fill="none" stroke-linecap="round"/><line x1="12" y1="20" x2="12" y2="30" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><line x1="28" y1="20" x2="28" y2="30" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><rect x="4" y="28" width="36" height="4" rx="2" fill="#A8895A"/><rect x="2" y="26" width="4" height="8" rx="1.5" fill="#C9A96E"/><rect x="34" y="26" width="4" height="8" rx="1.5" fill="#C9A96E"/></svg>' },
     { nombre: 'Remo en máquina', imgId: '35', muscleProfile: 'row', imageLocal: 'assets/exercise-photos/remo-en-maquina.webp',                     musculo: 'Espalda',  videoUrl: 'https://www.youtube.com/shorts/r65_c9qRsdM', svg: '<svg viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="20" cy="5" r="3" fill="#C9A96E"/><line x1="20" y1="8" x2="20" y2="20" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><path d="M12 20 Q20 16 28 20" stroke="#C9A96E" stroke-width="2" fill="none" stroke-linecap="round"/><line x1="12" y1="20" x2="12" y2="30" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><line x1="28" y1="20" x2="28" y2="30" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><rect x="4" y="28" width="36" height="4" rx="2" fill="#A8895A"/><rect x="2" y="26" width="4" height="8" rx="1.5" fill="#C9A96E"/><rect x="34" y="26" width="4" height="8" rx="1.5" fill="#C9A96E"/></svg>' },
@@ -4859,7 +4657,7 @@ nav.tabs button:focus-visible {outline:2px solid var(--gold);outline-offset:-3px
     { nombre: 'Press banca inclinado', imgId: '42', muscleProfile: 'inclinePress', imageLocal: 'assets/exercise-photos/press-banca-inclinado.webp',               musculo: 'Pecho',    videoUrl: 'https://www.youtube.com/watch?v=BjGLs6KGWUc', svg: '<svg viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="4" y="30" width="32" height="5" rx="2" fill="#2A2A2A"/><rect x="14" y="20" width="12" height="10" rx="2" fill="#1C1C1C" stroke="#2A2A2A" stroke-width="1"/><circle cx="20" cy="15" r="3" fill="#C9A96E"/><line x1="20" y1="18" x2="20" y2="22" stroke="#C9A96E" stroke-width="2"/><line x1="8" y1="22" x2="32" y2="22" stroke="#C9A96E" stroke-width="2.5" stroke-linecap="round"/><rect x="2" y="20" width="4" height="8" rx="1.5" fill="#C9A96E"/><rect x="34" y="20" width="4" height="8" rx="1.5" fill="#C9A96E"/></svg>' },
     { nombre: 'Press banca inclinado con mancuernas', imgId: '43', muscleProfile: 'inclinePress', imageLocal: 'assets/exercise-photos/press-banca-inclinado-con-mancuernas.webp',musculo: 'Pecho',    videoUrl: 'https://www.youtube.com/shorts/-zbesyTNztQ', svg: '<svg viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="4" y="30" width="32" height="5" rx="2" fill="#2A2A2A"/><rect x="14" y="20" width="12" height="10" rx="2" fill="#1C1C1C" stroke="#2A2A2A" stroke-width="1"/><circle cx="20" cy="15" r="3" fill="#C9A96E"/><line x1="20" y1="18" x2="20" y2="22" stroke="#C9A96E" stroke-width="2"/><line x1="8" y1="22" x2="32" y2="22" stroke="#C9A96E" stroke-width="2.5" stroke-linecap="round"/><rect x="2" y="20" width="4" height="8" rx="1.5" fill="#C9A96E"/><rect x="34" y="20" width="4" height="8" rx="1.5" fill="#C9A96E"/></svg>' },
     { nombre: 'Aperturas pecho', imgId: '44', muscleProfile: 'chestFly', imageLocal: 'assets/exercise-photos/aperturas-pecho.webp',                     musculo: 'Pecho',    videoUrl: 'https://www.youtube.com/shorts/1VgEuf-z5Jg', svg: '<svg viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="4" y="30" width="32" height="5" rx="2" fill="#2A2A2A"/><rect x="14" y="20" width="12" height="10" rx="2" fill="#1C1C1C" stroke="#2A2A2A" stroke-width="1"/><circle cx="20" cy="15" r="3" fill="#C9A96E"/><line x1="20" y1="18" x2="20" y2="22" stroke="#C9A96E" stroke-width="2"/><line x1="8" y1="22" x2="32" y2="22" stroke="#C9A96E" stroke-width="2.5" stroke-linecap="round"/><rect x="2" y="20" width="4" height="8" rx="1.5" fill="#C9A96E"/><rect x="34" y="20" width="4" height="8" rx="1.5" fill="#C9A96E"/></svg>' },
-    { nombre: 'Fondos', imgId: '45', muscleProfile: 'chestDip', imageLocal: 'assets/exercise-photos/fondos.webp',                              musculo: 'Pecho',    videoUrl: 'https://www.youtube.com/watch?v=ojcadR7haSA', svg: '<svg viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="4" y="30" width="32" height="5" rx="2" fill="#2A2A2A"/><rect x="14" y="20" width="12" height="10" rx="2" fill="#1C1C1C" stroke="#2A2A2A" stroke-width="1"/><circle cx="20" cy="15" r="3" fill="#C9A96E"/><line x1="20" y1="18" x2="20" y2="22" stroke="#C9A96E" stroke-width="2"/><line x1="8" y1="22" x2="32" y2="22" stroke="#C9A96E" stroke-width="2.5" stroke-linecap="round"/><rect x="2" y="20" width="4" height="8" rx="1.5" fill="#C9A96E"/><rect x="34" y="20" width="4" height="8" rx="1.5" fill="#C9A96E"/></svg>' },
+    { nombre: 'Fondos', imgId: '45', muscleProfile: 'chestDip', imageLocal: 'assets/exercise-photos/fondos.webp',                              musculo: 'Pecho',    videoUrl: 'https://www.youtube.com/shorts/ojcadR7haSA', svg: '<svg viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="4" y="30" width="32" height="5" rx="2" fill="#2A2A2A"/><rect x="14" y="20" width="12" height="10" rx="2" fill="#1C1C1C" stroke="#2A2A2A" stroke-width="1"/><circle cx="20" cy="15" r="3" fill="#C9A96E"/><line x1="20" y1="18" x2="20" y2="22" stroke="#C9A96E" stroke-width="2"/><line x1="8" y1="22" x2="32" y2="22" stroke="#C9A96E" stroke-width="2.5" stroke-linecap="round"/><rect x="2" y="20" width="4" height="8" rx="1.5" fill="#C9A96E"/><rect x="34" y="20" width="4" height="8" rx="1.5" fill="#C9A96E"/></svg>' },
     // ── HOMBROS ──
     { nombre: 'Press militar', imgId: '46', muscleProfile: 'shoulderPress', imageLocal: 'assets/exercise-photos/press-militar.webp',                       musculo: 'Hombros',  videoUrl: 'https://www.youtube.com/watch?v=WREUHExSxDc', svg: '<svg viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="20" cy="5" r="3" fill="#C9A96E"/><line x1="20" y1="8" x2="20" y2="18" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><line x1="10" y1="15" x2="30" y2="15" stroke="#C9A96E" stroke-width="2.5" stroke-linecap="round"/><line x1="10" y1="15" x2="8" y2="9" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><line x1="30" y1="15" x2="32" y2="9" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><rect x="3" y="6" width="4" height="7" rx="1.5" fill="#C9A96E"/><rect x="33" y="6" width="4" height="7" rx="1.5" fill="#C9A96E"/><line x1="20" y1="18" x2="14" y2="30" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><line x1="20" y1="18" x2="26" y2="30" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><line x1="14" y1="30" x2="14" y2="38" stroke="#C9A96E" stroke-width="1.5" stroke-linecap="round"/><line x1="26" y1="30" x2="26" y2="38" stroke="#C9A96E" stroke-width="1.5" stroke-linecap="round"/></svg>' },
     { nombre: 'Press militar en máquina', imgId: '47', muscleProfile: 'shoulderPress', imageLocal: 'assets/exercise-photos/press-militar-en-maquina.webp',            musculo: 'Hombros',  videoUrl: 'https://www.youtube.com/shorts/9j21aSaPyLU', svg: '<svg viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="20" cy="5" r="3" fill="#C9A96E"/><line x1="20" y1="8" x2="20" y2="18" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><line x1="10" y1="15" x2="30" y2="15" stroke="#C9A96E" stroke-width="2.5" stroke-linecap="round"/><line x1="10" y1="15" x2="8" y2="9" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><line x1="30" y1="15" x2="32" y2="9" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><rect x="3" y="6" width="4" height="7" rx="1.5" fill="#C9A96E"/><rect x="33" y="6" width="4" height="7" rx="1.5" fill="#C9A96E"/><line x1="20" y1="18" x2="14" y2="30" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><line x1="20" y1="18" x2="26" y2="30" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><line x1="14" y1="30" x2="14" y2="38" stroke="#C9A96E" stroke-width="1.5" stroke-linecap="round"/><line x1="26" y1="30" x2="26" y2="38" stroke="#C9A96E" stroke-width="1.5" stroke-linecap="round"/></svg>' },
@@ -4875,9 +4673,9 @@ nav.tabs button:focus-visible {outline:2px solid var(--gold);outline-offset:-3px
     { nombre: 'Curl bíceps predicador', imgId: '56', muscleProfile: 'bicepsCurl', imageLocal: 'assets/exercise-photos/curl-biceps-predicador.webp',              musculo: 'Bíceps',   videoUrl: 'https://www.youtube.com/watch?v=0AJueE--SMw', svg: '<svg viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="20" cy="5" r="3" fill="#C9A96E"/><line x1="20" y1="8" x2="20" y2="18" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><line x1="20" y1="18" x2="14" y2="28" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><path d="M14 28 Q10 24 12 18 Q14 14 20 18" stroke="#C9A96E" stroke-width="1.5" fill="none" stroke-linecap="round"/><line x1="14" y1="28" x2="14" y2="38" stroke="#C9A96E" stroke-width="1.5" stroke-linecap="round"/><line x1="20" y1="18" x2="26" y2="30" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><line x1="26" y1="30" x2="26" y2="38" stroke="#C9A96E" stroke-width="1.5" stroke-linecap="round"/><rect x="8" y="26" width="9" height="4" rx="1.5" fill="#A8895A"/></svg>' },
     // ── TRÍCEPS ──
     { nombre: 'Extensión tríceps', imgId: '58', muscleProfile: 'triceps', imageLocal: 'assets/exercise-photos/extension-triceps.webp',                   musculo: 'Tríceps',  videoUrl: 'https://youtube.com/shorts/qdRDkVqVeOY', svg: '<svg viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="20" cy="5" r="3" fill="#C9A96E"/><line x1="20" y1="8" x2="20" y2="16" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><line x1="14" y1="10" x2="26" y2="10" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><line x1="14" y1="10" x2="12" y2="22" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><line x1="26" y1="10" x2="28" y2="22" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><line x1="20" y1="16" x2="20" y2="28" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><rect x="15" y="26" width="10" height="4" rx="1.5" fill="#A8895A"/><line x1="20" y1="30" x2="20" y2="38" stroke="#C9A96E" stroke-width="1.5" stroke-linecap="round"/></svg>' },
-    { nombre: 'Fondos en paralelas', imgId: '59', muscleProfile: 'tricepsDip', imageLocal: 'assets/exercise-photos/fondos-en-paralelas.webp',                 musculo: 'Tríceps',  videoUrl: 'https://www.youtube.com/watch?v=ojcadR7haSA', svg: '<svg viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="20" cy="5" r="3" fill="#C9A96E"/><line x1="20" y1="8" x2="20" y2="16" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><line x1="14" y1="10" x2="26" y2="10" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><line x1="14" y1="10" x2="12" y2="22" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><line x1="26" y1="10" x2="28" y2="22" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><line x1="20" y1="16" x2="20" y2="28" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><rect x="15" y="26" width="10" height="4" rx="1.5" fill="#A8895A"/><line x1="20" y1="30" x2="20" y2="38" stroke="#C9A96E" stroke-width="1.5" stroke-linecap="round"/></svg>' },
+    { nombre: 'Fondos en paralelas', imgId: '59', muscleProfile: 'tricepsDip', imageLocal: 'assets/exercise-photos/fondos-en-paralelas.webp',                 musculo: 'Tríceps',  videoUrl: 'https://www.youtube.com/shorts/ojcadR7haSA', svg: '<svg viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="20" cy="5" r="3" fill="#C9A96E"/><line x1="20" y1="8" x2="20" y2="16" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><line x1="14" y1="10" x2="26" y2="10" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><line x1="14" y1="10" x2="12" y2="22" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><line x1="26" y1="10" x2="28" y2="22" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><line x1="20" y1="16" x2="20" y2="28" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><rect x="15" y="26" width="10" height="4" rx="1.5" fill="#A8895A"/><line x1="20" y1="30" x2="20" y2="38" stroke="#C9A96E" stroke-width="1.5" stroke-linecap="round"/></svg>' },
     { nombre: 'JM Press con barra', imgId: '60', muscleProfile: 'jmPress', imageLocal: 'assets/exercise-photos/jm-press-barra.webp',                            musculo: 'Tríceps',  videoUrl: 'https://www.youtube.com/watch?v=hOCW9cE-GJg', svg: '<svg viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="20" cy="5" r="3" fill="#C9A96E"/><line x1="20" y1="8" x2="20" y2="16" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><line x1="14" y1="10" x2="26" y2="10" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><line x1="14" y1="10" x2="12" y2="22" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><line x1="26" y1="10" x2="28" y2="22" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><line x1="20" y1="16" x2="20" y2="28" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><rect x="15" y="26" width="10" height="4" rx="1.5" fill="#A8895A"/><line x1="20" y1="30" x2="20" y2="38" stroke="#C9A96E" stroke-width="1.5" stroke-linecap="round"/></svg>' },
-    { nombre: 'JM Press en Smith', muscleProfile: 'jmPress', imageLocal: 'assets/exercise-photos/jm-press-smith.webp', musculo: 'Tríceps' },
+    { nombre: 'JM Press en Smith', muscleProfile: 'jmPress', imageLocal: 'assets/exercise-photos/jm-press-smith.webp', videoUrl: 'https://www.youtube.com/watch?v=b-nyTZBLpWo', musculo: 'Tríceps' },
     { nombre: 'Katana de tríceps', imgId: '61', muscleProfile: 'overheadTriceps', imageLocal: 'assets/exercise-photos/katana-de-triceps.webp',                   musculo: 'Tríceps',  videoUrl: 'https://www.youtube.com/watch?v=ow2gNI-BnVc', svg: '<svg viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="20" cy="5" r="3" fill="#C9A96E"/><line x1="20" y1="8" x2="20" y2="16" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><line x1="14" y1="10" x2="26" y2="10" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><line x1="14" y1="10" x2="12" y2="22" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><line x1="26" y1="10" x2="28" y2="22" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><line x1="20" y1="16" x2="20" y2="28" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><rect x="15" y="26" width="10" height="4" rx="1.5" fill="#A8895A"/><line x1="20" y1="30" x2="20" y2="38" stroke="#C9A96E" stroke-width="1.5" stroke-linecap="round"/></svg>' },
     // ── GLÚTEOS ──
     { nombre: 'Patada de glúteo', imgId: '63', muscleProfile: 'kickback', imageLocal: 'assets/exercise-photos/patada-de-gluteo.webp',                    musculo: 'Glúteos',  videoUrl: 'https://www.youtube.com/watch?v=SqO-VUEak2M', svg: '<svg viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="24" cy="26" r="3" fill="#C9A96E"/><line x1="24" y1="23" x2="24" y2="14" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><line x1="16" y1="28" x2="32" y2="28" stroke="#C9A96E" stroke-width="2.5" stroke-linecap="round"/><rect x="28" y="24" width="9" height="7" rx="2" fill="#C9A96E"/><line x1="24" y1="29" x2="20" y2="36" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><line x1="16" y1="28" x2="12" y2="30" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/></svg>' },
@@ -4887,76 +4685,76 @@ nav.tabs button:focus-visible {outline:2px solid var(--gold);outline-offset:-3px
     // ── NUEVOS ──
     { nombre: 'Sentadilla búlgara con barra', imgId: '9', muscleProfile: 'splitSquat', imageLocal: 'assets/exercise-photos/sentadilla-bulgara-con-barra.webp',         musculo: 'Pierna',   videoUrl: 'https://www.youtube.com/watch?v=cYxkO5E0348', svg: '<svg viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="20" cy="5" r="3" fill="#C9A96E"/><line x1="20" y1="8" x2="20" y2="18" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><line x1="10" y1="12" x2="30" y2="12" stroke="#C9A96E" stroke-width="2.5" stroke-linecap="round"/><line x1="20" y1="18" x2="12" y2="30" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><line x1="20" y1="18" x2="28" y2="30" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><line x1="12" y1="30" x2="10" y2="38" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><line x1="28" y1="30" x2="30" y2="38" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/></svg>' },
     { nombre: 'Dominadas contra liga', imgId: '28', muscleProfile: 'verticalPull', imageLocal: 'assets/exercise-photos/dominadas-contra-liga.webp',                musculo: 'Espalda',  videoUrl: 'https://www.youtube.com/watch?v=auPG8gUWiFw', svg: '<svg viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="2" y="4" width="36" height="4" rx="2" fill="#A8895A"/><circle cx="20" cy="15" r="3" fill="#C9A96E"/><line x1="13" y1="8" x2="15" y2="14" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><line x1="27" y1="8" x2="25" y2="14" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><line x1="20" y1="18" x2="20" y2="26" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><line x1="20" y1="22" x2="13" y2="28" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><line x1="20" y1="22" x2="27" y2="28" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><line x1="13" y1="28" x2="12" y2="36" stroke="#C9A96E" stroke-width="1.5" stroke-linecap="round"/><line x1="27" y1="28" x2="28" y2="36" stroke="#C9A96E" stroke-width="1.5" stroke-linecap="round"/></svg>' },
-    { nombre: 'Dominadas pin', imgId: '29', muscleProfile: 'verticalPull', imageLocal: 'assets/exercise-photos/dominadas-pin.webp',                        musculo: 'Espalda',  videoUrl: 'https://www.youtube.com/watch?v=t4OLQ7FD7Ro', svg: '<svg viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="2" y="4" width="36" height="4" rx="2" fill="#A8895A"/><circle cx="20" cy="15" r="3" fill="#C9A96E"/><line x1="13" y1="8" x2="15" y2="14" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><line x1="27" y1="8" x2="25" y2="14" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><line x1="20" y1="18" x2="20" y2="26" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><line x1="20" y1="22" x2="13" y2="28" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><line x1="20" y1="22" x2="27" y2="28" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><line x1="13" y1="28" x2="12" y2="36" stroke="#C9A96E" stroke-width="1.5" stroke-linecap="round"/><line x1="27" y1="28" x2="28" y2="36" stroke="#C9A96E" stroke-width="1.5" stroke-linecap="round"/></svg>' },
+    { nombre: 'Dominadas pin', imgId: '29', muscleProfile: 'verticalPull', imageLocal: 'assets/exercise-photos/dominadas-pin.webp',                        musculo: 'Espalda',  videoUrl: 'https://www.youtube.com/shorts/t4OLQ7FD7Ro', svg: '<svg viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="2" y="4" width="36" height="4" rx="2" fill="#A8895A"/><circle cx="20" cy="15" r="3" fill="#C9A96E"/><line x1="13" y1="8" x2="15" y2="14" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><line x1="27" y1="8" x2="25" y2="14" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><line x1="20" y1="18" x2="20" y2="26" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><line x1="20" y1="22" x2="13" y2="28" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><line x1="20" y1="22" x2="27" y2="28" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><line x1="13" y1="28" x2="12" y2="36" stroke="#C9A96E" stroke-width="1.5" stroke-linecap="round"/><line x1="27" y1="28" x2="28" y2="36" stroke="#C9A96E" stroke-width="1.5" stroke-linecap="round"/></svg>' },
     { nombre: 'Press francés', imgId: '62', muscleProfile: 'overheadTriceps', imageLocal: 'assets/exercise-photos/press-frances.webp',                        musculo: 'Tríceps',  videoUrl: 'https://youtube.com/shorts/L3bEz-vcdGU', svg: '<svg viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="20" cy="5" r="3" fill="#C9A96E"/><line x1="20" y1="8" x2="20" y2="16" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><line x1="14" y1="10" x2="26" y2="10" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><line x1="14" y1="10" x2="12" y2="22" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><line x1="26" y1="10" x2="28" y2="22" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><line x1="20" y1="16" x2="20" y2="28" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><rect x="15" y="26" width="10" height="4" rx="1.5" fill="#A8895A"/></svg>' },
     { nombre: 'Curl bíceps Bayesian', imgId: '57', muscleProfile: 'bicepsCurl', imageLocal: 'assets/exercise-photos/curl-biceps-bayesian.webp',                 musculo: 'Bíceps',   videoUrl: 'https://www.youtube.com/watch?v=6TvtR2N9_eg', svg: '<svg viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="20" cy="5" r="3" fill="#C9A96E"/><line x1="20" y1="8" x2="20" y2="18" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><line x1="20" y1="18" x2="14" y2="28" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><path d="M14 28 Q10 24 12 18 Q14 14 20 18" stroke="#C9A96E" stroke-width="1.5" fill="none" stroke-linecap="round"/><line x1="14" y1="28" x2="14" y2="38" stroke="#C9A96E" stroke-width="1.5" stroke-linecap="round"/><line x1="20" y1="18" x2="26" y2="30" stroke="#C9A96E" stroke-width="2" stroke-linecap="round"/><line x1="26" y1="30" x2="26" y2="38" stroke="#C9A96E" stroke-width="1.5" stroke-linecap="round"/><rect x="8" y="26" width="9" height="4" rx="1.5" fill="#A8895A"/></svg>' },
   ];
 
   EXERCISE_DB.push(
-    { nombre: 'Step Up con mancuernas', muscleProfile: 'stepUp', imageLocal: 'assets/exercise-photos/step-up-con-mancuernas.webp', musculo: 'Pierna' },
-    { nombre: 'Step Up en máquina', muscleProfile: 'stepUp', imageLocal: 'assets/exercise-photos/step-up-en-maquina.webp', musculo: 'Pierna' },
-    { nombre: 'Step Up en polea', muscleProfile: 'stepUp', imageLocal: 'assets/exercise-photos/step-up-en-polea.webp', musculo: 'Pierna' },
-    { nombre: 'Remo unilateral en polea', muscleProfile: 'unilateralCableRow', imageLocal: 'assets/exercise-photos/remo-unilateral-en-polea.webp', musculo: 'Espalda' },
-    { nombre: 'Crunch abdominal en máquina', muscleProfile: 'crunch', imageLocal: 'assets/exercise-photos/crunch-abdominal-en-maquina.webp', musculo: 'Core' },
-    { nombre: 'Curl bíceps predicador con mancuerna', muscleProfile: 'bicepsCurl', imageLocal: 'assets/exercise-photos/curl-biceps-predicador-con-mancuerna.webp', musculo: 'Bíceps' },
-    { nombre: 'Curl bíceps en polea con cajón bajo', muscleProfile: 'reverseCurl', imageLocal: 'assets/exercise-photos/curl-biceps-en-polea-sobre-cajon.webp', musculo: 'Bíceps' },
+    { nombre: 'Step Up con mancuernas', muscleProfile: 'stepUp', imageLocal: 'assets/exercise-photos/step-up-con-mancuernas.webp', videoUrl: 'https://www.youtube.com/watch?v=RYk4G6ibcu4', musculo: 'Pierna' },
+    { nombre: 'Step Up en máquina', muscleProfile: 'stepUp', imageLocal: 'assets/exercise-photos/step-up-en-maquina.webp', videoUrl: 'https://www.youtube.com/watch?v=v7sKByhveaA', musculo: 'Pierna' },
+    { nombre: 'Step Up en polea', muscleProfile: 'stepUp', imageLocal: 'assets/exercise-photos/step-up-en-polea.webp', videoUrl: 'https://www.youtube.com/watch?v=wDviO9RYBII', musculo: 'Pierna' },
+    { nombre: 'Remo unilateral en polea', muscleProfile: 'unilateralCableRow', imageLocal: 'assets/exercise-photos/remo-unilateral-en-polea.webp', videoUrl: 'https://www.youtube.com/watch?v=sNXQOwL28uU', musculo: 'Espalda' },
+    { nombre: 'Crunch abdominal en máquina', muscleProfile: 'crunch', imageLocal: 'assets/exercise-photos/crunch-abdominal-en-maquina.webp', videoUrl: 'https://www.youtube.com/watch?v=AkyF4rGHhqg', musculo: 'Core' },
+    { nombre: 'Curl bíceps predicador con mancuerna', muscleProfile: 'bicepsCurl', imageLocal: 'assets/exercise-photos/curl-biceps-predicador-con-mancuerna.webp', videoUrl: 'https://www.youtube.com/shorts/B9vO75D5mZw', musculo: 'Bíceps' },
+    { nombre: 'Curl bíceps en polea con cajón bajo', muscleProfile: 'reverseCurl', imageLocal: 'assets/exercise-photos/curl-biceps-en-polea-sobre-cajon.webp', videoUrl: 'https://www.youtube.com/watch?v=h7U1MkLY6s8', musculo: 'Bíceps' },
     { nombre: 'Flexiones', muscleProfile: 'pushUp', imageLocal: 'assets/exercise-photos/flexiones.webp', homeOnly: true, videoUrl: 'https://www.youtube.com/watch?v=WDIpL0pjun0', svg: '', musculo: 'Pecho' },
     { nombre: 'Burpees', muscleProfile: 'burpee', imageLocal: 'assets/exercise-photos/burpees.webp', homeOnly: true, videoUrl: 'https://www.youtube.com/watch?v=Bn6MuQ_DLN8', svg: '', musculo: 'Cuerpo completo' },
     { nombre: 'Remo con banda elástica', muscleProfile: 'row', imageLocal: 'assets/exercise-photos/remo-con-banda-elastica.webp', musculo: 'Espalda', homeOnly: true, videoUrl: 'https://www.youtube.com/watch?v=Y3H17rshgZE', svg: '' },
     { nombre: 'Face pull con banda elástica', muscleProfile: 'facePull', imageLocal: 'assets/exercise-photos/face-pull-con-banda-elastica.webp', musculo: 'Hombros', homeOnly: true, videoUrl: 'https://www.youtube.com/watch?v=H1TnL418mCQ', svg: '' },
     { nombre: 'Extensión de tríceps con banda elástica', muscleProfile: 'triceps', imageLocal: 'assets/exercise-photos/extension-de-triceps-con-banda-elastica.webp', musculo: 'Tríceps', homeOnly: true, videoUrl: 'https://www.youtube.com/watch?v=YO9ogAxKO8k', svg: '' },
-    { nombre: 'Remo T', musculo: 'Espalda', muscleProfile: 'row', imageLocal: 'assets/exercise-photos/remo-t-apoyo-pecho.webp' },
+    { nombre: 'Remo T', musculo: 'Espalda', muscleProfile: 'row', imageLocal: 'assets/exercise-photos/remo-t-apoyo-pecho.webp', videoUrl: 'https://www.youtube.com/shorts/JLvoftF6t_M' },
     { nombre: 'Remo unilateral en máquina', musculo: 'Espalda', muscleProfile: 'row', imageLocal: 'assets/exercise-photos/remo-unilateral-en-maquina.webp', videoUrl: 'https://www.youtube.com/watch?v=lWuVpucY85Y', svg: '' },
-    { nombre: 'Curl predicador en máquina', musculo: 'Bíceps', muscleProfile: 'bicepsCurl', imageLocal: 'assets/exercise-photos/curl-predicador-en-maquina.webp' },
-    { nombre: 'Dominadas lastradas', musculo: 'Espalda', muscleProfile: 'verticalPull', imageLocal: 'assets/exercise-photos/dominadas-lastradas.webp' },
-    { nombre: 'Remo agarre abierto', musculo: 'Espalda', muscleProfile: 'wideRow', imageLocal: 'assets/exercise-photos/remo-agarre-abierto.webp' },
-    { nombre: 'Remo en polea', musculo: 'Espalda', muscleProfile: 'row', imageLocal: 'assets/exercise-photos/remo-en-polea.webp' },
-    { nombre: 'Fondos lastrados', musculo: 'Pecho', muscleProfile: 'chestDip', imageLocal: 'assets/exercise-photos/fondos-lastrados.webp' },
-    { nombre: 'Elevación de talones en prensa', musculo: 'Pierna', muscleProfile: 'calfRaise', imageLocal: 'assets/exercise-photos/elevacion-de-talones-en-prensa.webp' },
-    { nombre: 'Elevación de rodillas en fondera', musculo: 'Core', muscleProfile: 'legRaise', imageLocal: 'assets/exercise-photos/elevacion-de-rodillas-en-fondera.webp' },
-    { nombre: 'Plancha lateral', musculo: 'Core', muscleProfile: 'sidePlank', imageLocal: 'assets/exercise-photos/plancha-lateral.webp' },
-    { nombre: 'Rueda abdominal', musculo: 'Core', muscleProfile: 'rollout', imageLocal: 'assets/exercise-photos/rueda-abdominal.webp' },
-    { nombre: 'Dead bug', musculo: 'Core', muscleProfile: 'deadBug', imageLocal: 'assets/exercise-photos/dead-bug.webp' },
-    { nombre: 'Crunch en el suelo', musculo: 'Core', muscleProfile: 'crunch', imageLocal: 'assets/exercise-photos/crunch-en-el-suelo.webp' },
-    { nombre: 'Bicicleta estática', musculo: 'Cardio', muscleProfile: 'cycling', imageLocal: 'assets/exercise-photos/bicicleta-estatica.webp' },
-    { nombre: 'Caminata inclinada en cinta', musculo: 'Cardio', muscleProfile: 'inclineWalk', imageLocal: 'assets/exercise-photos/caminata-inclinada-en-cinta.webp' },
-    { nombre: 'Trote en cinta', musculo: 'Cardio', muscleProfile: 'running', imageLocal: 'assets/exercise-photos/trote-en-cinta.webp' },
-    { nombre: 'Elíptica', musculo: 'Cardio', muscleProfile: 'elliptical', imageLocal: 'assets/exercise-photos/eliptica.webp' },
-    { nombre: 'Remo ergómetro', musculo: 'Cardio', muscleProfile: 'indoorRow', imageLocal: 'assets/exercise-photos/remo-ergometro.webp' },
-    { nombre: 'Escaladora', musculo: 'Cardio', muscleProfile: 'climbing', imageLocal: 'assets/exercise-photos/escaladora.webp' },
-    { nombre: 'Caminata', musculo: 'Cardio', muscleProfile: 'walking', imageLocal: 'assets/exercise-photos/caminata.webp', homeOnly: true },
-    { nombre: 'Trote', musculo: 'Cardio', muscleProfile: 'running', imageLocal: 'assets/exercise-photos/trote.webp', homeOnly: true },
-    { nombre: 'Saltar la cuerda', musculo: 'Cardio', muscleProfile: 'jumpRope', imageLocal: 'assets/exercise-photos/saltar-la-cuerda.webp', homeOnly: true },
-    { nombre: 'Jumping jacks', musculo: 'Cardio', muscleProfile: 'jumpingJack', imageLocal: 'assets/exercise-photos/jumping-jacks.webp', homeOnly: true },
-    { nombre: 'Peso muerto con mancuernas', musculo: 'Pierna', muscleProfile: 'romanianDeadlift', imageLocal: 'assets/exercise-photos/peso-muerto-con-mancuernas.webp' },
-    { nombre: 'Extensión de cuádriceps unilateral', musculo: 'Pierna', muscleProfile: 'legExtension', imageLocal: 'assets/exercise-photos/extension-de-cuadriceps-unilateral.webp' },
-    { nombre: 'Curl femoral acostado', musculo: 'Pierna', muscleProfile: 'legCurl', imageLocal: 'assets/exercise-photos/curl-femoral-acostado.webp' },
-    { nombre: 'Puente de glúteos con carga', musculo: 'Glúteos', muscleProfile: 'hipThrust', imageLocal: 'assets/exercise-photos/puente-de-gluteos-con-carga.webp' },
-    { nombre: 'Elevación de talones en máquina', musculo: 'Pierna', muscleProfile: 'calfRaise', imageLocal: 'assets/exercise-photos/elevacion-de-talones-en-maquina.webp' },
-    { nombre: 'Aducción de cadera en polea', musculo: 'Pierna', muscleProfile: 'hipAdduction', imageLocal: 'assets/exercise-photos/aduccion-de-cadera-en-polea.webp' },
-    { nombre: 'Abducción de cadera en polea', musculo: 'Glúteos', muscleProfile: 'hipAbduction', imageLocal: 'assets/exercise-photos/abduccion-de-cadera-en-polea.webp' },
-    { nombre: 'Patada de glúteo en máquina', musculo: 'Glúteos', muscleProfile: 'kickback', imageLocal: 'assets/exercise-photos/patada-de-gluteo-en-maquina.webp' },
-    { nombre: 'Jalón al pecho en máquina', musculo: 'Espalda', muscleProfile: 'verticalPull', imageLocal: 'assets/exercise-photos/jalon-al-pecho-en-maquina.webp' },
-    { nombre: 'Remo invertido en TRX', musculo: 'Espalda', muscleProfile: 'row', imageLocal: 'assets/exercise-photos/remo-invertido-en-trx.webp' },
-    { nombre: 'Mantención isométrica de dominadas con banda', musculo: 'Espalda', muscleProfile: 'verticalPull', imageLocal: 'assets/exercise-photos/mantencion-isometrica-de-dominadas-con-banda.webp' },
-    { nombre: 'Jalón unilateral en máquina', musculo: 'Espalda', muscleProfile: 'verticalPull', imageLocal: 'assets/exercise-photos/jalon-unilateral-en-maquina.webp' },
-    { nombre: 'Pull over en máquina', musculo: 'Espalda', muscleProfile: 'pullover', imageLocal: 'assets/exercise-photos/pull-over-en-maquina.webp' },
-    { nombre: 'Muscle up asistido con banda', musculo: 'Espalda', muscleProfile: 'muscleUp', imageLocal: 'assets/exercise-photos/muscle-up-asistido-con-banda.webp' },
-    { nombre: 'Press inclinado en máquina', musculo: 'Pecho', muscleProfile: 'inclinePress', imageLocal: 'assets/exercise-photos/press-inclinado-en-maquina.webp' },
-    { nombre: 'Fondos asistidos en máquina', musculo: 'Pecho', muscleProfile: 'chestDip', imageLocal: 'assets/exercise-photos/fondos-asistidos-en-maquina.webp' },
-    { nombre: 'Elevaciones laterales en máquina', musculo: 'Hombros', muscleProfile: 'lateralRaise', imageLocal: 'assets/exercise-photos/elevaciones-laterales-en-maquina.webp' },
-    { nombre: 'Curl bíceps en polea', musculo: 'Bíceps', muscleProfile: 'reverseCurl', imageLocal: 'assets/exercise-photos/curl-biceps-en-polea.webp' },
-    { nombre: 'Curl martillo con cuerda en polea', musculo: 'Bíceps', muscleProfile: 'hammerCurl', imageLocal: 'assets/exercise-photos/curl-martillo-con-cuerda-en-polea.webp' },
-    { nombre: 'Tríceps en máquina de fondos', musculo: 'Tríceps', muscleProfile: 'tricepsDip', imageLocal: 'assets/exercise-photos/triceps-en-maquina-de-fondos.webp' },
-    { nombre: 'Extensión de tríceps con cuerda', musculo: 'Tríceps', muscleProfile: 'triceps', imageLocal: 'assets/exercise-photos/extension-de-triceps-con-cuerda.webp' },
-    { nombre: 'Press banca con agarre cerrado', musculo: 'Tríceps', muscleProfile: 'jmPress', imageLocal: 'assets/exercise-photos/press-banca-con-agarre-cerrado.webp' },
-    { nombre: 'Extensión de tríceps sobre la cabeza en polea', musculo: 'Tríceps', muscleProfile: 'overheadTriceps', imageLocal: 'assets/exercise-photos/extension-de-triceps-sobre-la-cabeza-en-polea.webp' },
-    { nombre: 'Plancha con antebrazos sobre banco', musculo: 'Core', muscleProfile: 'plank', imageLocal: 'assets/exercise-photos/plancha-con-antebrazos-sobre-banco.webp' },
+    { nombre: 'Curl predicador en máquina', musculo: 'Bíceps', muscleProfile: 'bicepsCurl', imageLocal: 'assets/exercise-photos/curl-predicador-en-maquina.webp', videoUrl: 'https://www.youtube.com/shorts/Hg93EDN1eto' },
+    { nombre: 'Dominadas lastradas', musculo: 'Espalda', muscleProfile: 'verticalPull', imageLocal: 'assets/exercise-photos/dominadas-lastradas.webp', videoUrl: 'https://www.youtube.com/watch?v=qd78mqvHQ2w' },
+    { nombre: 'Remo agarre abierto', musculo: 'Espalda', muscleProfile: 'wideRow', imageLocal: 'assets/exercise-photos/remo-agarre-abierto.webp', videoUrl: 'https://www.youtube.com/watch?v=9B7dYd-1sBg' },
+    { nombre: 'Remo en polea', musculo: 'Espalda', muscleProfile: 'row', imageLocal: 'assets/exercise-photos/remo-en-polea.webp', videoUrl: 'https://www.youtube.com/shorts/v7-oOnwdzU0' },
+    { nombre: 'Fondos lastrados', musculo: 'Pecho', muscleProfile: 'chestDip', imageLocal: 'assets/exercise-photos/fondos-lastrados.webp', videoUrl: 'https://www.youtube.com/watch?v=7Amh1osyXlk' },
+    { nombre: 'Elevación de talones en prensa', musculo: 'Pierna', muscleProfile: 'calfRaise', imageLocal: 'assets/exercise-photos/elevacion-de-talones-en-prensa.webp', videoUrl: 'https://www.youtube.com/watch?v=_lQQSKnFD_s' },
+    { nombre: 'Elevación de rodillas en fondera', musculo: 'Core', muscleProfile: 'legRaise', imageLocal: 'assets/exercise-photos/elevacion-de-rodillas-en-fondera.webp', videoUrl: 'https://www.youtube.com/watch?v=7KDDZtaUaxw' },
+    { nombre: 'Plancha lateral', musculo: 'Core', muscleProfile: 'sidePlank', imageLocal: 'assets/exercise-photos/plancha-lateral.webp', videoUrl: 'https://www.youtube.com/watch?v=kyOeSuh7LLo' },
+    { nombre: 'Rueda abdominal', musculo: 'Core', muscleProfile: 'rollout', imageLocal: 'assets/exercise-photos/rueda-abdominal.webp', videoUrl: 'https://www.youtube.com/shorts/3D0gH8OYrAI' },
+    { nombre: 'Dead bug', musculo: 'Core', muscleProfile: 'deadBug', imageLocal: 'assets/exercise-photos/dead-bug.webp', videoUrl: 'https://www.youtube.com/watch?v=HN3wyEcYC2g' },
+    { nombre: 'Crunch en el suelo', musculo: 'Core', muscleProfile: 'crunch', imageLocal: 'assets/exercise-photos/crunch-en-el-suelo.webp', videoUrl: 'https://www.youtube.com/shorts/ZBasmWeF6W8' },
+    { nombre: 'Bicicleta estática', musculo: 'Cardio', muscleProfile: 'cycling', imageLocal: 'assets/exercise-photos/bicicleta-estatica.webp', videoUrl: 'https://www.youtube.com/watch?v=uIhuvUCRF9I' },
+    { nombre: 'Caminata inclinada en cinta', musculo: 'Cardio', muscleProfile: 'inclineWalk', imageLocal: 'assets/exercise-photos/caminata-inclinada-en-cinta.webp', videoUrl: 'https://www.youtube.com/shorts/uTWg6-ug7es' },
+    { nombre: 'Trote en cinta', musculo: 'Cardio', muscleProfile: 'running', imageLocal: 'assets/exercise-photos/trote-en-cinta.webp', videoUrl: 'https://www.youtube.com/watch?v=mQSnptuyyWk' },
+    { nombre: 'Elíptica', musculo: 'Cardio', muscleProfile: 'elliptical', imageLocal: 'assets/exercise-photos/eliptica.webp', videoUrl: 'https://www.youtube.com/watch?v=RakIFxUmSpA' },
+    { nombre: 'Remo ergómetro', musculo: 'Cardio', muscleProfile: 'indoorRow', imageLocal: 'assets/exercise-photos/remo-ergometro.webp', videoUrl: 'https://www.youtube.com/watch?v=7HmiYD4diBc' },
+    { nombre: 'Escaladora', musculo: 'Cardio', muscleProfile: 'climbing', imageLocal: 'assets/exercise-photos/escaladora.webp', videoUrl: 'https://www.youtube.com/shorts/sfMUO5Robac' },
+    { nombre: 'Caminata', musculo: 'Cardio', muscleProfile: 'walking', imageLocal: 'assets/exercise-photos/caminata.webp', videoUrl: 'https://www.youtube.com/watch?v=RrphLKih470', homeOnly: true },
+    { nombre: 'Trote', musculo: 'Cardio', muscleProfile: 'running', imageLocal: 'assets/exercise-photos/trote.webp', videoUrl: 'https://www.youtube.com/watch?v=GvVKL_7PxiQ', homeOnly: true },
+    { nombre: 'Saltar la cuerda', musculo: 'Cardio', muscleProfile: 'jumpRope', imageLocal: 'assets/exercise-photos/saltar-la-cuerda.webp', videoUrl: 'https://www.youtube.com/watch?v=I8XemIi122c', homeOnly: true },
+    { nombre: 'Jumping jacks', musculo: 'Cardio', muscleProfile: 'jumpingJack', imageLocal: 'assets/exercise-photos/jumping-jacks.webp', videoUrl: 'https://www.youtube.com/watch?v=CcSADh4EbXc', homeOnly: true },
+    { nombre: 'Peso muerto con mancuernas', musculo: 'Pierna', muscleProfile: 'romanianDeadlift', imageLocal: 'assets/exercise-photos/peso-muerto-con-mancuernas.webp', videoUrl: 'https://www.youtube.com/watch?v=jLmZCDBqzx0' },
+    { nombre: 'Extensión de cuádriceps unilateral', musculo: 'Pierna', muscleProfile: 'legExtension', imageLocal: 'assets/exercise-photos/extension-de-cuadriceps-unilateral.webp', videoUrl: 'https://www.youtube.com/watch?v=KYAs22BHuMs' },
+    { nombre: 'Curl femoral acostado', musculo: 'Pierna', muscleProfile: 'legCurl', imageLocal: 'assets/exercise-photos/curl-femoral-acostado.webp', videoUrl: 'https://www.youtube.com/shorts/dgC_vfiXVHg' },
+    { nombre: 'Puente de glúteos con carga', musculo: 'Glúteos', muscleProfile: 'hipThrust', imageLocal: 'assets/exercise-photos/puente-de-gluteos-con-carga.webp', videoUrl: 'https://www.youtube.com/watch?v=pbqYDNHBWj4' },
+    { nombre: 'Elevación de talones en máquina', musculo: 'Pierna', muscleProfile: 'calfRaise', imageLocal: 'assets/exercise-photos/elevacion-de-talones-en-maquina.webp', videoUrl: 'https://www.youtube.com/watch?v=XvHhG4E4tDo' },
+    { nombre: 'Aducción de cadera en polea', musculo: 'Pierna', muscleProfile: 'hipAdduction', imageLocal: 'assets/exercise-photos/aduccion-de-cadera-en-polea.webp', videoUrl: 'https://www.youtube.com/watch?v=DAF8tFwzJCg' },
+    { nombre: 'Abducción de cadera en polea', musculo: 'Glúteos', muscleProfile: 'hipAbduction', imageLocal: 'assets/exercise-photos/abduccion-de-cadera-en-polea.webp', videoUrl: 'https://www.youtube.com/watch?v=xEgP9MRtNlg' },
+    { nombre: 'Patada de glúteo en máquina', musculo: 'Glúteos', muscleProfile: 'kickback', imageLocal: 'assets/exercise-photos/patada-de-gluteo-en-maquina.webp', videoUrl: 'https://www.youtube.com/shorts/X6cqiB6wFCA' },
+    { nombre: 'Jalón al pecho en máquina', musculo: 'Espalda', muscleProfile: 'verticalPull', imageLocal: 'assets/exercise-photos/jalon-al-pecho-en-maquina.webp', videoUrl: 'https://www.youtube.com/shorts/IYVK1-DXBBg' },
+    { nombre: 'Remo invertido en TRX', musculo: 'Espalda', muscleProfile: 'row', imageLocal: 'assets/exercise-photos/remo-invertido-en-trx.webp', videoUrl: 'https://www.youtube.com/watch?v=4xkcDUwj-Oo' },
+    { nombre: 'Mantención isométrica de dominadas con banda', musculo: 'Espalda', muscleProfile: 'verticalPull', imageLocal: 'assets/exercise-photos/mantencion-isometrica-de-dominadas-con-banda.webp', videoUrl: 'https://www.youtube.com/watch?v=G6yC5_S9NqI' },
+    { nombre: 'Jalón unilateral en máquina', musculo: 'Espalda', muscleProfile: 'verticalPull', imageLocal: 'assets/exercise-photos/jalon-unilateral-en-maquina.webp', videoUrl: 'https://www.youtube.com/watch?v=tBw6EVTTpmI' },
+    { nombre: 'Pull over en máquina', musculo: 'Espalda', muscleProfile: 'pullover', imageLocal: 'assets/exercise-photos/pull-over-en-maquina.webp', videoUrl: 'https://www.youtube.com/watch?v=TZ8P7YKsqUU' },
+    { nombre: 'Muscle up asistido con banda', musculo: 'Espalda', muscleProfile: 'muscleUp', imageLocal: 'assets/exercise-photos/muscle-up-asistido-con-banda.webp', videoUrl: 'https://www.youtube.com/watch?v=KErk_AIAAhg' },
+    { nombre: 'Press inclinado en máquina', musculo: 'Pecho', muscleProfile: 'inclinePress', imageLocal: 'assets/exercise-photos/press-inclinado-en-maquina.webp', videoUrl: 'https://www.youtube.com/watch?v=CDAOnnvmD54' },
+    { nombre: 'Fondos asistidos en máquina', musculo: 'Pecho', muscleProfile: 'chestDip', imageLocal: 'assets/exercise-photos/fondos-asistidos-en-maquina.webp', videoUrl: 'https://www.youtube.com/watch?v=BmUhbJR11SE' },
+    { nombre: 'Elevaciones laterales en máquina', musculo: 'Hombros', muscleProfile: 'lateralRaise', imageLocal: 'assets/exercise-photos/elevaciones-laterales-en-maquina.webp', videoUrl: 'https://www.youtube.com/watch?v=7Q4czuxD9qk' },
+    { nombre: 'Curl bíceps en polea', musculo: 'Bíceps', muscleProfile: 'reverseCurl', imageLocal: 'assets/exercise-photos/curl-biceps-en-polea.webp', videoUrl: 'https://www.youtube.com/watch?v=M6O2A4t3P9U' },
+    { nombre: 'Curl martillo con cuerda en polea', musculo: 'Bíceps', muscleProfile: 'hammerCurl', imageLocal: 'assets/exercise-photos/curl-martillo-con-cuerda-en-polea.webp', videoUrl: 'https://www.youtube.com/watch?v=gL428OTY9Bo' },
+    { nombre: 'Tríceps en máquina de fondos', musculo: 'Tríceps', muscleProfile: 'tricepsDip', imageLocal: 'assets/exercise-photos/triceps-en-maquina-de-fondos.webp', videoUrl: 'https://www.youtube.com/watch?v=-tnYdPDikMw' },
+    { nombre: 'Extensión de tríceps con cuerda', musculo: 'Tríceps', muscleProfile: 'triceps', imageLocal: 'assets/exercise-photos/extension-de-triceps-con-cuerda.webp', videoUrl: 'https://www.youtube.com/watch?v=Fv7v6IAHc0I' },
+    { nombre: 'Press banca con agarre cerrado', musculo: 'Tríceps', muscleProfile: 'jmPress', imageLocal: 'assets/exercise-photos/press-banca-con-agarre-cerrado.webp', videoUrl: 'https://www.youtube.com/shorts/v8z-nqlNfaE' },
+    { nombre: 'Extensión de tríceps sobre la cabeza en polea', musculo: 'Tríceps', muscleProfile: 'overheadTriceps', imageLocal: 'assets/exercise-photos/extension-de-triceps-sobre-la-cabeza-en-polea.webp', videoUrl: 'https://www.youtube.com/shorts/bYdklJB74UU' },
+    { nombre: 'Plancha con antebrazos sobre banco', musculo: 'Core', muscleProfile: 'plank', imageLocal: 'assets/exercise-photos/plancha-con-antebrazos-sobre-banco.webp', videoUrl: 'https://www.youtube.com/watch?v=jiovn6XEDdI' },
     { nombre: 'Crunch abdominal en polea', musculo: 'Core', muscleProfile: 'crunch', imageLocal: 'assets/exercise-photos/crunch-abdominal-en-polea.webp', videoUrl: 'https://www.youtube.com/watch?v=0KEP6A1deBE', svg: '' },
-    { nombre: 'Peso muerto rumano con mancuernas', musculo: 'Pierna', muscleProfile: 'romanianDeadlift', imageLocal: 'assets/exercise-photos/peso-muerto-rumano-con-mancuernas.webp' },
-    { nombre: 'Peso muerto rumano en máquina', musculo: 'Pierna', muscleProfile: 'romanianDeadlift', imageLocal: 'assets/exercise-photos/peso-muerto-rumano-en-maquina.webp' },
-    { nombre: 'Curl inverso', musculo: 'Bíceps', muscleProfile: 'reverseCurl', imageLocal: 'assets/exercise-photos/curl-inverso.webp' },
-    { nombre: 'Curl bíceps predicador unilateral con mancuernas', musculo: 'Bíceps', muscleProfile: 'bicepsCurl', imageLocal: 'assets/exercise-photos/curl-biceps-predicador-unilateral-con-mancuernas.webp' }
+    { nombre: 'Peso muerto rumano con mancuernas', musculo: 'Pierna', muscleProfile: 'romanianDeadlift', imageLocal: 'assets/exercise-photos/peso-muerto-rumano-con-mancuernas.webp', videoUrl: 'https://www.youtube.com/shorts/uHjmzu_JRXk' },
+    { nombre: 'Peso muerto rumano en máquina', musculo: 'Pierna', muscleProfile: 'romanianDeadlift', imageLocal: 'assets/exercise-photos/peso-muerto-rumano-en-maquina.webp', videoUrl: 'https://www.youtube.com/shorts/G_6_oqqsrlg' },
+    { nombre: 'Curl inverso', musculo: 'Bíceps', muscleProfile: 'reverseCurl', imageLocal: 'assets/exercise-photos/curl-inverso.webp', videoUrl: 'https://www.youtube.com/shorts/G1sPWP1Pxe0' },
+    { nombre: 'Curl bíceps predicador unilateral con mancuernas', musculo: 'Bíceps', muscleProfile: 'bicepsCurl', imageLocal: 'assets/exercise-photos/curl-biceps-predicador-unilateral-con-mancuernas.webp', videoUrl: 'https://www.youtube.com/watch?v=9eMb1AfMafM' }
   );
   // Casa: ejercicios disponibles con mancuernas, bandas, barra y peso corporal.
   var HOME_EXERCISES = [
@@ -6207,7 +6005,7 @@ nav.tabs button:focus-visible {outline:2px solid var(--gold);outline-offset:-3px
     var entry = findExercise(name);
     var video = exerciseVideo(entry);
     if (video) chip('video', 'Ver video', function() {
-      if (!openTecnicaPlayer(video)) window.open(video.external, '_blank', 'noopener');
+      openTecnicaPlayer(video);
     }, 'Ver video de ' + name).setAttribute('aria-haspopup', 'dialog');
     if (entry) chip('tecnica', 'Técnica', function(button) { openTecnicaDetail({nombre: name}, {tab: 'guia', opener: button}); }, 'Cómo se hace ' + name);
     var change = ex.cambioVariante && ex.cambioVariante.anterior ? ex.cambioVariante : null;
@@ -10411,7 +10209,7 @@ nav.tabs button:focus-visible {outline:2px solid var(--gold);outline-offset:-3px
     // La búsqueda por palabras puede incluir otras variantes del mismo movimiento.
     if(match && exercises.indexOf(match)>0) exercises=[match].concat(exercises.filter(function(ex){return ex!==match;}));
     var countEl=document.getElementById('tecnicaCount');
-    if(countEl)countEl.textContent=exercises.length+' ejercicio'+(exercises.length!==1?'s':'')+((query||filtered)?' encontrado'+(exercises.length!==1?'s':''):' en la biblioteca');
+    if(countEl)countEl.textContent=exercises.length+' ejercicio'+(exercises.length!==1?'s':'')+((query||filtered)?' encontrado'+(exercises.length!==1?'s':''):'');
     if(!exercises.length){var empty=document.createElement('div');empty.className='tecnica-empty';empty.textContent=(hooks&&hooks.emptyText(rawQuery))||'No encontramos ejercicios para “'+rawQuery+'”.';
       var clear=document.createElement('button');
       clear.type='button';
@@ -10441,26 +10239,18 @@ nav.tabs button:focus-visible {outline:2px solid var(--gold);outline-offset:-3px
     var ordered=categories.map(function(category){return {key:category.key,description:category.description,items:groups[category.key]||[]};}).filter(function(group){return group.items.length;});
     if(groups['Otros grupos']&&groups['Otros grupos'].length)ordered.push({key:'Otros grupos',description:'Ejercicios que integran varios grupos musculares.',items:groups['Otros grupos']});
 
+    // Con un músculo elegido se muestra solo ese grupo.
+    var picked=hooks&&hooks.pickGroup?hooks.pickGroup(ordered,rawQuery):'';
+    if(picked)ordered=ordered.filter(function(group){return group.key===picked;});
     ordered.forEach(function(group){
       var section=document.createElement('section');section.className='tecnica-group';
-      var toggle=document.createElement('button');toggle.type='button';toggle.className='tecnica-group-toggle';toggle.setAttribute('aria-expanded','false');
-      var art=document.createElement('span');art.className='tecnica-group-art';art.innerHTML=muscleGroupAnatomy(group.key);
-      var copy=document.createElement('span');copy.className='tecnica-group-heading';
-      var title=document.createElement('span');title.className='tecnica-group-title';title.textContent=group.key;
-      var count=document.createElement('span');count.className='tecnica-group-count';count.textContent=group.items.length+(group.items.length===1?' ejercicio':' ejercicios');copy.append(title,count);
-      var affordance=document.createElement('span');affordance.className='tecnica-group-chevron';affordance.setAttribute('aria-hidden','true');affordance.textContent='+';
-      toggle.append(art,copy,affordance);section.appendChild(toggle);
-      var content=document.createElement('div');content.className='tecnica-group-content';content.hidden=true;
-      function setOpen(open) {
-        content.hidden = !open;
-        toggle.setAttribute('aria-expanded', String(open));
-        toggle.classList.toggle('is-open', open);
-      }
-      toggle.onclick = function() { setOpen(content.hidden); };
-      setOpen(!!query||filtered);
-      var description=document.createElement('p');description.className='tecnica-group-description';description.textContent=group.description;content.appendChild(description);
+      var heading=document.createElement('h3');heading.className='tecnica-group-title';heading.textContent=group.key;
+      var count=document.createElement('span');count.className='tecnica-group-count';count.textContent=group.items.length;
+      count.setAttribute('aria-label',group.items.length+(group.items.length===1?' ejercicio':' ejercicios'));
+      heading.appendChild(count);
       var exerciseList=document.createElement('div');exerciseList.className='tecnica-list';
       group.items.forEach(function(ex){
+        var item=document.createElement('div');item.className='tecnica-item';
         var row=document.createElement('button');row.type='button';row.className='tecnica-row';row.setAttribute('aria-label','Ver técnica de '+ex.nombre);row.onclick=function(){openTecnicaDetail(ex);};
         var imageWrap=document.createElement('span');imageWrap.className='tecnica-row-img';var url=getExerciseImgUrl(ex.nombre);
         if(url){var image=document.createElement('img');image.src=url;image.alt='';image.loading='lazy';image.decoding='async';image.onerror=function(){this.remove();var fb=document.createElement('span');fb.className='tecnica-row-img-fallback';fb.innerHTML=ex.svg||'';imageWrap.appendChild(fb);};imageWrap.appendChild(image);}
@@ -10470,12 +10260,19 @@ nav.tabs button:focus-visible {outline:2px solid var(--gold);outline-offset:-3px
         var primary = document.createElement('span'); primary.className = 'tecnica-exercise-primary';
         primary.textContent = exerciseMuscles(ex)[0].join(' · ');
         copy.append(name, primary);
-        var action = document.createElement('span'); action.className = 'tecnica-row-action'; action.textContent = '›';
-        action.setAttribute('aria-hidden', 'true');
-        row.append(imageWrap, copy, action); exerciseList.appendChild(row);
+        row.append(imageWrap, copy); item.appendChild(row);
+        var video = exerciseVideo(ex);
+        if (video) {
+          var play = document.createElement('button'); play.type = 'button'; play.className = 'tecnica-row-play';
+          play.setAttribute('aria-label', 'Ver video de ' + ex.nombre); play.setAttribute('aria-haspopup', 'dialog');
+          play.innerHTML = '<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg>';
+          play.onclick = function() { openTecnicaPlayer(video); };
+          item.appendChild(play);
+        }
+        exerciseList.appendChild(item);
         if(hooks)hooks.decorate(row,ex,rawQuery);
       });
-      content.appendChild(exerciseList);section.append(content);list.append(section);
+      section.append(heading,exerciseList);list.append(section);
     });
   };
 
@@ -10506,77 +10303,30 @@ nav.tabs button:focus-visible {outline:2px solid var(--gold);outline-offset:-3px
     if (sheet) sheet.scrollTop = 0;
     if (focus) document.getElementById(EXD_TAB_IDS[name]).focus();
   }
-  function stopTecnicaPlayer() {
-    var player = document.getElementById('tecnicaPlayer');
-    if (!player) return;
-    // El aviso de cierre llega después: si se abre otro enseguida, este ya no debe seguir ahí.
-    clearTecnicaPlayer(player);
-    if (player.open) player.close();
-  }
-  function clearTecnicaPlayer(player) {
-    var frame = player.querySelector('iframe');
-    if (frame) frame.remove();
-    var video = player.querySelector('video');
-    if (!video.hasAttribute('src')) return;
-    video.pause();
-    video.onerror = null;
-    video.removeAttribute('src');
-    video.querySelector('track').removeAttribute('src');
-    video.load();
-  }
-  function youtubeId(url) {
-    var match = /(?:youtu\.be\/|youtube(?:-nocookie)?\.com\/(?:shorts\/|embed\/|watch\?(?:[^#]*&)?v=))([\w-]{11})/.exec(url || '');
-    return match ? match[1] : '';
-  }
+  function stopTecnicaPlayer() { SLABVideo.close(); }
   // El video que muestra cómo se hace este ejercicio. El de comparación es de otro y nunca lo reemplaza.
   function exerciseVideo(entry) {
     if (!entry) return null;
     var external = (entry.videoUrl || '').trim();
     var player = document.getElementById('tecnicaPlayer');
     var own = entry.tutorial && !entry.tutorial.comparison && player && player.dataset.videoRoot;
-    if (own) return {src: own + entry.tutorial.file + '.mp4', title: entry.nombre, external: external, label: 'Ver técnica con voz · ' + entry.tutorial.seconds + ' s'};
-    return external ? {src: external, title: entry.nombre, external: external, label: 'Ver técnica en video'} : null;
+    if (own) return {src: own + entry.tutorial.file + '.mp4', title: entry.nombre, external: external};
+    return external ? {src: external, title: entry.nombre, external: external} : null;
   }
-  // Devuelve false si este navegador no puede mostrarlo dentro de la app.
+  // Se abre dentro de la app, con las claves del ejercicio a mano. Solo un enlace que no es de
+  // YouTube (puesto por el entrenador) sale al navegador.
   function openTecnicaPlayer(item) {
-    var player = document.getElementById('tecnicaPlayer');
-    var id = youtubeId(item.src);
-    if (!player || !player.showModal || (!id && !/\.mp4$/.test(item.src))) return false;
-    stopTecnicaPlayer();
-    var video = player.querySelector('video');
-    var error = player.querySelector('[role="alert"]');
-    var external = player.querySelector('.exd-player-external');
-    player.querySelector('strong').textContent = item.title;
-    player.querySelectorAll('a').forEach(function(link) { link.href = item.external; });
-    error.hidden = true;
-    video.hidden = !!id;
-    external.hidden = !id;
-    player.classList.toggle('is-wide', !!id && !/\/shorts\//.test(item.src));
-    if (id) {
-      var frame = document.createElement('iframe');
-      frame.title = 'Video: ' + item.title;
-      frame.allow = 'autoplay; encrypted-media; fullscreen; picture-in-picture';
-      frame.allowFullscreen = true;
-      frame.referrerPolicy = 'strict-origin-when-cross-origin';
-      frame.src = 'https://www.youtube-nocookie.com/embed/' + id + '?autoplay=1&playsinline=1&rel=0&hl=es';
-      video.after(frame);
-      player.showModal();
-      return true;
-    }
-    video.onerror = function() { error.hidden = false; };
-    video.querySelector('track').src = item.src.replace(/\.mp4$/, '.vtt');
-    video.src = item.src;
-    player.showModal();
-    // El toque del usuario habilita el audio. Si el navegador lo impide, quedan los controles.
-    var started = video.play();
-    if (started) started.catch(function() { if (video.error) error.hidden = false; });
-    return true;
-  }
-  function playTecnicaLink(item) {
-    return function(event) {
-      if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-      if (openTecnicaPlayer(item)) event.preventDefault();
-    };
+    var entry = findExercise(item.title);
+    var info = entry && getTecnicaInfo(entry.nombre);
+    var sheetOpen = document.getElementById('tecnicaDetailModal').classList.contains('open');
+    var opener = document.activeElement;
+    var shown = SLABVideo.open({
+      src: item.src, title: item.title, external: item.external,
+      sub: item.sub || (entry ? exerciseMuscles(entry)[0].join(' · ') : ''),
+      cues: info && info.tips || [],
+      onGuide: entry && !sheetOpen ? function() { openTecnicaDetail(entry, {tab: 'guia', opener: opener}); } : null
+    });
+    if (!shown) window.open(item.external || item.src, '_blank', 'noopener');
   }
   // options: {tab: 'resumen' | 'guia', opener: elemento que la abrió}
   function openTecnicaDetail(ex, options) {
@@ -10601,41 +10351,34 @@ nav.tabs button:focus-visible {outline:2px solid var(--gold);outline-offset:-3px
     else { img.removeAttribute('src'); img.style.display = 'none'; imgFallback.hidden = false; imgWrap.classList.add('is-icon'); }
     document.getElementById('tecnicaDetailName').textContent = ex.nombre;
 
+    document.getElementById('tecnicaDetailSub').textContent = catalogEntry ? exerciseMuscles(catalogEntry)[0].join(' · ') : '';
+
     var video = exerciseVideo(entry);
-    videoBtn.querySelector('span').textContent = video ? video.label : '';
-    videoBtn.onclick = video ? playTecnicaLink(video) : null;
-    videoBtn.classList.toggle('hidden', !video);
-    if (video) { videoBtn.href = video.src; videoBtn.setAttribute('aria-haspopup', 'dialog'); }
-    else { videoBtn.removeAttribute('href'); videoBtn.removeAttribute('aria-haspopup'); }
+    videoBtn.disabled = !video;
+    videoBtn.onclick = video ? function() { openTecnicaPlayer(video); } : null;
+    videoBtn.setAttribute('aria-label', (video ? 'Ver video de ' : 'Foto de ') + ex.nombre);
+    if (video) videoBtn.setAttribute('aria-haspopup', 'dialog'); else videoBtn.removeAttribute('aria-haspopup');
+    videoBtn.querySelector('.exd-hero-play span').textContent = video && /\.mp4$/.test(video.src) ? 'Ver video con voz' : 'Ver video';
 
     if (!modal.classList.contains('open')) modal._returnFocus = options.opener || document.activeElement;
     modal._exdName = ex.nombre;
     var detail = window.SLABExerciseDetail;
     if (detail) {
       detail.renderGuide(document.getElementById('exdGuia'), {
-        name: entry.nombre, info: getTecnicaInfo(entry.nombre), muscles: exerciseMuscles(catalogEntry),
-        videoUrl: video && video.src, videoLabel: video && video.label, playVideo: videoBtn.onclick
+        name: entry.nombre, info: getTecnicaInfo(entry.nombre), muscles: exerciseMuscles(catalogEntry)
       });
     }
-    // La demostración con voz es del convencional: en el rumano queda debajo, solo para comparar.
-    modal.querySelectorAll('.tecnica-comparison').forEach(function(node) { node.remove(); });
+    // La demostración con voz es del convencional: en el rumano se ofrece aparte, solo para comparar.
+    var compare = document.getElementById('tecnicaDetailCompare');
     var tutorial = catalogEntry && catalogEntry.tutorial;
     var root = document.getElementById('tecnicaPlayer').dataset.videoRoot;
-    if (video && root && tutorial && tutorial.comparison) {
-      var other = {src: root + tutorial.file + '.mp4', title: tutorial.comparison, external: 'https://www.youtube.com/results?search_query=' + encodeURIComponent(tutorial.comparison)};
-      modal.querySelectorAll('#tecnicaDetailVideo, #exdGuia .exd-video-link').forEach(function(link) {
-        var comparison = document.createElement('div');
-        comparison.className = 'tecnica-comparison';
-        var compare = document.createElement('a');
-        compare.href = other.src;
-        compare.onclick = playTecnicaLink(other);
-        compare.setAttribute('aria-haspopup', 'dialog');
-        compare.textContent = 'Comparar con el convencional · ' + tutorial.seconds + ' s';
-        var note = document.createElement('p');
-        note.textContent = 'El rumano empieza de pie. El convencional parte del suelo.';
-        comparison.append(compare, note);
-        link.after(comparison);
-      });
+    compare.hidden = !(root && tutorial && tutorial.comparison);
+    if (!compare.hidden) {
+      compare.innerHTML = '<span><strong>Comparar con el convencional</strong><small>El rumano empieza de pie; el convencional, desde el suelo.</small></span>' +
+        '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg>';
+      compare.onclick = function() {
+        openTecnicaPlayer({src: root + tutorial.file + '.mp4', title: tutorial.comparison, sub: 'Para comparar con ' + ex.nombre});
+      };
     }
     showTecnicaTab(options.tab || 'resumen');
 
@@ -10649,6 +10392,12 @@ nav.tabs button:focus-visible {outline:2px solid var(--gold);outline-offset:-3px
     var modal = document.getElementById('tecnicaDetailModal');
     if (!modal || !modal.classList.contains('open')) return;
     modal.classList.remove('open');
+    // La hoja baja al cerrarse; si ya se bajó con el dedo, no se repite.
+    var sheet = modal.querySelector('.tecnica-detail-sheet');
+    if (slabMotionAllowed() && !sheet.style.transform) {
+      modal.classList.add('is-leaving');
+      setTimeout(function() { modal.classList.remove('is-leaving'); }, 200);
+    }
     if (modal._returnFocus && modal._returnFocus.isConnected) modal._returnFocus.focus({preventScroll: true});
   }
 
@@ -10656,11 +10405,14 @@ nav.tabs button:focus-visible {outline:2px solid var(--gold);outline-offset:-3px
     var closeBtn = document.getElementById('tecnicaDetailClose');
     var modal = document.getElementById('tecnicaDetailModal');
     if (closeBtn) closeBtn.onclick = closeTecnicaDetail;
-    var player = document.getElementById('tecnicaPlayer');
-    player.querySelector('button').onclick = stopTecnicaPlayer;
-    player.addEventListener('click', function(e) { if (e.target === player) stopTecnicaPlayer(); });
-    player.addEventListener('close', function() { if (!player.open) clearTecnicaPlayer(player); });
+    document.getElementById('rirVideo').onclick = function() {
+      openTecnicaPlayer({src: this.dataset.video, external: this.dataset.video, title: '¿Qué es el RIR?', sub: '@rennzolifts'});
+    };
     if (!modal) return;
+    var sheet = modal.querySelector('.tecnica-detail-sheet');
+    SLABVideo.dragToClose({panel: sheet, close: closeTecnicaDetail, canStart: function(e) {
+      return !!e.target.closest('.exd-top') || sheet.scrollTop <= 0;
+    }});
     var tabList = modal.querySelector('.exd-tabs');
     tabList.addEventListener('click', function(e) {
       var tab = e.target.closest('[role="tab"]');
@@ -10719,6 +10471,7 @@ nav.tabs button:focus-visible {outline:2px solid var(--gold);outline-offset:-3px
       return replacementKey(guide ? guide.nombre : name);
     },
     icon: EXERCISE_ICON,
+    anatomy: muscleGroupAnatomy,
     open: function(name, options) { openTecnicaDetail({nombre: name}, options); },
     alternatives: getExerciseReplacements,
     home: function() { return HOME_EXERCISES.slice(); },
@@ -11068,7 +10821,7 @@ nav.tabs button:focus-visible {outline:2px solid var(--gold);outline-offset:-3px
   } catch(e) {}
 })();
 </script>
-<script src="assets/tecnica-plus.js?v=tecnica-2"></script>
+<script src="assets/tecnica-plus.js?v=app-1"></script>
 <script src="assets/encuesta-semanal.js?v=encuesta-1"></script>
 <script src="assets/app-enhancements.js?v=interfaz-1"></script>
 </body>
@@ -11093,50 +10846,75 @@ nav.tabs button:focus-visible {outline:2px solid var(--gold);outline-offset:-3px
   <div id="tecnicaDetailModal" class="tecnica-detail-modal" role="dialog" aria-modal="true" aria-labelledby="tecnicaDetailName">
     <div class="tecnica-detail-sheet">
       <div class="exd-top">
+        <span class="exd-grab" aria-hidden="true"></span>
         <div class="exd-heading">
-          <h2 class="tecnica-detail-name" id="tecnicaDetailName"></h2>
-          <button class="tecnica-detail-close" id="tecnicaDetailClose" type="button" aria-label="Cerrar">✕</button>
+          <div class="exd-heading-copy">
+            <h2 class="tecnica-detail-name" id="tecnicaDetailName"></h2>
+            <p id="tecnicaDetailSub"></p>
+          </div>
+          <button class="tecnica-detail-close" id="tecnicaDetailClose" type="button" aria-label="Cerrar">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+          </button>
         </div>
         <div class="exd-tabs" role="tablist" aria-label="Información del ejercicio">
           <button type="button" role="tab" id="exdTabResumen" data-tab="resumen" aria-controls="exdResumen" aria-selected="true">Resumen</button>
           <button type="button" role="tab" id="exdTabGuia" data-tab="guia" aria-controls="exdGuia" aria-selected="false" tabindex="-1">Guía</button>
         </div>
       </div>
+      <button id="tecnicaDetailVideo" class="exd-hero" type="button">
+        <span class="tecnica-detail-img-wrap"><img id="tecnicaDetailImg" alt="" loading="lazy"><span id="tecnicaDetailImgFallback" class="tecnica-detail-img-fallback" hidden></span></span>
+        <span class="exd-hero-play"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg><span></span></span>
+      </button>
+      <button id="tecnicaDetailCompare" class="exd-compare" type="button" hidden></button>
       <section id="exdResumen" class="exd-panel" role="tabpanel" aria-labelledby="exdTabResumen">
-        <div class="tecnica-detail-head">
-          <div class="tecnica-detail-img-wrap"><img id="tecnicaDetailImg" alt="" loading="lazy"><div id="tecnicaDetailImgFallback" class="tecnica-detail-img-fallback" hidden></div></div>
-        </div>
-        <a id="tecnicaDetailVideo" class="tecnica-detail-video-btn" target="_blank" rel="noopener noreferrer">
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="5,3 19,12 5,21"/></svg>
-          <span>Ver video</span>
-        </a>
         <div id="exdSummary" class="exd-summary"></div>
       </section>
       <section id="exdGuia" class="exd-panel" role="tabpanel" aria-labelledby="exdTabGuia" hidden></section>
     </div>
   </div>
 
+  <!-- Reproductor de técnica: assets/video-player.js -->
   <dialog id="tecnicaPlayer" aria-labelledby="tecnicaPlayerTitle" data-video-root="assets/videos/">
-    <div class="exd-player-head">
-      <strong id="tecnicaPlayerTitle"></strong>
-      <button type="button" aria-label="Cerrar video" autofocus>✕</button>
+    <div class="vp-head">
+      <button type="button" data-vp="close" aria-label="Cerrar video"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+      <div class="vp-copy"><h2 id="tecnicaPlayerTitle" data-vp="title"></h2><p data-vp="sub"></p></div>
     </div>
-    <video controls playsinline preload="none" aria-labelledby="tecnicaPlayerTitle">
-      <track kind="captions" srclang="es" label="Español">
-    </video>
-    <p role="alert" hidden>No se pudo cargar el video. <a target="_blank" rel="noopener noreferrer">Ver alternativa en YouTube</a></p>
-    <a class="exd-player-external" target="_blank" rel="noopener noreferrer" hidden>¿No se ve? Ábrelo en YouTube ↗</a>
+    <div class="vp-stage" data-vp="stage">
+      <span class="vp-spin" data-vp="spin" role="status" aria-label="Cargando video"></span>
+      <div class="vp-error" data-vp="error" role="alert" hidden>
+        <strong>No se pudo cargar el video</strong>
+        <p>Revisa tu conexión e inténtalo de nuevo.</p>
+        <div><button type="button" class="vp-pill" data-vp="retry">Reintentar</button><button type="button" class="vp-pill" data-vp="external">Abrir en YouTube</button></div>
+      </div>
+    </div>
+    <div class="vp-controls" data-vp="controls">
+      <input class="vp-seek" data-vp="seek" type="range" min="0" max="1" step="0.1" value="0" aria-label="Avance del video">
+      <div class="vp-times" aria-hidden="true"><span data-vp="time">0:00</span><span data-vp="total">0:00</span></div>
+      <div class="vp-buttons">
+        <button type="button" class="vp-speed" data-vp="speed">1×</button>
+        <button type="button" data-vp="back" aria-label="Retroceder 5 segundos"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5v5h5"/><path d="M4.6 10a8 8 0 1 1-.4 4"/><path d="M13.6 9.6h-3l-.3 2.6c1.5-.6 3.5-.1 3.5 1.6 0 1.8-2.2 2.3-3.5 1.3"/></svg></button>
+        <button type="button" class="vp-play" data-vp="play" aria-label="Reproducir"><svg class="vp-i-play" width="28" height="28" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7.5 4.500v15l12-7.500z"/></svg><svg class="vp-i-pause" width="28" height="28" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4.2" height="14" rx="1.2"/><rect x="13.8" y="5" width="4.2" height="14" rx="1.2"/></svg></button>
+        <button type="button" data-vp="forward" aria-label="Avanzar 5 segundos"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 5v5h-5"/><path d="M19.4 10a8 8 0 1 0 .4 4"/><path d="M13.6 9.600h-3l-.3 2.600c1.5-.6 3.5-.1 3.5 1.6 0 1.8-2.2 2.3-3.5 1.3"/></svg></button>
+        <button type="button" class="vp-cc" data-vp="captions" aria-label="Subtítulos" aria-pressed="false" hidden>CC</button>
+        <button type="button" class="vp-sound" data-vp="sound" aria-label="Silenciar"><svg class="vp-i-on" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.500v5h3.500L12 18.500v-13L7.5 9.500z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.500a7.5 7.5 0 0 1 0 11"/></svg><svg class="vp-i-off" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.500v5h3.500L12 18.500v-13L7.5 9.500zM16 9.500l5 5M21 9.500l-5 5"/></svg></button>
+      </div>
+    </div>
+    <div class="vp-cues" data-vp="cues">
+      <h3>Claves de técnica</h3>
+      <ol data-vp="cuesList"></ol>
+      <button type="button" class="vp-guide" data-vp="guide">Ver guía completa</button>
+    </div>
   </dialog>
 
   <!-- ═══════════════════════════════════════
        PANEL: SOBRE RIR
   ═══════════════════════════════════════ -->
   <div id="view-rir" class="panel" style="display:none;">
-    <a class="rir-video-card" href="https://youtube.com/shorts/DDsx0NaF9gE" target="_blank" rel="noopener noreferrer" aria-label="Ver explicación de RIR de @rennzolifts en YouTube, abre en otra pestaña">
+    <button type="button" id="rirVideo" class="rir-video-card" data-video="https://youtube.com/shorts/DDsx0NaF9gE" aria-haspopup="dialog" aria-label="Ver video: qué es el RIR">
       <span class="rir-video-top"><span class="rir-guide-kicker">La guía de tu coach</span></span>
       <span class="rir-video-title">RIR: mide la intensidad<br><em>de tu serie.</em></span>
-      <span class="rir-video-bottom"><span class="rir-video-play" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></span><span><strong>Haz clic para ver el video explicativo</strong><small>@rennzolifts · YouTube</small></span><span class="rir-video-arrow" aria-hidden="true">↗</span></span>
-    </a>
+      <span class="rir-video-bottom"><span class="rir-video-play" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></span><span><strong>Ver el video</strong><small>@rennzolifts</small></span></span>
+    </button>
 
     <section class="rir-guide-intro" aria-labelledby="rir-guide-heading">
       <span class="rir-guide-kicker">Entrena con criterio</span>

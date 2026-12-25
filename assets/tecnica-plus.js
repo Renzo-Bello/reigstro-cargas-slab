@@ -1,5 +1,5 @@
 /* Técnica más interactiva.
-   Lista: filtros rápidos (tu rutina, con video, en casa y por equipo), tu próxima
+   Lista: filtros rápidos (tu rutina, en casa y por equipo), selector de músculos, tu próxima
    sesión para repasar la técnica, vistos hace poco y búsqueda con sinónimos y resaltado.
    Ficha: anterior/siguiente (botones, flechas o deslizando) y alternativas.
    La app expone lo que necesita en window.SLABTecnica (index.html). */
@@ -106,7 +106,6 @@
   var FILTERS = [
     {id: 'todos', label: 'Todos'},
     {id: 'rutina', label: 'En tu rutina'},
-    {id: 'video', label: 'Con video', icon: '<path d="M8 5.5v13l10-6.5z"/>'},
     {id: 'casa', label: 'En casa'},
     {id: 'maquina', label: 'Máquina'},
     {id: 'libre', label: 'Peso libre'},
@@ -115,7 +114,6 @@
   ];
   var EMPTY_TEXT = {
     rutina: 'Tu entrenador todavía no te asigna ejercicios en este plan.',
-    video: 'Ningún ejercicio de esta búsqueda tiene video todavía.',
     casa: 'No hay ejercicios para casa con esta búsqueda.'
   };
 
@@ -124,7 +122,6 @@
     var key = ctx.key(ex.nombre);
     if (id === 'todos') return true;
     if (id === 'rutina') return ctx.plan.indexOf(key) >= 0;
-    if (id === 'video') return !!(ex.videoUrl && String(ex.videoUrl).trim());
     if (id === 'casa') return ctx.home.indexOf(key) >= 0;
     return gearKinds(ctx.gear(ex.nombre)).indexOf(id) >= 0;
   }
@@ -166,6 +163,7 @@
   if (!doc) { root.SLABTecnicaPlus = {logic: logic, opened: function () {}}; return; }
 
   var filter = 'todos';
+  var muscle = ''; // grupo muscular elegido; vacío = todos
   var navList = [];
   var navigating = false; // se pasó a otra ficha sin cerrar la actual
   var gearCache = Object.create(null);
@@ -255,7 +253,14 @@
       return 'No encontramos ejercicios' + (String(query || '').trim() ? ' para «' + query.trim() + '»' : '') +
         ' en «' + (label ? label.label : filter) + '».';
     },
-    reset: function () { setFilter('todos', false); },
+    reset: function () { muscle = ''; setFilter('todos', false); },
+    // Dibuja el selector de músculos con los grupos que hay y dice cuál mostrar.
+    pickGroup: function (groups, query) {
+      if (String(query || '').trim()) { muscle = ''; paintMuscles([]); return ''; }
+      if (!groups.some(function (group) { return group.key === muscle; })) muscle = '';
+      paintMuscles(groups);
+      return muscle;
+    },
     decorate: function (row, ex, query) {
       var name = row.querySelector('.tecnica-row-name');
       if (name && String(query || '').trim()) {
@@ -307,10 +312,10 @@
       chip.type = 'button';
       chip.dataset.filter = item.id;
       chip.setAttribute('aria-pressed', String(item.id === filter));
-      chip.innerHTML = item.icon ? svg(item.icon, 13) : '';
-      chip.appendChild(doc.createTextNode(item.label));
+      chip.textContent = item.label;
       chip.onclick = function () {
         setFilter(item.id === filter ? 'todos' : item.id);
+        toListTop();
         chip.scrollIntoView({block: 'nearest', inline: 'nearest', behavior: 'smooth'});
       };
       filters.appendChild(chip);
@@ -318,10 +323,52 @@
     var count = doc.getElementById('tecnicaCount');
     wrap.insertBefore(filters, count);
 
+    var muscles = el('div', 'tp-muscles');
+    muscles.setAttribute('role', 'group');
+    muscles.setAttribute('aria-label', 'Elegir músculo');
     var home = el('div', 'tp-home');
+    list.parentElement.insertBefore(muscles, list);
     list.parentElement.insertBefore(home, list);
-    ui = {filters: filters, home: home, clear: clear};
+    // Los títulos de cada grupo se detienen justo bajo el buscador.
+    function measure() { if (wrap.offsetHeight) list.style.setProperty('--tp-search-h', wrap.offsetHeight + 'px'); }
+    if (root.ResizeObserver) new ResizeObserver(measure).observe(wrap);
+    measure();
+    ui = {wrap: wrap, filters: filters, muscles: muscles, home: home, clear: clear};
     return ui;
+  }
+
+  // Al elegir un filtro o un músculo, la lista nueva se ve desde el principio.
+  function toListTop() {
+    var top = root.pageYOffset + ui.muscles.parentElement.getBoundingClientRect().top - ui.wrap.getBoundingClientRect().top;
+    if (root.pageYOffset > 0 && top < root.pageYOffset) root.scrollTo({top: Math.max(0, top), behavior: 'instant'});
+  }
+
+  var HEART = '<path d="M12 19.5S4.5 15 4.5 9.6A4 4 0 0 1 12 7.7a4 4 0 0 1 7.5 1.9C19.5 15 12 19.5 12 19.5z"/>';
+  var ALL = '<path d="M4 9v6M7 7v10M17 7v10M20 9v6M7 12h10"/>';
+  function paintMuscles(groups) {
+    if (!ui) return;
+    ui.muscles.hidden = groups.length < 2;
+    if (ui.muscles.hidden) return;
+    var at = ui.muscles.scrollLeft;
+    ui.muscles.replaceChildren.apply(ui.muscles, [{key: '', label: 'Todos'}].concat(groups).map(function (group) {
+      var button = el('button', 'tp-muscle');
+      button.type = 'button';
+      button.setAttribute('aria-pressed', String(group.key === muscle));
+      var art = el('span', 'tp-muscle-art');
+      art.setAttribute('aria-hidden', 'true');
+      if (!group.key) art.innerHTML = svg(ALL, 26);
+      else if (group.key === 'Cardio') art.innerHTML = svg(HEART, 26);
+      else if (group.key === 'Otros grupos' || !app().anatomy) art.innerHTML = svg(ALL, 26);
+      else art.innerHTML = app().anatomy(group.key);
+      button.append(art, el('span', '', group.label || (group.key === 'Otros grupos' ? 'Otros' : group.key)));
+      button.onclick = function () {
+        muscle = group.key === muscle ? '' : group.key;
+        rerender();
+        toListTop();
+      };
+      return button;
+    }));
+    ui.muscles.scrollLeft = at;
   }
 
   function strip(title, subtitle, names, className) {
@@ -351,13 +398,13 @@
     if (!current) return;
     current.clear.hidden = !(searchInput() && searchInput().value);
     current.home.replaceChildren();
-    if (String(query || '').trim() || filter !== 'todos') { current.home.hidden = true; return; }
+    if (String(query || '').trim() || filter !== 'todos' || muscle) { current.home.hidden = true; return; }
     var api = app();
     var session = null;
     try { session = api && api.nextSession(); } catch (error) { session = null; }
     if (session && session.names.length) {
       var label = 'Semana ' + session.week + ' · Día ' + session.day + (session.title ? ' · ' + session.title : '');
-      current.home.appendChild(strip('Tu próxima sesión', label + '. Repasa la técnica antes de entrenar.', session.names, 'is-session'));
+      current.home.appendChild(strip('Tu próxima sesión', label, session.names, 'is-session'));
     }
     var known = (api ? api.exercises() : []).map(function (ex) { return key(ex.nombre); });
     var recent = readList(RECENT_KEY).filter(function (name) { return known.indexOf(key(name)) >= 0; }).slice(0, 6);
@@ -385,12 +432,11 @@
     var modal = doc.getElementById('tecnicaDetailModal');
     if (!modal) return null;
     var sheet = modal.querySelector('.tecnica-detail-sheet');
-    var resumen = doc.getElementById('exdResumen');
-    if (!sheet || !resumen) return null;
+    if (!sheet) return null;
 
     var alts = el('section', 'tp-alts');
     alts.hidden = true;
-    resumen.appendChild(alts);
+    sheet.appendChild(alts);
 
     var nav = el('nav', 'tp-nav');
     nav.setAttribute('aria-label', 'Otros ejercicios');
@@ -434,7 +480,7 @@
     detail.alts.hidden = !options.length;
     if (!options.length) return;
     var head = el('div', 'tp-strip-head');
-    head.append(el('h3', 'tp-strip-title', 'Alternativas'), el('p', 'tp-strip-sub', 'Si la máquina está ocupada, estas trabajan lo mismo.'));
+    head.append(el('h3', 'tp-strip-title', 'Alternativas'), el('p', 'tp-strip-sub', 'Trabajan lo mismo.'));
     var row = el('div', 'tp-strip-row tp-alts-row');
     options.forEach(function (option) {
       var card = el('button', 'tp-card');
@@ -461,8 +507,7 @@
       button.disabled = !target;
       button.onclick = null;
       if (!target) { button.removeAttribute('aria-label'); return; }
-      var text = el('span', 'tp-nav-text');
-      text.append(el('small', '', label), el('strong', '', target));
+      var text = el('span', 'tp-nav-text', target);
       button.innerHTML = svg(arrow, 16);
       if (button.classList.contains('is-prev')) button.appendChild(text);
       else button.insertBefore(text, button.firstChild);
@@ -471,7 +516,7 @@
     }
     fill(detail.prev, around.prev, 'Anterior', '<path d="M15 5l-7 7 7 7"/>');
     fill(detail.next, around.next, 'Siguiente', '<path d="M9 5l7 7-7 7"/>');
-    detail.where.textContent = (around.index + 1) + ' de ' + around.total;
+    detail.where.textContent = (around.index + 1) + ' / ' + around.total;
   }
   function currentTab() {
     var guia = doc.getElementById('exdTabGuia');

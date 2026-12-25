@@ -1,4 +1,4 @@
-const CACHE_NAME = 'strengthlab-pilot-shell-v62';
+const CACHE_NAME = 'strengthlab-pilot-shell-v63';
 const APP_SHELL = [
   './',
   './index.html',
@@ -7,7 +7,7 @@ const APP_SHELL = [
   './pilot/rutina-doc.js?v=documento-1',
   './pilot/browser.js?v=fotos-auto-1',
   './pilot/progression.mjs?v=progresion-2',
-  './assets/app-enhancements.css?v=cardio-1',
+  './assets/app-enhancements.css?v=app-1',
   './assets/app-enhancements.js?v=interfaz-1',
   './assets/progress.css?v=20261125-progress-tabs',
   './assets/progress.js?v=historial-1',
@@ -28,12 +28,14 @@ const APP_SHELL = [
   './assets/set-keypad.css?v=teclado-1',
   './assets/registro.css?v=portadas-1',
   './assets/encuesta-semanal.js?v=encuesta-1',
-  './assets/exercise-detail.css?v=video-2',
-  './assets/tecnica-plus.css?v=tecnica-2',
-  './assets/tecnica-plus.js?v=tecnica-2',
+  './assets/exercise-detail.css?v=app-1',
+  './assets/tecnica-plus.css?v=app-1',
+  './assets/video-player.css?v=app-1',
+  './assets/video-player.js?v=app-1',
+  './assets/tecnica-plus.js?v=app-1',
   './assets/muscle-atlas-data.js?v=20261125-atlas',
   './assets/exercise-muscles.js?v=fotos-2',
-  './assets/exercise-detail.js?v=fotos-2',
+  './assets/exercise-detail.js?v=app-1',
   './assets/registro-dia.js?v=portadas-1',
   './assets/home-content.js',
   './favicon-32.png',

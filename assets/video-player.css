@@ -1,0 +1,95 @@
+/* Reproductor de técnica (assets/video-player.js): pantalla completa en el teléfono. */
+#tecnicaPlayer {
+  box-sizing: border-box; width: 100%; max-width: none; height: 100dvh; max-height: none; margin: 0; padding: 0;
+  overflow: hidden; border: 0; background: #000; color: #fff; font: 16px var(--font-body);
+  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; overscroll-behavior: contain;
+}
+#tecnicaPlayer[open] { display: flex; flex-direction: column; animation: vpUp .28s cubic-bezier(.22, 1, .36, 1); }
+#tecnicaPlayer::backdrop { background: rgb(0 0 0 / 80%); }
+#tecnicaPlayer [hidden] { display: none !important; }
+@keyframes vpUp { from { transform: translateY(100%); } to { transform: none; } }
+#tecnicaPlayer button {
+  display: grid; place-items: center; min-width: 44px; min-height: 44px; padding: 0; border: 0;
+  background: none; color: #fff; font: 600 15px var(--font-body); cursor: pointer; touch-action: manipulation;
+}
+#tecnicaPlayer button:active { opacity: .55; }
+#tecnicaPlayer button:focus-visible, #tecnicaPlayer input:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+
+.vp-head {
+  display: grid; flex: none; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: center; gap: 8px;
+  padding: calc(8px + env(safe-area-inset-top, 0px)) 12px 8px; touch-action: none;
+}
+.vp-head button { border-radius: 50%; background: rgb(255 255 255 / 12%) !important; }
+.vp-copy { min-width: 0; text-align: center; }
+.vp-copy h2 { overflow: hidden; margin: 0; font: 600 16px/1.25 var(--font-body); text-overflow: ellipsis; white-space: nowrap; }
+.vp-copy p { overflow: hidden; margin: 2px 0 0; color: rgb(255 255 255 / 60%); font-size: 13px; line-height: 1.25; text-overflow: ellipsis; white-space: nowrap; }
+
+/* El video ocupa lo que deja libre la pantalla, sin deformarse. */
+.vp-stage { position: relative; display: grid; flex: 1 1 0; min-height: 0; place-items: center; container-type: size; }
+.vp-stage iframe, .vp-stage video {
+  display: block; width: min(100cqw, 100cqh * 9 / 16); height: min(100cqh, 100cqw * 16 / 9);
+  border: 0; border-radius: 14px; background: #000; object-fit: contain;
+}
+#tecnicaPlayer.is-wide .vp-stage { flex: none; width: 100%; aspect-ratio: 16 / 9; }
+#tecnicaPlayer.is-wide .vp-stage iframe { width: 100%; height: 100%; border-radius: 0; }
+.vp-stage video::cue { background: rgb(16 24 33 / 97%); color: #fff; font: 600 clamp(12px, min(3.7vw, 1.8vh), 20px) sans-serif; }
+#tecnicaPlayer.is-failed .vp-stage iframe, #tecnicaPlayer.is-failed .vp-stage video { visibility: hidden; }
+.vp-spin {
+  position: absolute; width: 34px; height: 34px; border: 3px solid rgb(255 255 255 / 22%); border-top-color: #fff;
+  border-radius: 50%; pointer-events: none; animation: vpSpin .8s linear infinite;
+}
+@keyframes vpSpin { to { transform: rotate(1turn); } }
+.vp-error { position: absolute; inset: 0; display: grid; align-content: center; justify-items: center; gap: 6px; padding: 20px; text-align: center; }
+.vp-error strong { font-size: 17px; }
+.vp-error p { max-width: 280px; margin: 0 0 8px; color: rgb(255 255 255 / 65%); font-size: 14px; line-height: 1.4; }
+.vp-error div { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+#tecnicaPlayer .vp-pill { padding: 0 18px; border-radius: 999px; background: rgb(255 255 255 / 14%); }
+
+.vp-controls { flex: none; padding: 10px 18px calc(12px + env(safe-area-inset-bottom, 0px)); }
+#tecnicaPlayer.is-wide .vp-controls { padding-bottom: 12px; }
+.vp-seek { display: block; width: 100%; height: 28px; margin: 0; background: none; -webkit-appearance: none; appearance: none; cursor: pointer; touch-action: none; }
+.vp-seek::-webkit-slider-runnable-track { height: 5px; border-radius: 5px; background: linear-gradient(90deg, var(--gold) var(--vp-at, 0%), rgb(255 255 255 / 22%) var(--vp-at, 0%)); }
+.vp-seek::-moz-range-track { height: 5px; border-radius: 5px; background: linear-gradient(90deg, var(--gold) var(--vp-at, 0%), rgb(255 255 255 / 22%) var(--vp-at, 0%)); }
+.vp-seek::-webkit-slider-thumb { width: 16px; height: 16px; margin-top: -5.5px; border: 0; border-radius: 50%; background: #fff; -webkit-appearance: none; appearance: none; }
+.vp-seek::-moz-range-thumb { width: 16px; height: 16px; border: 0; border-radius: 50%; background: #fff; }
+.vp-times { display: flex; justify-content: space-between; margin-top: -2px; color: rgb(255 255 255 / 60%); font-size: 12px; font-variant-numeric: tabular-nums; }
+.vp-buttons { display: flex; align-items: center; justify-content: space-between; margin-top: 2px; }
+#tecnicaPlayer .vp-play { width: 64px; height: 64px; border-radius: 50%; background: #fff; color: #000; }
+.vp-play .vp-i-pause, .is-playing .vp-play .vp-i-play { display: none; }
+.is-playing .vp-play .vp-i-pause { display: block; }
+#tecnicaPlayer .vp-speed { width: 52px; font-variant-numeric: tabular-nums; }
+#tecnicaPlayer .vp-speed.is-on { border-radius: 999px; background: var(--gold); color: #17140e; }
+.vp-sound .vp-i-off, .vp-sound.is-off .vp-i-on { display: none; }
+.vp-sound.is-off .vp-i-off { display: block; }
+#tecnicaPlayer .vp-sound.is-off { border-radius: 999px; background: var(--gold); color: #17140e; }
+#tecnicaPlayer .vp-cc[aria-pressed="true"] { color: var(--gold); }
+
+/* Con video horizontal sobra pantalla: las claves del ejercicio quedan debajo. */
+.vp-cues { display: none; }
+#tecnicaPlayer.is-wide .vp-cues {
+  display: block; flex: 1 1 0; min-height: 0; overflow-y: auto; margin-top: 4px;
+  padding: 20px 20px calc(20px + env(safe-area-inset-bottom, 0px)); border-radius: 22px 22px 0 0;
+  background: var(--card, #161614); color: var(--text, #fff); overscroll-behavior: contain;
+}
+.vp-cues h3 { margin: 0 0 14px; font: 700 19px/1.2 var(--font-body); }
+.vp-cues ol { display: grid; gap: 14px; margin: 0; padding: 0; list-style: none; counter-reset: vp-cue; }
+.vp-cues li { display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 12px; font-size: 15px; line-height: 1.45; counter-increment: vp-cue; }
+.vp-cues li::before { content: counter(vp-cue); display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: rgb(201 169 110 / 16%); color: var(--gold); font-weight: 600; font-size: 13px; }
+#tecnicaPlayer .vp-guide { width: 100%; min-height: 50px; margin-top: 20px; border-radius: 14px; background: rgb(127 127 127 / 16%); color: var(--text, #fff); }
+
+/* Teléfono acostado: el video a un lado y los mandos al otro. */
+@media (orientation: landscape) and (max-height: 550px) {
+  #tecnicaPlayer[open] { display: grid; grid-template: auto 1fr auto / minmax(0, 1fr) 270px; }
+  .vp-stage, #tecnicaPlayer.is-wide .vp-stage { grid-area: 1 / 1 / 4 / 2; width: auto; height: 100dvh; aspect-ratio: auto; }
+  #tecnicaPlayer.is-wide .vp-stage iframe { width: min(100cqw, 100cqh * 16 / 9); height: min(100cqh, 100cqw * 9 / 16); }
+  .vp-head { grid-area: 1 / 2; }
+  .vp-controls { grid-area: 3 / 2; }
+  #tecnicaPlayer.is-wide .vp-cues { display: none; }
+}
+/* Computador y tableta: ventana centrada. */
+@media (min-width: 700px) and (min-height: 551px) {
+  #tecnicaPlayer { width: 440px; height: min(880px, 94dvh); margin: auto; border-radius: 24px; }
+  #tecnicaPlayer.is-wide { width: min(760px, 92vw); height: min(900px, 94dvh); }
+  @keyframes vpUp { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+}
+@media (prefers-reduced-motion: reduce) { #tecnicaPlayer[open] { animation: none; } }

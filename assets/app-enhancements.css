@@ -179,8 +179,6 @@ html,body {background-color:var(--dark);background-image:radial-gradient(ellipse
 #view-progreso .insight-heading h3 {font-size:clamp(23px,3vw,30px)!important}
 #view-progreso .insight-select,#view-progreso .weight-form input {border-color:rgba(255,255,255,.1)!important;background:rgba(8,9,8,.68)!important}
 #view-progreso .insight-select:focus,#view-progreso .weight-form input:focus {border-color:var(--gold-dim)!important;box-shadow:0 0 0 3px rgba(210,180,119,.1)}
-#view-tecnica .tecnica-row {border-color:rgba(255,255,255,.07)!important;background:linear-gradient(140deg,rgba(255,255,255,.026),rgba(255,255,255,.008))!important;transition:transform .18s,border-color .18s,background .18s,box-shadow .18s!important}
-#view-tecnica .tecnica-row:hover {transform:translateY(-2px);border-color:rgba(210,180,119,.28)!important;background:rgba(210,180,119,.045)!important;box-shadow:0 10px 24px rgba(0,0,0,.18)}
 nav.tabs {border-color:rgba(210,180,119,.22)!important;background:rgba(17,18,16,.92)!important;box-shadow:0 16px 44px rgba(0,0,0,.5),inset 0 1px rgba(255,255,255,.035)!important}
 nav.tabs button {transition:background .18s,color .18s,transform .18s!important}
 nav.tabs button:active {transform:scale(.96)}
@@ -193,7 +191,7 @@ nav.tabs button.active {background:linear-gradient(145deg,rgba(210,180,119,.17),
   #view-progreso .progress-intro h2 {font-size:34px!important}
 }
 @media(prefers-reduced-motion:reduce) {
-  #app > .panel,.home .home-primary,.home .home-day,#view-tecnica .tecnica-row {animation:none!important;transition:none!important}
+  #app > .panel,.home .home-primary,.home .home-day {animation:none!important;transition:none!important}
 }
 
 /* WhatsApp support entry in the navigation drawer */
@@ -326,88 +324,21 @@ nav.tabs button.active {background:linear-gradient(145deg,rgba(210,180,119,.17),
 body.light-mode .exercise-action-sheet {background:var(--card);color:var(--text)}
 @media (min-width:700px) {.exercise-action-modal {align-items:center}.exercise-action-sheet {border-radius:24px}}
 
-/* Referencias y grupos musculares en la biblioteca de técnica */
-.tecnica-group {margin:0 0 10px}
-.tecnica-group-toggle {width:100%;min-height:56px;display:flex;align-items:center;gap:12px;padding:12px 15px;border:1px solid var(--border);border-radius:14px;background:var(--card);color:var(--text);text-align:left;cursor:pointer;transition:border-color .2s ease,background .2s ease}
-.tecnica-group-toggle:hover,.tecnica-group-toggle:focus-visible,.tecnica-group-toggle.is-open {border-color:rgba(201,169,110,.5);outline:none}
-.tecnica-group-toggle.is-open {border-radius:14px 14px 0 0;background:var(--dark-2)}
-.tecnica-group-toggle .tecnica-group-title {flex:1;font:600 13px var(--font-body);letter-spacing:.02em;color:var(--text);text-transform:none;white-space:normal}
-.tecnica-group-toggle .tecnica-group-count {font:500 10px var(--font-mono);color:var(--text-dim)}
-.tecnica-group-chevron {display:grid;place-items:center;width:26px;height:26px;border:1px solid var(--border);border-radius:50%;color:var(--gold);font-size:17px;line-height:1;transition:transform .2s ease}
-.tecnica-group-toggle.is-open .tecnica-group-chevron {transform:rotate(45deg)}
-.tecnica-group-content {padding:16px;border:1px solid rgba(201,169,110,.5);border-top:0;border-radius:0 0 14px 14px;background:var(--card)}
-.tecnica-group-content[hidden] {display:none}
-.tecnica-muscle-reference {display:grid;grid-template-columns:minmax(0,1fr) minmax(180px,.75fr);align-items:center;gap:18px;padding:4px 0 12px}
-.tecnica-reference-kicker {font:500 9px var(--font-mono);letter-spacing:1.5px;color:var(--gold)}
-.tecnica-muscle-copy h3 {margin:7px 0;font:600 22px/1.2 var(--font-display)}
-.tecnica-muscle-copy p {margin:0;color:var(--text-mid);font-size:12px;line-height:1.65}
-.tecnica-muscle-photo {height:150px;overflow:hidden;border:1px solid var(--border);border-radius:12px;background:var(--dark-2)}
-.tecnica-muscle-photo img {width:100%;height:100%;display:block;object-fit:cover}
-.tecnica-muscle-photo .tecnica-row-img-fallback {width:100%;height:100%;display:grid;place-items:center}
-.tecnica-muscle-photo .tecnica-row-img-fallback svg {width:80px;height:80px}
-.tecnica-group-content>small {display:block;margin:0 0 10px;color:var(--text-dim);font-size:10px}
-.tecnica-group-content .tecnica-list {border-top:1px solid var(--border)}
-.tecnica-group-content .tecnica-row {width:100%;border:0;border-bottom:1px solid var(--border);background:transparent;color:var(--text);font:inherit;text-align:left}
-.tecnica-group-content .tecnica-row:focus-visible {outline:2px solid var(--gold);outline-offset:-2px;border-radius:8px}
 .exercise-variant-panel select:disabled {opacity:.7;cursor:not-allowed}
-@media(max-width:560px) {
-  .tecnica-muscle-reference {grid-template-columns:1fr;gap:12px}
-  .tecnica-muscle-photo {height:180px}
-  .tecnica-group-content {padding:13px}
-}
-
 .exercise-variant-confirm:disabled {opacity:.45;cursor:not-allowed;}
 
-/* Anatomical group cards: illustration visible before expanding exercises */
-#tecnicaList {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px;align-items:start}
-#tecnicaList .tecnica-group {margin:0;min-width:0;border:1px solid var(--border);border-radius:16px;background:var(--card);overflow:hidden}
-#tecnicaList .tecnica-group-toggle {display:grid;grid-template-columns:104px minmax(0,1fr) 26px;gap:13px;align-items:center;width:100%;min-height:132px;padding:12px;border:0;border-radius:0;background:transparent}
-#tecnicaList .tecnica-group-toggle:hover,#tecnicaList .tecnica-group-toggle:focus-visible,#tecnicaList .tecnica-group-toggle.is-open {background:var(--dark-2);border:0}
-#tecnicaList .tecnica-group-art {display:block;width:104px;height:116px;overflow:hidden;border:1px solid var(--border);border-radius:12px;background:#151619}
-#tecnicaList .muscle-anatomy-svg {display:block;width:100%;height:100%;object-fit:contain}
-#tecnicaList .tecnica-group-heading {display:flex;min-width:0;flex-direction:column;gap:7px;align-items:flex-start}
-#tecnicaList .tecnica-group-toggle .tecnica-group-title {font:600 15px/1.2 var(--font-display);color:var(--text);letter-spacing:0}
-#tecnicaList .tecnica-group-toggle .tecnica-group-count {font:500 10px var(--font-mono);color:var(--text-dim)}
-#tecnicaList .tecnica-group-toggle .tecnica-group-chevron {justify-self:end}
-#tecnicaList .tecnica-group-content {padding:12px 15px 14px;border:0;border-top:1px solid var(--border);border-radius:0;background:var(--card)}
-#tecnicaList .tecnica-group-description {margin:0 0 10px;color:var(--text-mid);font-size:11px;line-height:1.5}
-#tecnicaList .tecnica-list {border-top:1px solid var(--border)}
-@media(max-width:420px) {
-  #tecnicaList {grid-template-columns:1fr;gap:9px}
-  #tecnicaList .tecnica-group-toggle {grid-template-columns:90px minmax(0,1fr) 24px;min-height:114px;gap:11px;padding:10px}
-  #tecnicaList .tecnica-group-art {width:90px;height:100px}
-}
-
 /* Generado para StrengthLab: sprite con referencias anatómicas de ocho grupos */
-#tecnicaList .tecnica-group-art {width:112px;height:112px;aspect-ratio:1/1;border-radius:13px}
-#tecnicaList .muscle-atlas-image {display:block;width:100%;height:100%;background-color:#151619;background-image:var(--slab-muscle-atlas);background-repeat:no-repeat;background-size:400% 200%}
-#tecnicaList .atlas-cell-1 {background-position:0 0}
-#tecnicaList .atlas-cell-2 {background-position:33.333333% 0}
-#tecnicaList .atlas-cell-3 {background-position:66.666667% 0}
-#tecnicaList .atlas-cell-4 {background-position:100% 0}
-#tecnicaList .atlas-cell-5 {background-position:0 100%}
-#tecnicaList .atlas-cell-6 {background-position:33.333333% 100%}
-#tecnicaList .atlas-cell-7 {background-position:66.666667% 100%}
-#tecnicaList .atlas-cell-8 {background-position:100% 100%}
-#tecnicaList .atlas-cell-other {background:radial-gradient(circle at 50% 42%,rgba(201,169,110,.2),transparent 55%),#151619}
-#tecnicaList .atlas-cell-other::after {content:'◎';display:grid;place-items:center;width:100%;height:100%;color:var(--gold);font-size:36px}
-.tecnica-detail-modal.open {align-items:flex-end}
-.tecnica-detail-sheet {width:calc(100% - 20px);max-width:760px;max-height:92dvh;border-bottom:1px solid var(--border);border-radius:24px 24px 0 0;padding:22px 22px calc(24px + env(safe-area-inset-bottom,0px))}
-.tecnica-detail-head {width:100%;margin-bottom:22px}
-.tecnica-detail-img-wrap {width:100%;height:clamp(230px,38vh,360px);border-radius:18px;border:1px solid var(--border);background:#151619;box-shadow:0 12px 36px rgba(0,0,0,.24)}
-.tecnica-detail-img-wrap img {object-fit:contain}
-.tecnica-detail-img-wrap .tecnica-detail-img-fallback svg {width:min(65%,220px);height:min(70%,250px)}
-.tecnica-detail-name {font-size:clamp(22px,3vw,30px);margin-top:16px}
-@media(min-width:700px) {
-  .tecnica-detail-modal.open {align-items:center;padding:20px}
-  .tecnica-detail-sheet {border-bottom:1px solid var(--border);border-radius:24px}
-}
-@media(max-width:420px) {
-  #tecnicaList .tecnica-group-toggle {grid-template-columns:90px minmax(0,1fr) 24px;min-height:110px}
-  #tecnicaList .tecnica-group-art {width:90px;height:90px}
-  .tecnica-detail-sheet {width:100%;max-height:93dvh;padding:18px 16px calc(20px + env(safe-area-inset-bottom,0px))}
-  .tecnica-detail-img-wrap {height:clamp(220px,35vh,310px)}
-}
+.muscle-atlas-image {display:block;width:100%;height:100%;background-color:#151619;background-image:var(--slab-muscle-atlas);background-repeat:no-repeat;background-size:400% 200%}
+.atlas-cell-1 {background-position:0 0}
+.atlas-cell-2 {background-position:33.333333% 0}
+.atlas-cell-3 {background-position:66.666667% 0}
+.atlas-cell-4 {background-position:100% 0}
+.atlas-cell-5 {background-position:0 100%}
+.atlas-cell-6 {background-position:33.333333% 100%}
+.atlas-cell-7 {background-position:66.666667% 100%}
+.atlas-cell-8 {background-position:100% 100%}
+.atlas-cell-other {background:radial-gradient(circle at 50% 42%,rgba(201,169,110,.2),transparent 55%),#151619}
+.atlas-cell-other::after {content:'◎';display:grid;place-items:center;width:100%;height:100%;color:var(--gold);font-size:36px}
 
 /* Registro de entrenamiento */
 .session-review-head p {
@@ -558,19 +489,6 @@ body.light-mode .exercise-action-sheet {background:var(--card);color:var(--text)
 .exercise-muscles ul { display: flex; flex-wrap: wrap; gap: 4px; list-style: none; margin: 5px 0 8px; padding: 0; }
 .exercise-muscles li { border: 1px solid var(--border); padding: 3px 7px; border-radius: 6px; color: var(--text); font: 500 11px/1.3 var(--font-body); background: var(--dark-2); }
 
-#tecnicaList .tecnica-row { display: grid; grid-template-columns: 76px minmax(0, 1fr) 18px; gap: 12px; padding: 8px 0; align-items: center; }
-#tecnicaList .tecnica-row-img { width: 76px; height: 64px; flex-shrink: 0; background: #fff; border-radius: 8px !important; }
-#tecnicaList .tecnica-exercise-copy { display: grid; gap: 4px; min-width: 0; }
-#tecnicaList .tecnica-row-name { white-space: normal; overflow-wrap: anywhere; font-size: 13px; }
-.tecnica-exercise-primary { color: var(--text-mid); font: 400 11px/1.35 var(--font-body); }
-.tecnica-detail-head { display: block; margin-bottom: 10px; }
-.tecnica-detail-img-wrap { background: #fff; }
-.tecnica-detail-name { margin: 12px 0 0; font-size: clamp(22px, 4vw, 30px); }
-.tecnica-detail-sheet .tecnica-detail-video-btn { min-height: 44px; margin-bottom: 14px; background: var(--gold); color: #21190e; border: 1px solid var(--gold); }
-.tecnica-detail-sheet .tecnica-detail-video-btn.hidden { display: none; }
-.tecnica-detail-sheet .tecnica-detail-muscle { margin-bottom: 16px; padding: 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--card); letter-spacing: normal; text-transform: none; }
-.tecnica-detail-sheet .tecnica-detail-muscle ul:last-child { margin-bottom: 0; }
-.tecnica-detail-close { border: 1px solid var(--border-hover); background: var(--dark-2); color: var(--text); min-width: 44px; min-height: 44px; z-index: 1; }
 
 @media (max-width: 600px) {
   .register-schedule { grid-template-columns: 1fr; gap: 8px; padding: 9px; }
@@ -585,7 +503,6 @@ body.light-mode .exercise-action-sheet {background:var(--card);color:var(--text)
 
 .tecnica-detail-modal { z-index: 9050; }
 body:has(.tecnica-detail-modal.open) { overflow: hidden; }
-#tecnicaList .tecnica-row-action { width: 18px; color: var(--text-mid); }
 #view-registro .serie-hevy-del-btn { opacity: 1; }
 
 #app > #view-registro { animation-name: registerPanelIn; }

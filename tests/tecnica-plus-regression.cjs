@@ -38,7 +38,7 @@ test('the searched words are highlighted in the original text', () => {
   assert.deepEqual(plain(logic.highlightParts('Sentadilla', '')), [{ text: 'Sentadilla', hit: false }]);
 });
 
-test('quick filters: routine, video, home and equipment', () => {
+test('quick filters: routine, home and equipment', () => {
   const { logic, detail } = load();
   const key = name => logic.fold(name);
   const ctx = {
@@ -49,8 +49,7 @@ test('quick filters: routine, video, home and equipment', () => {
   assert.ok(logic.matchesFilter('rutina', ex('Sentadilla'), ctx));
   assert.ok(!logic.matchesFilter('rutina', ex('Press banca'), ctx));
   assert.ok(!logic.FILTERS.some(item => item.id === 'favoritos'), 'favourites were removed');
-  assert.ok(logic.matchesFilter('video', ex('Sentadilla', 'https://youtube.com/x'), ctx));
-  assert.ok(!logic.matchesFilter('video', ex('Sentadilla', '  '), ctx));
+  assert.ok(!logic.FILTERS.some(item => item.id === 'video'), 'every exercise has a video: the filter was redundant');
   assert.ok(logic.matchesFilter('casa', ex('Flexiones'), ctx));
   assert.ok(logic.matchesFilter('maquina', ex('Sentadilla hack'), ctx));
   assert.ok(logic.matchesFilter('maquina', ex('Sentadilla en Smith'), ctx));
@@ -92,7 +91,7 @@ test('the technique list calls the extras without depending on them', () => {
   assert.match(body, /if\(hooks\)exercises=hooks\.refine\(/, 'filters only apply when the extras loaded');
   assert.match(html, /if \(window\.SLABTecnicaPlus\) window\.SLABTecnicaPlus\.opened\(/);
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  for (const file of ['assets/tecnica-plus.js?v=tecnica-2', 'assets/tecnica-plus.css?v=tecnica-2']) {
+  for (const file of ['assets/tecnica-plus.js?v=app-1', 'assets/tecnica-plus.css?v=app-1', 'assets/video-player.js?v=app-1', 'assets/video-player.css?v=app-1']) {
     assert.ok(html.includes(file), file + ' is loaded');
     assert.ok(sw.includes('./' + file), file + ' works offline');
   }
