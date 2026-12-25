@@ -306,12 +306,15 @@ export function clientLogView(state, todayValue) {
       else if (summary.assignedUntil === null || planWeek > summary.assignedUntil) summary.assignedUntil = planWeek;
     }
     if (position.modes.some(entry => entry.exercises.length)) {
+      const pending = position.locked ? 'locked' : position.date !== null && position.date < today ? 'missed' : 'planned';
       calendar.push({
         week: (position.quarter - 1) * 12 + (position.month - 1) * 4 + position.week,
         day: position.day,
         date: position.date === null ? null : dayString(position.date),
-        status: status !== 'none' ? status : position.locked ? 'locked'
-          : position.date !== null && position.date < today ? 'missed' : 'planned',
+        status: status !== 'none' ? status : pending,
+        // El mismo día visto en cada modo que tiene rutina. Si ese día entrenó en el otro modo, no faltó.
+        modes: Object.fromEntries(position.modes.filter(entry => entry.exercises.length).map(entry => [entry.mode,
+          entry.status !== 'none' ? entry.status : status !== 'none' && pending === 'missed' ? 'planned' : pending])),
       });
     }
     const base = {

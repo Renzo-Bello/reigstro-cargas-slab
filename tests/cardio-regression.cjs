@@ -29,6 +29,20 @@ test('only a single block of minutes is timed; intervals and reps keep their set
   assert.ok(!cardio.timedPlan(stored({ peso: '10' })), 'old logs with kg stay in the normal table');
 });
 
+test('intervals add their work time to the cardio of the week, planned and done', () => {
+  assert.equal(cardio.plannedMinutes(bike()), 20);
+  assert.equal(cardio.plannedMinutes(bike({ name: 'Saltar la cuerda', sets: 4, reps: '45 s' })), 3);
+  assert.equal(cardio.plannedMinutes(bike({ sets: 5, reps: '1 min' })), 5);
+  assert.equal(cardio.plannedMinutes(bike({ sets: 2, series: [{ reps: '30 s' }, { reps: '90 s' }] })), 2);
+  assert.equal(cardio.plannedMinutes(bike({ sets: 3, reps: '30' })), 0, 'repetitions are not time');
+  assert.equal(cardio.plannedMinutes({ name: 'Plancha', sets: 3, reps: '40 s' }), 0, 'timed strength is not cardio');
+  const set = (done, reps = '') => ({ done, target: { reps: '30 s' }, actual: { reps } });
+  assert.equal(cardio.doneMinutes({ name: 'Jumping jacks', done: false, sets: [set(true), set(true, '60'), set(false)] }), 1.5);
+  assert.equal(cardio.doneMinutes({ name: 'Jumping jacks', done: true, sets: [set(false), set(false)] }), 1);
+  assert.equal(cardio.doneMinutes({ name: 'Trote', cardio: { done: true, minutes: 22 }, sets: [] }), 22);
+  assert.equal(cardio.doneMinutes({ name: 'Plancha', done: true, sets: [set(true)] }), 0);
+});
+
 test('swapping between strength and cardio changes the prescription to time and back', () => {
   const squat = { name: 'Sentadilla', sets: 4, reps: '6–8', weight: '80', rpe: '8', effort: 'rpe', rest: '180', note: 'Profunda', tipo: 'Top set', rir: '' };
   const timed = cardio.adapt(squat, 'Elíptica');

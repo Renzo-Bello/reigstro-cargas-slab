@@ -3882,6 +3882,12 @@
   const routineSummaryData = () => routineLog?.summary || (routineClient && clientActivity.get(routineClient.id)?.summary) || null;
 
   // Estado de una semana: hecha si todos sus días con rutina están completos.
+  // Los días de una semana (1 a 36) con rutina en el modo que se está viendo.
+  function modeDays(calendar, week, mode) {
+    return calendar.filter(day => day.week === week && (!day.modes || day.modes[mode]))
+      .map(day => day.modes ? { ...day, status: day.modes[mode] } : day);
+  }
+
   function weekStatus(days) {
     if (!days.length) return 'empty';
     if (days.every(day => day.status === 'complete')) return 'complete';
@@ -3934,10 +3940,11 @@
     const now = routineSummaryData()?.currentWeek ?? null;
     weeksQuarter.textContent = quarter;
     const calendar = routineLog?.calendar || [];
+    const mode = routineSlot.elements.mode.value;
     weeksBox.replaceChildren(...Array.from({ length: 12 }, (_, index) => {
       const inQuarter = index + 1;
       const week = (quarter - 1) * 12 + inQuarter;
-      const days = calendar.filter(day => day.week === week);
+      const days = modeDays(calendar, week, mode);
       const status = weekStatus(days);
       const button = document.createElement('button');
       button.type = 'button';
@@ -4452,8 +4459,9 @@
     return row;
   }
 
-  // Cardio de una sesión: lo pautado como ejercicio y lo que el cliente añadió por su cuenta.
-  const cardioMinutes = session => session.exercises.reduce((total, item) => total + (item.cardio?.done && item.cardio.minutes || 0), 0) +
+  // Cardio de una sesión: lo pautado como ejercicio (de corrido o por intervalos) y lo que el cliente
+  // añadió por su cuenta. Los intervalos suman segundos: se redondea al mostrar el total.
+  const cardioMinutes = session => session.exercises.reduce((total, item) => total + cardio.doneMinutes(item, groupOf(item.name)), 0) +
     (session.cardio || []).reduce((total, item) => total + (item.minutes || 0), 0);
   const cardioTarget = item => item.target ? [item.target.text, item.target.intensity].filter(Boolean).join(' · ') : '';
   const cardioDid = item => [item.minutes ? item.minutes + ' min' : '', item.km ? decimal(item.km) + ' km' : '', item.pace,
@@ -4538,7 +4546,8 @@
     if (sets.length) meta.push(sets.filter(set => set.done).length + ' de ' + sets.length + ' series');
     if (session.effort) meta.push('RPE de la sesión ' + session.effort);
     if (session.sleep) meta.push('Sueño ' + sleepText(session.sleep));
-    if (cardioMinutes(session)) meta.push('Cardio ' + cardioMinutes(session) + ' min');
+    const cardioDone = Math.round(cardioMinutes(session));
+    if (cardioDone) meta.push('Cardio ' + cardioDone + ' min');
     // Cada dato se queda junto («Sueño 7 h» no se parte entre dos líneas).
     summary.append(logNode('span', 'pilot-log-meta', meta.map(part => part.replace(/ /g, '\u00a0')).join(' · ')));
     const exercises = logNode('ol', 'pilot-log-exercises');
@@ -4674,7 +4683,7 @@
     if (week.count.due && week.count.done === week.count.due) count.dataset.level = 'ok';
     else if (week.count.due && !week.count.done) count.dataset.level = 'alert';
     summary.append(title, chips, count);
-    const cardioTotal = week.sessions.reduce((total, session) => total + cardioMinutes(session), 0);
+    const cardioTotal = Math.round(week.sessions.reduce((total, session) => total + cardioMinutes(session), 0));
     if (cardioTotal) summary.append(logNode('span', 'pilot-hist-feel', '⏱ Cardio ' + cardioTotal + ' min'));
     if (week.checkin) {
       const feel = logNode('span', 'pilot-hist-feel', week.checkin.score === null ? 'Encuesta: comentario'
@@ -4999,14 +5008,14 @@
   function renderPlanCardio() {
     const line = document.getElementById('pilot-plan-cardio');
     for (const last of planDays.querySelectorAll('.pilot-plan-cardio')) last.textContent = lastCardioText(last.dataset.name);
-    const timed = (plan.data?.days || []).map(day => day.exercises.filter(isTimed)
-      .reduce((total, exercise) => total + cardio.minutes(exercise.reps).low, 0)).filter(Boolean);
+    const timed = (plan.data?.days || []).map(day => day.exercises
+      .reduce((total, exercise) => total + cardio.plannedMinutes(exercise, groupOf(exercise.name)), 0)).filter(Boolean);
     const slot = planSlot();
     const month = (Number(slot.quarter) - 1) * 3 + Number(slot.month);
-    const done = (plan.log?.sessions || []).filter(session => session.mode === slot.mode && session.month === month && session.week === Number(slot.week))
-      .reduce((total, session) => total + cardioMinutes(session), 0);
+    const done = Math.round((plan.log?.sessions || []).filter(session => session.mode === slot.mode && session.month === month && session.week === Number(slot.week))
+      .reduce((total, session) => total + cardioMinutes(session), 0));
     line.hidden = !timed.length && !done;
-    line.textContent = '⏱ Cardio de la semana: ' + [timed.length ? timed.reduce((a, b) => a + b, 0) + ' min pautados en ' + plural(timed.length, 'día', 'días') : 'sin pauta',
+    line.textContent = '⏱ Cardio de la semana: ' + [timed.length ? Math.max(1, Math.round(timed.reduce((a, b) => a + b, 0))) + ' min pautados en ' + plural(timed.length, 'día', 'días') : 'sin pauta',
       done ? 'lleva ' + done + ' min hechos' : plan.log ? 'aún sin registrar' : ''].filter(Boolean).join(' · ');
   }
 
@@ -5137,7 +5146,7 @@
     planWeeks.replaceChildren(...Array.from({ length: 12 }, (_, index) => {
       const inQuarter = index + 1;
       const week = (quarter - 1) * 12 + inQuarter;
-      const days = calendar.filter(day => day.week === week);
+      const days = modeDays(calendar, week, planMode.value);
       const button = document.createElement('button');
       button.type = 'button';
       button.className = 'pilot-week';

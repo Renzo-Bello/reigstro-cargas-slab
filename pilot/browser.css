@@ -4210,7 +4210,7 @@ html.pilot-coach-simple .pilot-coach-open .pilot-auth-card { padding-bottom: cal
 #pilot-coach[data-layout="simple"] .pilot-plan-bar { gap: 8px; margin-top: 10px; }
 #pilot-coach[data-layout="simple"] .pilot-plan-bar select { min-width: 0; }
 #pilot-coach[data-layout="simple"] .pilot-plan-nav { width: 100%; justify-content: space-between; margin-left: 0; }
-#pilot-coach[data-layout="simple"] #pilot-plan-weeks { display: flex; overflow-x: auto; gap: 5px; padding-bottom: 4px; scrollbar-width: none; }
+#pilot-coach[data-layout="simple"] #pilot-plan-weeks { display: flex; overflow-x: auto; gap: 5px; margin-inline: -4px; padding: 9px 4px 4px; scroll-padding-inline: 4px; scrollbar-width: none; } /* aire para «Hoy» y el borde de la semana actual */
 #pilot-coach[data-layout="simple"] #pilot-plan-weeks .pilot-week { flex: 0 0 52px; }
 
 /* Hoja de ajuste rápido */

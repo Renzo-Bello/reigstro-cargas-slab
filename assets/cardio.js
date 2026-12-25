@@ -71,6 +71,34 @@
     return !String(sets[0].targetReps || '').trim() || minutes(sets[0].targetReps) !== null;
   }
 
+  // Minutos de trabajo de una meta: «20 min» → 20; «45 s» → 0,75. Repeticiones u otra meta: 0.
+  function workMinutes(value) {
+    var block = minutes(value);
+    if (block) return block.low;
+    var match = /^(\d{1,3})(?:\s*(?:-|–|a)\s*\d{1,3})?\s*(?:s|seg|segs|segundos)$/i.exec(String(value || '').trim());
+    return match ? Number(match[1]) / 60 : 0;
+  }
+  // Cardio pautado en el editor ({name, tipo, sets, reps, series}): el bloque de tiempo o la suma
+  // de los intervalos, sin los descansos.
+  function plannedMinutes(exercise, type) {
+    if (!exercise || !is(exercise.name, exercise.tipo || type)) return 0;
+    if (Array.isArray(exercise.series)) return exercise.series.reduce(function(total, set) { return total + workMinutes(set && set.reps); }, 0);
+    return workMinutes(exercise.reps) * (Number(exercise.sets) || 0);
+  }
+  // Cardio hecho, según la ficha del cliente ({name, done, cardio, sets: [{done, target, actual}]}).
+  function doneMinutes(exercise, type) {
+    if (!exercise) return 0;
+    if (exercise.cardio) return exercise.cardio.done && exercise.cardio.minutes || 0;
+    if (!is(exercise.name, type)) return 0;
+    return (exercise.sets || []).reduce(function(total, set) {
+      var goal = set.target && set.target.reps;
+      if (!set.done && !exercise.done || !workMinutes(goal)) return total;
+      // Lo que anotó va en la misma unidad de la meta; si solo la marcó, cuenta la meta.
+      var did = amount(set.actual && set.actual.reps);
+      return total + (did === null ? workMinutes(goal) : minutes(goal) ? did : did / 60);
+    }, 0);
+  }
+
   // Al cambiar un ejercicio por otro: de fuerza a cardio pasa a tiempo y al revés vuelve a series.
   function adapt(exercise, name, type) {
     var next = Object.assign({}, exercise, {name: name});
@@ -115,6 +143,6 @@
 
   root.SLABCardio = {
     intensities: INTENSITIES, guide: GUIDE, kind: kind, is: is, minutes: minutes, minutesText: minutesText, amount: amount,
-    timedTarget: timedTarget, timedPlan: timedPlan, adapt: adapt, pace: pace, kcal: kcal, summary: summary
+    timedTarget: timedTarget, timedPlan: timedPlan, plannedMinutes: plannedMinutes, doneMinutes: doneMinutes, adapt: adapt, pace: pace, kcal: kcal, summary: summary
   };
 })(globalThis);

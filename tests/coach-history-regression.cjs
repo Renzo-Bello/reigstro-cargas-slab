@@ -46,6 +46,23 @@ test('every day of the calendar carries its date', async () => {
   assert.equal(log.calendar.find(day => day.week === 5 && day.day === 2).status, 'planned');
 });
 
+test('each mode has its own days: home does not show the gym ones', async () => {
+  const { clientLogView } = await load();
+  const day = done => [{ nombre: 'Sentadilla', assigned: true, hecho: done, series: [{ assigned: true, targetReps: '8', peso: '', reps: done ? '8' : '', done }] }];
+  const log = clientLogView({ 'slab-start-date': '2026-11-02', 'slab-training-days': JSON.stringify([1, 2, 3, 4, 5]),
+    'slab-registro-plan': JSON.stringify({ m1w1d1: day(true), m1w1d2: day(false), m1w1d3: day(false) }),
+    'slab-registro-plan-casa': JSON.stringify({ m1w1d1: day(false), m1w1d2: day(false) }) }, '2026-11-12');
+  assert.deepEqual(log.calendar.map(entry => [entry.day, entry.status, entry.modes]), [
+    [1, 'complete', { gimnasio: 'complete', casa: 'planned' }],
+    [2, 'missed', { gimnasio: 'missed', casa: 'missed' }],
+    [3, 'missed', { gimnasio: 'missed' }],
+  ]);
+  const source = browser.slice(browser.indexOf('  function modeDays('), browser.indexOf('  function weekStatus('));
+  const modeDays = new Function(source + 'return modeDays;')();
+  assert.deepEqual(modeDays(log.calendar, 1, 'casa').map(entry => entry.status), ['planned', 'missed']);
+  assert.equal(modeDays(log.calendar, 1, 'gimnasio').length, 3);
+});
+
 test('the history groups the client log by month and week, with the survey of each week', async () => {
   const { clientLogView } = await load();
   const { groupLog, tallyText } = loadGroupLog();
