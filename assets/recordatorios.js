@@ -116,7 +116,7 @@
     var saved = app.get(SLABCall.key);
     if (!SLABCall.read(saved).incluye) return null;
     var start = SLABCall.next(saved, now);
-    if (start === null) return card('call', 'call', 'Tu videollamada', 'Tu plan incluye videollamada', 'Aún no tiene fecha: tu coach la fijará contigo.');
+    if (start === null) return card('call', 'call', 'Tu videollamada', 'Tu plan incluye videollamada', 'Aún no tiene fecha: Renzo la fijará contigo.');
     var here = zone();
     var when = SLABCall.dayText(start, here);
     var box = card('call', 'call', 'Tu videollamada', SLABCall.countdown(start, now, here),

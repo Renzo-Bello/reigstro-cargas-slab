@@ -76,8 +76,8 @@
     var text = document.createElement('p');
     text.className = 'home-checkin-text';
     text.textContent = done
-      ? FACES[Math.max(0, Math.round(average(entry)) - 1)] + ' Gracias. Tu coach ya la puede ver. Puedes cambiarla hasta el domingo.'
-      : 'Cuéntale a tu coach cómo te sientes esta semana: ánimo, energía, sueño, estrés y molestias.';
+      ? FACES[Math.max(0, Math.round(average(entry)) - 1)] + ' Gracias. Renzo ya la puede ver. Puedes cambiarla hasta el domingo.'
+      : 'Cuéntale a Renzo cómo te sientes esta semana: ánimo, energía, sueño, estrés y molestias.';
     var button = document.createElement('button');
     button.type = 'button';
     button.className = done ? 'home-secondary' : 'home-primary';
@@ -107,7 +107,7 @@
     title.id = 'checkinSheetTitle';
     title.textContent = 'Encuesta semanal';
     var hint = document.createElement('p');
-    hint.textContent = 'Toca una opción en cada pregunta. Tu coach verá tus respuestas.';
+    hint.textContent = 'Toca una opción en cada pregunta. Renzo verá tus respuestas.';
     head.append(title, hint);
     form.appendChild(head);
 
@@ -143,7 +143,7 @@
 
     var commentLabel = document.createElement('label');
     commentLabel.className = 'checkin-comment';
-    commentLabel.textContent = '¿Algo que quieras contarle a tu coach? (opcional)';
+    commentLabel.textContent = '¿Algo que quieras contarle a Renzo? (opcional)';
     var comment = document.createElement('textarea');
     comment.name = 'comentario';
     comment.rows = 3;
@@ -166,7 +166,7 @@
     var send = document.createElement('button');
     send.type = 'submit';
     send.className = 'checkin-send';
-    send.textContent = 'Enviar a mi coach';
+    send.textContent = 'Enviar a Renzo';
     actions.append(cancel, send);
     form.append(status, actions);
 
@@ -186,7 +186,7 @@
       save(next);
       dialog.close();
       render();
-      if (typeof window.showToast === 'function') window.showToast('Encuesta enviada a tu coach');
+      if (typeof window.showToast === 'function') window.showToast('Encuesta enviada a Renzo');
       if (typeof onDone === 'function') onDone();
     });
 

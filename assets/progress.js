@@ -81,14 +81,14 @@
     var stats=adapter && typeof adapter.getWorkoutStats==='function' ? adapter.getWorkoutStats() : {workouts:0,longestStreak:0};
     var workouts=Math.max(0,Number(stats.workouts)||0), weeks=Math.max(0,Number(stats.longestStreak)||0);
     var items=[
-      {icon:'✦',title:'Primer entreno',detail:'Completa tu primera sesión',value:workouts,goal:1},
-      {icon:'⚡',title:'10 entrenos',detail:'Diez sesiones completadas',value:workouts,goal:10},
-      {icon:'▦',title:'Semana completa',detail:'3 o más entrenos en una semana',value:weeks>0?3:0,goal:3,unlocked:weeks>=1},
-      {icon:'✧',title:'4 semanas seguidas',detail:'Mantén 3 entrenos por semana',value:Math.min(weeks,4),goal:4}
+      {icon:'M7 4h10v5a5 5 0 0 1-10 0zM7 5H4v2a3 3 0 0 0 3 3M17 5h3v2a3 3 0 0 1-3 3M12 14v4M8.5 20h7',title:'Primer entreno',detail:'Completa tu primera sesión',value:workouts,goal:1},
+      {icon:'M13 3 5 14h6l-1 7 8-11h-6z',title:'10 entrenos',detail:'Diez sesiones completadas',value:workouts,goal:10},
+      {icon:'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M9 15l2 2 4-4',title:'Semana completa',detail:'3 o más entrenos en una semana',value:weeks>0?3:0,goal:3,unlocked:weeks>=1},
+      {icon:'M13 3c1 5-5 5-3 10 1-1 2-2 2-4 4 3 6 6 4 9a6 6 0 0 1-10-1C3 12 8 8 13 3z',title:'4 semanas seguidas',detail:'Mantén 3 entrenos por semana',value:Math.min(weeks,4),goal:4}
     ];
     host.replaceChildren();
     var header=document.createElement('div');header.className='achievement-heading';
-    var title=document.createElement('div');title.innerHTML='<div class="insight-kicker">CONSTANCIA</div><h3>Logros de entrenamiento</h3>';
+    var title=document.createElement('div');title.innerHTML='<h3>Tus logros</h3>';
     var count=document.createElement('span');count.className='achievement-total';
     var unlocked=items.filter(function(item){return item.unlocked || item.value>=item.goal;}).length;
     count.textContent=unlocked+' / '+items.length;header.append(title,count);host.appendChild(header);
@@ -97,7 +97,7 @@
       var isUnlocked=item.unlocked || item.value>=item.goal;
       var progress=Math.min(100,Math.round(item.value/item.goal*100));
       var card=document.createElement('article');card.className='achievement-card'+(isUnlocked?' is-unlocked':'');
-      var icon=document.createElement('span');icon.className='achievement-icon';icon.textContent=item.icon;icon.setAttribute('aria-hidden','true');
+      var icon=document.createElement('span');icon.className='achievement-icon';icon.innerHTML='<svg viewBox="0 0 24 24"><path d="'+item.icon+'"/></svg>';icon.setAttribute('aria-hidden','true');
       var content=document.createElement('div');content.className='achievement-copy';
       var name=document.createElement('strong');name.textContent=item.title;
       var desc=document.createElement('small');desc.textContent=item.detail;

@@ -1,0 +1,350 @@
+/* Panel del entrenador, acceso y bienvenida con el mismo estilo de la app del cliente (assets/app-ui.css).
+   Se carga al final: superficies sin bordes, una sola letra y dorado solo para la acción principal. */
+
+/* ── Acceso ── */
+#pilot-auth { background: var(--dark); }
+.pilot-auth-card { border: 0; border-radius: 26px; }
+.pilot-auth-card h1 { font: 700 clamp(26px, 7vw, 32px)/1.15 var(--font-body); letter-spacing: -.03em; }
+.pilot-auth-card label { color: var(--text); font: 500 14px/1.35 var(--font-body); }
+.pilot-auth-card :is(input:not([type="checkbox"]), select, textarea) { border: 0; border-radius: 13px; background-color: var(--field); }
+.pilot-auth-card select { padding-right: 36px; -webkit-appearance: none; appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%239A9488' stroke-width='1.8' stroke-linecap='round'%3E%3Cpath d='m1 1.5 5 5 5-5'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 14px center; }
+.pilot-auth-card select option { background: var(--card); color: var(--text); }
+.pilot-auth-card :is(input, select, textarea):focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
+.pilot-auth-card input::placeholder, .pilot-auth-card textarea::placeholder { color: var(--text-dim); }
+.pilot-auth-card button, .pilot-share-whatsapp { border: 0; border-radius: 13px; color: var(--on-gold); font: 600 14.5px var(--font-body); }
+.pilot-auth-card > form button[type="submit"] { min-height: 52px; border-radius: 15px; font-size: 16px; }
+.pilot-auth-card :is(.pilot-secondary, #pilot-onboarding-logout, #pilot-invite-back, #pilot-coach-logout, #pilot-coach-password, #pilot-coach-retry, #pilot-share-invite, #pilot-copy-invite, #pilot-share-recovery, #pilot-copy-recovery) { background: var(--field); color: var(--text); }
+.pilot-auth-card .pilot-auth-link { background: none; color: var(--gold); text-decoration: none; }
+.pilot-auth-card button:active:not(:disabled) { opacity: .7; }
+@media (max-width: 560px) {
+  #pilot-auth:not(.pilot-coach-open) { place-items: center stretch; padding-inline: 8px; }
+  #pilot-auth:not(.pilot-coach-open) .pilot-auth-card { box-sizing: border-box; width: 100%; background: none; }
+}
+
+/* ── Marco del panel ── */
+#pilot-auth.pilot-coach-open { padding: 0; }
+.pilot-coach-open .pilot-auth-card { --coach-pad: 16px; --coach-bar-h: 60px; padding: 0 var(--coach-pad) 32px; border-radius: 0; background: none; }
+.pilot-coach-open .pilot-auth-card:has(.pilot-coach-bar[data-client="true"]) { --coach-bar-h: 116px; }
+#pilot-coach h2 { font: 700 20px/1.2 var(--font-body); letter-spacing: -.02em; }
+#pilot-coach h3 { font-family: var(--font-body); letter-spacing: -.01em; }
+#pilot-coach-status { margin: 0 4px 10px; color: var(--text-mid); font: 400 14px/1.45 var(--font-body); }
+#pilot-coach-status:empty { display: none; }
+
+.pilot-coach-bar {
+  z-index: 30; flex-wrap: wrap; justify-content: flex-start; gap: 0 6px; min-height: 0; margin: 0 calc(-1 * var(--coach-pad)) 14px;
+  padding: calc(8px + env(safe-area-inset-top)) 10px 8px; border-radius: 0;
+  background: color-mix(in srgb, var(--dark) 90%, transparent); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px);
+}
+.pilot-coach-bar-title { display: block; flex: 1; min-width: 0; }
+.pilot-coach-bar-heading { display: block; overflow: hidden; color: var(--text); font: 700 19px/1.2 var(--font-body); letter-spacing: -.02em; text-overflow: ellipsis; white-space: nowrap; }
+.pilot-coach-bar-sub { display: block; overflow: hidden; margin-top: 1px; color: var(--text-mid); font: 400 13px/1.3 var(--font-body); text-overflow: ellipsis; white-space: nowrap; }
+.pilot-auth-card :is(.pilot-menu-open, .pilot-bar-button) { position: relative; display: grid; flex: 0 0 44px; place-items: center; width: 44px; height: 44px; min-height: 44px; margin: 0; padding: 0; border-radius: 14px; background: none; color: var(--text); }
+.pilot-auth-card :is(.pilot-menu-open, .pilot-bar-button):hover { background: var(--field); }
+.pilot-bar-button svg, .pilot-client-more svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+#pilot-client-options svg path, .pilot-client-more svg path { stroke-width: 3; }
+.pilot-menu-icon, .pilot-menu-icon::before, .pilot-menu-icon::after, .pilot-menu-icon span { width: 20px; }
+.pilot-menu-icon::before { top: -7px; }
+.pilot-menu-icon::after { top: 7px; }
+.pilot-menu-dot { top: 7px; right: 5px; border-color: var(--dark); }
+
+/* Rutina | Registros | Editar, siempre a la vista con un cliente abierto. */
+.pilot-client-nav, .pilot-coach-sections { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: 4px; box-sizing: border-box; padding: 4px; border-radius: 15px; background: var(--field); }
+.pilot-client-nav { flex: 1 1 100%; margin: 8px 6px 2px; }
+#pilot-coach :is(.pilot-client-nav, .pilot-coach-sections) button { min-height: 40px; margin: 0; padding: 0 10px; border-radius: 12px; background: none; color: var(--text-mid); font: 600 14px var(--font-body); }
+#pilot-coach :is(.pilot-client-nav, .pilot-coach-sections) button[aria-pressed="true"] { background: var(--gold); color: var(--on-gold); }
+
+/* Los títulos y los «Volver a clientes» de cada pantalla ya están en la cabecera. */
+:is(#pilot-coach-plan, #pilot-coach-log, #pilot-coach-routine) .pilot-routine-header > div:first-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+#pilot-coach :is(#pilot-plan-close, #pilot-plan-edit, #pilot-log-close, #pilot-log-routine, #pilot-routine-close, #pilot-routine-week) { display: none; }
+#pilot-coach :is(#pilot-coach-plan, #pilot-coach-routine) .pilot-routine-header { display: contents; }
+#pilot-coach :is(#pilot-coach-plan, #pilot-coach-log, #pilot-coach-routine) { margin-top: 0; padding-top: 0; border-top: 0; }
+
+/* ── Clientes ── */
+.pilot-client-search { margin-bottom: 12px; }
+.pilot-auth-card #pilot-client-search { min-height: 48px; padding-left: 44px; border-radius: 15px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' fill='none' stroke='%238d887b' stroke-width='1.9' stroke-linecap='round'%3E%3Ccircle cx='9' cy='9' r='6'/%3E%3Cpath d='m17 17-3.6-3.6'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: 14px center; }
+.pilot-clients-tools { margin: 0 0 10px; }
+#pilot-coach #pilot-coach-retry { min-height: 38px; border-radius: 12px; font-size: 13.5px; }
+.pilot-client-filters { flex-wrap: nowrap; gap: 8px; overflow-x: auto; margin: 0 calc(-1 * var(--coach-pad)) 12px; padding: 2px var(--coach-pad); scrollbar-width: none; }
+.pilot-client-filters::-webkit-scrollbar { display: none; }
+.pilot-auth-card .pilot-client-filters button { flex: none; gap: 7px; min-height: 38px; padding: 0 15px; background: var(--field); font: 600 14px var(--font-body); }
+.pilot-auth-card .pilot-client-filters button[aria-pressed="true"] { background: var(--gold); color: var(--on-gold); }
+.pilot-filter-count, .pilot-client-filters button[aria-pressed="true"] .pilot-filter-count { min-width: 0; min-height: 0; padding: 0; border: 0; background: none; color: inherit; font: 600 13px var(--font-body); opacity: .65; }
+
+#pilot-client-list { overflow: hidden; display: block; margin: 0; padding: 0; border-radius: 20px; background: var(--card); list-style: none; }
+#pilot-client-list li.pilot-client { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 46px; align-items: center; gap: 0; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; }
+#pilot-client-list li.pilot-client[hidden] { display: none; }
+#pilot-client-list li.pilot-client::before { content: ''; position: absolute; right: 0; bottom: 0; left: 76px; height: 1px; background: var(--border); }
+#pilot-client-list li.pilot-client:last-child::before { display: none; }
+#pilot-coach .pilot-client-open { display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; align-items: center; gap: 14px; width: 100%; min-height: 74px; margin: 0; padding: 11px 0 11px 14px; border-radius: 0; background: none; color: var(--text); font: inherit; text-align: left; }
+#pilot-coach .pilot-client-more { display: grid; place-items: center; width: 46px; min-height: 60px; margin: 0; padding: 0; background: none; color: var(--text-dim); }
+#pilot-coach :is(.pilot-client-open, .pilot-client-more):focus-visible { outline: 2px solid var(--gold); outline-offset: -3px; border-radius: 16px; }
+@media (hover: hover) { #pilot-client-list li.pilot-client:hover { background: var(--field); } }
+.pilot-client-avatar { position: relative; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; background: conic-gradient(var(--gold) calc(var(--week, 0) * 360deg), var(--field-strong) 0); }
+.pilot-client-avatar > span { display: grid; place-items: center; width: calc(100% - 5px); height: calc(100% - 5px); border-radius: 50%; background: var(--card-alt); color: var(--text); font: 700 14.5px var(--font-body); }
+.pilot-client[data-status="invited"] .pilot-client-avatar, .pilot-client[data-status="suspended"] .pilot-client-avatar { opacity: .55; }
+#pilot-client-list .pilot-client-identity { display: grid; gap: 2px; min-width: 0; }
+#pilot-client-list .pilot-client-identity strong { overflow: hidden; color: var(--text); font: 600 16px/1.25 var(--font-body); letter-spacing: -.01em; text-overflow: ellipsis; white-space: nowrap; }
+#pilot-client-list .pilot-client-identity span { margin: 0; color: var(--text-mid); font: 400 13.5px/1.35 var(--font-body); }
+#pilot-client-list .pilot-client-identity :is([data-level="warn"], .pilot-password-requested) { color: var(--amber); }
+#pilot-client-list .pilot-client-identity [data-level="alert"] { color: var(--red, #e5675c); }
+#pilot-client-list .pilot-client-identity .pilot-client-soon { color: var(--gold); }
+.pilot-client-count { color: var(--text); font: 700 15px var(--font-body); }
+.pilot-client-count[data-full="true"] { color: var(--good); }
+.pilot-client-empty { padding: 22px 20px; border: 0; border-radius: 20px; background: var(--card); font: 400 15px/1.5 var(--font-body); }
+
+/* ── Hoja de opciones de un cliente ── */
+.pilot-client-sheet { box-sizing: border-box; width: min(100%, 460px); max-width: none; max-height: min(88dvh, 780px); margin: auto auto 0; padding: 0 14px calc(18px + env(safe-area-inset-bottom)); overflow-y: auto; overscroll-behavior: contain; border: 0; border-radius: 26px 26px 0 0; background: var(--card); color: var(--text); }
+.pilot-client-sheet::backdrop { background: rgba(0, 0, 0, .6); }
+.pilot-client-sheet h2:focus { outline: none; }
+@media (min-width: 700px) { .pilot-client-sheet { margin: auto; border-radius: 26px; } }
+@media (prefers-reduced-motion: no-preference) {
+  .pilot-client-sheet[open] { animation: coach-sheet-in .28s cubic-bezier(.2, .9, .3, 1); }
+  .pilot-client-sheet[open]::backdrop { animation: coach-fade-in .2s; }
+}
+@keyframes coach-sheet-in { from { transform: translateY(48px); opacity: 0; } }
+@keyframes coach-fade-in { from { opacity: 0; } }
+.pilot-client-sheet-head { position: sticky; z-index: 1; top: 0; display: grid; grid-template-columns: 48px minmax(0, 1fr) 44px; align-items: center; gap: 13px; margin: 0 -14px; padding: 18px 16px 10px 20px; background: var(--card); }
+.pilot-client-sheet-who { display: grid; gap: 1px; min-width: 0; }
+.pilot-client-sheet-who h2 { margin: 0; }
+.pilot-client-sheet-who span { overflow: hidden; color: var(--text-mid); font: 400 13.5px/1.35 var(--font-body); text-overflow: ellipsis; white-space: nowrap; }
+.pilot-client-sheet-facts { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 6px 12px; }
+.pilot-client-sheet-facts span { padding: 6px 11px; border-radius: 999px; background: var(--field); color: var(--text-mid); font: 500 13px/1.25 var(--font-body); }
+.pilot-client-sheet-facts [data-status="active"] { background: var(--good-soft); color: var(--good); }
+.pilot-client-sheet-facts [data-status="invited"] { color: var(--amber); }
+.pilot-client-sheet-note { margin: 0 6px 12px; padding: 11px 14px; border-radius: 13px; background: var(--good-soft); color: var(--text); font: 500 14px/1.4 var(--font-body); }
+.pilot-client-sheet-note:empty { display: none; }
+#pilot-coach .pilot-client-option { display: grid; grid-template-columns: 42px minmax(0, 1fr); align-items: center; gap: 13px; width: 100%; min-height: 60px; margin: 0; padding: 7px 6px; border-radius: 15px; background: none; color: var(--text); text-align: left; }
+#pilot-coach .pilot-client-option:hover { background: var(--field); }
+#pilot-coach .pilot-client-option:focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; }
+.pilot-client-option svg { box-sizing: border-box; width: 42px; height: 42px; padding: 10px; border-radius: 13px; background: var(--field); color: var(--gold); fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.pilot-client-option span { display: grid; gap: 1px; }
+.pilot-client-option strong { font: 600 15.5px/1.3 var(--font-body); }
+.pilot-client-option small { color: var(--text-mid); font: 400 13px/1.35 var(--font-body); }
+#pilot-coach .pilot-client-option.is-danger, .pilot-client-option.is-danger svg { color: var(--red, #e5675c); }
+#pilot-coach .pilot-client-sheet .pilot-alias-form { margin: 4px 0 12px; padding: 16px; border: 0; border-radius: 18px; background: var(--field); }
+
+/* ── Añadir cliente y enlaces listos para enviar ── */
+#pilot-coach :is(.pilot-invite-form, .pilot-share) { gap: 16px; margin: 0 0 16px; padding: 18px; border: 0; border-radius: 20px; background: var(--card); }
+:is(.pilot-invite-form, .pilot-share) h3 { font: 700 18px/1.25 var(--font-body); }
+:is(.pilot-invite-note, .pilot-share-note, .pilot-share-here) { color: var(--text-mid); font: 400 14px/1.45 var(--font-body); }
+#pilot-coach :is(.pilot-invite-form, .pilot-share-actions) :is(button, a) { min-height: 48px; }
+.pilot-auth-card label.pilot-check input { width: 22px; height: 22px; min-height: 0; accent-color: var(--gold); }
+#pilot-coach[data-tab="invite"] :is(#pilot-client-search-tools, #pilot-client-filters, #pilot-client-list, #pilot-client-empty) { display: none; }
+#pilot-coach[data-layout="full"][data-tab="invite"] #pilot-client-list { display: block; }
+#pilot-coach[data-layout="full"][data-tab="invite"] #pilot-client-search-tools:not([hidden]) { display: block; }
+#pilot-coach[data-layout="full"][data-tab="invite"] #pilot-client-filters:not([hidden]) { display: flex; }
+
+/* ── Novedades ── */
+#pilot-coach .pilot-news { gap: 8px; margin: 0 0 16px; padding: 0; border: 0; background: none; }
+.pilot-news-count { padding: 5px 11px; border: 0; background: var(--gold-glow); font: 600 13px var(--font-body); }
+.pilot-news-list { display: block; overflow: hidden; border-radius: 20px; background: var(--card); }
+.pilot-news-item + .pilot-news-item { box-shadow: inset 0 1px 0 var(--border); }
+#pilot-coach .pilot-news-open { grid-template-columns: 42px minmax(0, 1fr) auto; align-items: center; gap: 2px 13px; min-height: 70px; padding: 12px 16px 12px 14px; border-radius: 0; }
+.pilot-news-open .pilot-client-avatar { grid-row: 1 / span 2; width: 42px; height: 42px; background: none; }
+.pilot-news-open .pilot-client-avatar > span { width: 100%; height: 100%; font-size: 13.5px; }
+.pilot-news-title { align-self: end; font: 600 15px/1.3 var(--font-body); }
+.pilot-news-detail { grid-column: 2 / -1; align-self: start; color: var(--text-mid); font: 400 13.5px/1.4 var(--font-body); }
+.pilot-news-time { grid-column: 3; align-self: start; margin-top: 2px; color: var(--text-dim); font: 400 12.5px/1.3 var(--font-body); }
+.pilot-news-open::before { z-index: 1; top: 12px; left: 46px; width: 12px; height: 12px; border: 2px solid var(--card); background: transparent; border-color: transparent; box-sizing: border-box; }
+.pilot-news-item.is-new .pilot-news-open::before { border-color: var(--card); box-shadow: none; }
+.pilot-news-empty { padding: 22px 20px; border-radius: 20px; background: var(--card); font: 400 15px/1.5 var(--font-body); }
+#pilot-coach #pilot-news-more { min-height: 48px; width: 100%; margin: 4px 0 0; border-radius: 15px; background: var(--field); color: var(--text); }
+
+/* ── Barra inferior: la misma del cliente ── */
+.pilot-mobile-tabs { z-index: 40; padding: 6px max(8px, calc((100% - 460px) / 2)) calc(5px + env(safe-area-inset-bottom)); background: var(--dark-2); -webkit-backdrop-filter: none; backdrop-filter: none; }
+body.light-mode .pilot-mobile-tabs { background: var(--card); }
+.pilot-auth-card .pilot-mobile-tabs button { align-content: center; gap: 4px; min-height: 50px; padding: 0; color: var(--text-dim); font: 500 11.5px/1 var(--font-body); }
+.pilot-auth-card .pilot-mobile-tabs button[aria-pressed="true"] { background: none; color: var(--gold); font-weight: 600; }
+.pilot-mobile-tabs button::after { content: ''; position: absolute; top: -6px; left: 50%; width: 30px; height: 3px; margin-left: -15px; border-radius: 0 0 4px 4px; background: var(--gold); transform: scaleX(0); transition: transform .3s cubic-bezier(.34, 1.56, .64, 1); }
+.pilot-mobile-tabs button[aria-pressed="true"]::after { transform: none; }
+.pilot-mobile-tabs svg { width: 23px; height: 23px; }
+html.pilot-coach-simple .pilot-coach-open .pilot-auth-card { padding-bottom: calc(92px + env(safe-area-inset-bottom)); }
+#pilot-coach[data-layout="simple"] :is(.pilot-clients-head, .pilot-news-head, #pilot-invite-title) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+/* Con un cliente abierto la barra estorba: se vuelve con la flecha de arriba. */
+html.pilot-coach-simple #pilot-coach:has(.pilot-coach-bar[data-client="true"]) .pilot-mobile-tabs { display: none; }
+html.pilot-coach-simple .pilot-coach-open .pilot-auth-card:has(.pilot-coach-bar[data-client="true"]) { padding-bottom: calc(32px + env(safe-area-inset-bottom)); }
+
+/* ── Rutina del cliente ── */
+.pilot-plan-bar { gap: 10px; margin: 4px 0 8px; }
+#pilot-coach .pilot-plan-bar label { flex: 1; min-width: 120px; gap: 6px; color: var(--text-mid); font: 500 13px var(--font-body); }
+#pilot-coach .pilot-plan-bar select { min-height: 44px; }
+.pilot-plan-nav strong { font: 600 15px var(--font-body); }
+#pilot-coach .pilot-plan-nav button { width: 44px; min-height: 44px; border-radius: 13px; background: var(--field); color: var(--text); }
+#pilot-plan-status:empty, #pilot-routine-status:empty, #pilot-log-status:empty { display: none; }
+#pilot-coach .pilot-week { border: 0; border-radius: 13px; background: var(--field); }
+.pilot-plan-cardio-week { margin-top: 12px; border: 0; border-radius: 15px; background: var(--card); font: 500 14px/1.4 var(--font-body); }
+.pilot-plan-day { padding: 16px 14px; border: 0; border-radius: 20px; }
+.pilot-plan-day[data-status="empty"] { background: var(--card); opacity: .8; }
+.pilot-plan-day-head h3 { font: 700 18px/1.2 var(--font-body); letter-spacing: -.02em; }
+.pilot-plan-badge { padding: 5px 11px; background: var(--field); font: 600 12.5px/1.2 var(--font-body); letter-spacing: 0; }
+.pilot-plan-day[data-status="complete"] .pilot-plan-badge { background: var(--good-soft); color: var(--good); }
+#pilot-coach :is(.pilot-plan-edit, .pilot-plan-adjust, .pilot-plan-swap) { min-height: 38px; padding: 0 13px; border: 0; border-radius: 11px; background: var(--field); color: var(--text); font: 600 13px var(--font-body); }
+.pilot-plan-locked, .pilot-plan-empty { font: 400 13.5px/1.45 var(--font-body); }
+.pilot-plan-list { gap: 0; }
+.pilot-plan-exercise { padding: 10px 0; border: 0; border-radius: 0; background: none; }
+.pilot-plan-exercise + .pilot-plan-exercise { box-shadow: inset 0 1px 0 var(--border); }
+.pilot-plan-photo { border-radius: 13px; object-fit: contain; }
+.pilot-plan-photo.is-empty { background: var(--field); }
+.pilot-plan-body strong { font: 600 15px/1.3 var(--font-body); }
+.pilot-plan-line { color: var(--text-mid); font: 500 13.5px/1.4 var(--font-body); }
+.pilot-plan-sets, .pilot-plan-note, .pilot-plan-cardio { font: 400 13px/1.45 var(--font-body); }
+#pilot-coach .pilot-plan-exercise { grid-template-columns: 52px minmax(0, 1fr); gap: 8px 12px; }
+#pilot-coach .pilot-plan-tools { grid-column: 2; }
+#pilot-coach .pilot-plan-tools button { flex: none; }
+#pilot-coach .pilot-plan-photo { width: 52px; height: 52px; }
+#pilot-coach .pilot-plan-add { min-height: 46px; border: 0; border-radius: 14px; background: var(--gold-glow); font-size: 14.5px; }
+
+/* ── Registros ── */
+#pilot-coach .pilot-log-actions { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; width: 100%; margin: 0 0 14px; }
+#pilot-coach .pilot-log-actions button { width: auto; min-height: 48px; padding: 6px 8px; line-height: 1.2; }
+#pilot-coach #pilot-log-weekly { order: -1; background: var(--gold); color: var(--on-gold); }
+@media (max-width: 560px) { #pilot-coach .pilot-log-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+#pilot-coach #pilot-coach-log .pilot-routine-header { display: block; margin: 0; }
+.pilot-log-hint { font: 400 14px/1.45 var(--font-body); }
+#pilot-coach .pilot-log-summary { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 0; }
+#pilot-coach .pilot-log-stat { display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 3px; padding: 14px; border: 0; border-radius: 18px; background: var(--card); text-align: left; }
+.pilot-log-stat-value { order: -1; text-align: left; color: var(--text); font: 700 21px/1.15 var(--font-body); letter-spacing: -.03em; }
+.pilot-log-stat-label, .pilot-log-stat-detail { color: var(--text-mid); font: 400 13px/1.35 var(--font-body); }
+#pilot-coach .pilot-log-sessions h3, #pilot-coach .pilot-log-checkins h3 { margin: 0; color: var(--text); font: 700 20px/1.2 var(--font-body); letter-spacing: -.02em; }
+.pilot-log-sessions, .pilot-log-checkins { margin-top: 26px; }
+.pilot-log-alert { border: 0; border-radius: 15px; font: 500 14px/1.45 var(--font-body); }
+.pilot-hist-legend { font: 400 13px var(--font-body); }
+.pilot-hist-month, .pilot-hist-month[open] { border: 0; border-radius: 20px; }
+.pilot-hist-month-head { padding: 16px; }
+.pilot-hist-month-title strong { font: 700 19px/1.25 var(--font-body); letter-spacing: -.02em; }
+.pilot-hist-month-title small, .pilot-hist-week-title small, .pilot-hist-score small { font: 400 13px/1.35 var(--font-body); }
+.pilot-hist-score strong { color: var(--text); font: 700 20px var(--font-body); letter-spacing: -.02em; }
+.pilot-hist-bar { background: var(--field-strong); }
+/* La flecha que indica que se abre: gira al desplegar. */
+:is(.pilot-hist-month-title, .pilot-hist-week-title) strong { display: flex; align-items: center; gap: 9px; }
+:is(.pilot-hist-month-title, .pilot-hist-week-title) strong::before { content: ''; flex: none; width: 7px; height: 7px; margin: 0 3px 0 1px; border: solid var(--text-dim); border-width: 0 2px 2px 0; transform: rotate(-45deg); transition: transform .2s; }
+.pilot-hist-month[open] > summary .pilot-hist-month-title strong::before, .pilot-hist-week[open] > summary .pilot-hist-week-title strong::before { transform: translateY(-2px) rotate(45deg); }
+.pilot-hist-mini span { border: 0; background: var(--field); font: 600 12.5px var(--font-body); }
+.pilot-hist-mini span[data-status="partial"] { background: color-mix(in srgb, var(--amber) 14%, transparent); }
+.pilot-hist-mini span[data-status="missed"] { background: color-mix(in srgb, var(--red, #e5675c) 14%, transparent); }
+.pilot-hist-week, .pilot-hist-week[open] { border: 0; border-radius: 16px; background: var(--field); }
+.pilot-hist-week-head { padding: 13px 14px; }
+.pilot-hist-week-title strong { font: 600 15.5px var(--font-body); }
+.pilot-hist-chip { padding: 5px 10px; border: 0; background: var(--field); font: 600 12.5px var(--font-body); }
+.pilot-hist-count, .pilot-hist-feel { font: 500 13px/1.35 var(--font-body); }
+.pilot-hist-count[data-level="ok"], .pilot-hist-feel[data-level="ok"] { color: var(--good); }
+.pilot-hist-feel { padding: 5px 11px; background: var(--field); }
+.pilot-hist-checkin { padding: 11px 14px; border: 0; border-radius: 13px; background: var(--gold-glow); font: 400 14px/1.45 var(--font-body); }
+
+/* ── Editor ── */
+#pilot-coach #pilot-coach-routine > .pilot-routine-card { margin-top: 0; }
+#pilot-coach :is(.pilot-routine-card, .pilot-import-shortcut, .pilot-step) { border: 0; border-radius: 20px; background: var(--card); }
+#pilot-coach .pilot-routine-facts > * { border: 0; border-radius: 15px; background: var(--field); }
+#pilot-coach .pilot-step-num { border: 0; border-radius: 50%; background: var(--gold-glow); font-family: var(--font-body); }
+#pilot-coach .pilot-routine-setup { align-items: start; }
+#pilot-coach .pilot-routine-setup > .pilot-step { margin-top: 14px; }
+#pilot-coach .pilot-routine-summary { border: 0; border-radius: 20px; background: var(--card); }
+#pilot-coach .pilot-routine-summary h3 { font: 700 19px/1.2 var(--font-body); }
+#pilot-coach .pilot-import-shortcut button { background: var(--field); color: var(--text); }
+#pilot-coach .pilot-routine-row { border: 0; border-radius: 18px; background: var(--field); }
+#pilot-coach .pilot-routine-head { border-bottom: 0; padding-bottom: 6px; }
+.pilot-routine-number { border: 0; border-radius: 50%; color: var(--on-gold); }
+.pilot-routine-exercise { font: 600 16px/1.3 var(--font-body); }
+#pilot-coach .pilot-routine-tools button { min-height: 40px; border: 0; border-radius: 12px; background: var(--field); color: var(--text); }
+#pilot-coach .pilot-progress-box { border: 0; border-radius: 16px; background: var(--gold-glow); }
+/* En el teléfono los botones van debajo: arriba el nombre completo del ejercicio. */
+@media (max-width: 640px) {
+  #pilot-coach .pilot-ex-basics select { padding-inline: 12px 26px; background-position: right 8px center; }
+  #pilot-coach .pilot-routine-head { flex-wrap: wrap; }
+  #pilot-coach .pilot-routine-heading { flex: 1 1 0; }
+  #pilot-coach .pilot-routine-tools { flex: 1 1 100%; }
+  #pilot-coach .pilot-routine-tools .pilot-routine-swap { flex: 1; }
+  #pilot-coach .pilot-routine-tools .pilot-routine-move { width: 48px; }
+}
+
+/* ── Menú y ventanas ── */
+#pilot-coach-menu { margin: 0 auto 0 0; border: 0; border-radius: 0 26px 26px 0; background: var(--dark-2); }
+body.light-mode #pilot-coach-menu { background: var(--dark); }
+#pilot-coach-menu[open] { animation-name: coach-menu-in; }
+@keyframes coach-menu-in { from { transform: translateX(-32px); opacity: 0; } }
+.pilot-coach-menu { border: 0; }
+.pilot-auth-card .pilot-menu-close { display: grid; place-items: center; width: 44px; height: 44px; min-height: 44px; padding: 0; border: 0; border-radius: 50%; background: var(--field); color: var(--text); font: 400 22px/1 var(--font-body); }
+.pilot-menu-section h3 { font: 600 14px/1.3 var(--font-body); }
+.pilot-menu-hint, .pilot-push-status { font: 400 13.5px/1.45 var(--font-body); }
+#pilot-coach :is(.pilot-menu-item, .pilot-layout-choice button, .pilot-menu-current) { border: 0; border-radius: 15px; background: var(--field); }
+#pilot-coach .pilot-layout-choice button[aria-pressed="true"] { background: var(--gold); color: var(--on-gold); }
+.pilot-layout-choice button[aria-pressed="true"] small { color: inherit; }
+#pilot-coach .pilot-menu-current { box-sizing: border-box; min-height: 60px; padding: 10px 14px; }
+#pilot-coach :is(.pilot-menu-item, .pilot-menu-view-list button) { align-content: center; min-height: 50px; padding: 8px 15px; font: 600 14.5px var(--font-body); }
+#pilot-coach .pilot-menu-view-list button { border: 0; border-radius: 13px; background: var(--field); color: var(--text); }
+.pilot-menu-item small { color: var(--text-mid); font: 400 13px/1.35 var(--font-body); }
+.pilot-menu-avatar { border: 0; border-radius: 50%; background: var(--gold); color: var(--on-gold); }
+
+/* ── Computador: lista a la izquierda, resumen a la derecha ── */
+@media (min-width: 1000px) {
+  .pilot-coach-open .pilot-auth-card { --coach-pad: clamp(24px, 2.5vw, 40px); max-width: 1560px; }
+  .pilot-coach-open .pilot-auth-card:has(.pilot-coach-bar[data-client="true"]) { --coach-bar-h: 68px; }
+  .pilot-coach-bar { flex-wrap: nowrap; margin-bottom: 20px; padding: 11px calc(var(--coach-pad) - 10px); }
+  .pilot-client-nav { flex: 0 0 380px; order: 2; margin: 0; }
+  #pilot-client-options { order: 3; }
+  #pilot-coach:not([hidden]) { grid-template-columns: minmax(320px, 380px) minmax(0, 1fr); gap: 0 28px; }
+  .pilot-coach-side { background: none; padding-right: 0; scrollbar-width: none; }
+  .pilot-coach-main { padding-left: 0; border-left: 0; }
+  .pilot-client-filters { flex-wrap: wrap; margin-inline: 0; padding-inline: 0; }
+  #pilot-coach .pilot-client-filters button { min-height: 34px; padding: 0 12px; font-size: 13px; }
+  .pilot-coach-main > .pilot-overview .pilot-overview-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+  .pilot-coach-main:has(> :is(#pilot-coach-log, #pilot-coach-routine, #pilot-coach-plan):not([hidden])) > .pilot-overview { display: none; }
+  .pilot-coach-main > .pilot-news { margin-top: 24px; }
+  #pilot-coach .pilot-coach-empty.pilot-roster { margin-top: 0; }
+  .pilot-roster-table td:first-child { white-space: nowrap; }
+  .pilot-coach-empty.pilot-roster { padding: 22px 22px 14px; border: 0; border-radius: 22px; }
+}
+.pilot-overview { margin: 0 0 16px; }
+.pilot-overview-title { margin: 0 4px 8px; font: 600 14px/1.3 var(--font-body); }
+.pilot-overview-time { letter-spacing: 0; }
+.pilot-overview-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+#pilot-coach .pilot-overview-tile { gap: 2px; padding: 14px 15px; border: 0; border-radius: 18px; background: var(--card); }
+#pilot-coach button.pilot-overview-tile[aria-pressed="true"] { background: var(--gold-glow); box-shadow: inset 0 0 0 1.5px var(--gold); }
+.pilot-overview-label, .pilot-overview-detail { font: 400 13px/1.35 var(--font-body); }
+.pilot-overview-value { color: var(--text); font: 700 26px/1.15 var(--font-body); letter-spacing: -.03em; }
+body.light-mode .pilot-overview-value { color: var(--text); }
+body .pilot-overview-tile[data-alert="true"] .pilot-overview-value { color: var(--amber); }
+.pilot-auth-card .pilot-client-sort { color: var(--text-mid); font: 500 13px var(--font-body); }
+.pilot-roster-head h3 { font: 700 20px/1.2 var(--font-body); }
+.pilot-roster-head p, .pilot-roster-table, .pilot-roster-empty { font-size: 14px; }
+.pilot-roster-table th { font: 500 13px/1.2 var(--font-body); }
+.pilot-roster-table td { padding: 13px 8px; }
+.pilot-roster-table tbody tr:hover td { background: var(--field); }
+.pilot-roster-table td[data-level="ok"] { color: var(--good); }
+.pilot-roster-who small, .pilot-roster-stack small { font-size: 12.5px; }
+.pilot-auth-card .pilot-roster-name { font-size: 15px; }
+#pilot-coach .pilot-roster-actions button { min-height: 36px; padding: 0 13px; border-radius: 11px; font-size: 13px; }
+
+/* En el teléfono los campos con fecha heredan el modo de color. */
+.pilot-auth-card input[type="date"], .pilot-auth-card input[type="time"] { -webkit-appearance: none; appearance: none; }
+
+/* ── Ajuste rápido y cambio de ejercicio ── */
+#pilot-coach .pilot-swap-dialog { border: 0; background: var(--card); }
+#pilot-coach .pilot-swap-dialog h3 { font: 700 19px/1.25 var(--font-body); letter-spacing: -.02em; }
+#pilot-coach .pilot-swap-dialog :is(.pilot-swap-close, .pilot-quick-stepper button, .pilot-quick-chip, .pilot-quick-order button, .pilot-swap-tabs button, .pilot-quick-time button) { border: 0; background-color: var(--field); }
+#pilot-coach .pilot-swap-dialog .pilot-swap-close { border-radius: 50%; }
+#pilot-coach .pilot-swap-dialog :is(.pilot-quick-chip, .pilot-swap-tabs button)[aria-pressed="true"] { background-color: var(--gold); color: var(--on-gold); }
+#pilot-coach .pilot-swap-dialog .pilot-quick-swap { border: 0; border-radius: 14px; font-size: 15px; }
+#pilot-coach .pilot-quick-dialog .pilot-quick-label { color: var(--text); font: 500 14.5px/1.3 var(--font-body); }
+#pilot-coach .pilot-swap-dialog .pilot-quick-input { border: 0; border-radius: 13px; background: var(--field); }
+#pilot-coach .pilot-swap-dialog .pilot-swap-foot { background: var(--card); }
+#pilot-coach .pilot-swap-dialog .pilot-swap-card { border: 0; border-radius: 18px; background: var(--field); }
+#pilot-coach .pilot-swap-dialog .pilot-swap-card[aria-pressed="true"], #pilot-coach .pilot-swap-dialog .pilot-swap-card[aria-checked="true"] { box-shadow: inset 0 0 0 2px var(--gold); }
+
+/* ── Revisar semana ── */
+.pilot-weekly-day { padding: 16px; border: 0; border-radius: 20px; background: var(--field); }
+.pilot-weekly-day ul { gap: 10px; }
+.pilot-weekly-day li strong { font: 600 15px/1.3 var(--font-body); }
+.pilot-weekly-set { color: var(--text-mid); font: 400 14px/1.4 var(--font-body); }
+#pilot-weekly-client, #pilot-weekly-status { color: var(--text-mid); font: 400 14px/1.45 var(--font-body); }
+.pilot-weekly-footer:has(> button:not([hidden])) { position: sticky; bottom: 0; margin-inline: -4px; padding: 12px 4px calc(12px + env(safe-area-inset-bottom)); background: var(--card); }
+#pilot-coach .pilot-weekly-footer button { flex: 1; min-height: 50px; }
+
+/* ── Mis ejercicios ── */
+#pilot-coach .pilot-library-form { padding: 16px; border: 0; border-radius: 20px; background: var(--field); }
+#pilot-coach .pilot-library-form label:has(.pilot-optional) { grid-template-columns: auto 1fr; column-gap: 6px; }
+#pilot-coach .pilot-library-form label:has(.pilot-optional) > :is(input, textarea) { grid-column: 1 / -1; }
+#pilot-coach .pilot-library-form .pilot-optional { color: var(--text-dim); font: 400 14px/1.5 var(--font-body); }
+#pilot-coach .pilot-library-actions #pilot-library-save { flex: 1; min-height: 50px; }
+#pilot-coach :is(.pilot-log-badge, .pilot-log-ex-num, .pilot-progress-badge, .pilot-suggest-chip) { border-color: transparent; }
+#pilot-coach .pilot-suggest-chip { background: var(--gold-glow); }

@@ -91,8 +91,9 @@ function sessionName(plan) {
   return plan?.title ? plan.title : 'entrenar';
 }
 
-// Lo que se le dice al cliente hoy. `trainedToday`: ya registró algo hoy (de cualquier día del plan).
-// kind: training | comeback | rest | rest_comeback | done; null si no tiene plan con fechas.
+// Lo que se le dice al cliente hoy. `trainedToday`: 'finished' si terminó una sesión hoy (de cualquier
+// día del plan), 'started' si dejó una a medias.
+// kind: training | comeback | rest | rest_comeback | doing | done; null si no tiene plan con fechas.
 export function dailyMessage({ state, today, name, trainedToday = false }) {
   const view = clientLogView(state || {}, today);
   const { rhythm, summary } = view;
@@ -102,12 +103,18 @@ export function dailyMessage({ state, today, name, trainedToday = false }) {
   const week = summary.week.planned ? 'Llevas ' + summary.week.done + ' de ' + summary.week.planned + ' esta semana.' : '';
   const base = { date: view.today, missed };
 
+  if (trainedToday === 'started' || (!trainedToday && rhythm.today?.status === 'partial')) {
+    const open = [rhythm.due, rhythm.today].find(item => item?.status === 'partial');
+    return { ...base, kind: 'doing', title: 'Vas a medio camino',
+      body: 'Sigue con ' + (open?.title || 'tu sesión') + ' justo donde quedaste.' };
+  }
   if (trainedToday || (rhythm.today && rhythm.today.status !== 'none')) {
     return { ...base, kind: 'done', title: '¡Bien hecho' + (first ? ', ' + first : '') + '!',
       body: 'Hoy ya entrenaste.' + (summary.week.done ? ' ' + week : ' Así se construye el hábito.') };
   }
   if (rhythm.today) {
-    const what = sessionName(rhythm.today);
+    // Los días no tienen fecha fija: se nombra la misma sesión que la app marca como siguiente.
+    const what = sessionName(rhythm.due || rhythm.today);
     if (missed >= 2) {
       return { ...base, kind: 'comeback', title: (first ? first + ', hoy' : 'Hoy') + ' retomamos',
         body: 'Llevas ' + plural(missed, 'sesión pendiente', 'sesiones pendientes') + '. Hoy toca ' + what +
@@ -121,7 +128,9 @@ export function dailyMessage({ state, today, name, trainedToday = false }) {
   }
   if (!rhythm.next) return null;
   const next = dayName(rhythm.next.date, view.today);
-  const nextText = 'Tu próximo entreno es ' + next + (rhythm.next.title ? ' (' + rhythm.next.title + ')' : '') + '.';
+  const coming = rhythm.due && dayNumber(rhythm.next.date) - (dayNumber(rhythm.next.date) + 3) % 7 <= dayNumber(view.today)
+    ? rhythm.due : rhythm.next;
+  const nextText = 'Tu próximo entreno es ' + next + (coming.title ? ' (' + coming.title + ')' : '') + '.';
   if (missed >= 2) {
     return { ...base, kind: 'rest_comeback', title: 'Día de descanso' + (first ? ', ' + first : ''),
       body: 'Llevas ' + plural(missed, 'sesión pendiente', 'sesiones pendientes') +
@@ -173,5 +182,5 @@ export function callMessage({ state, now, prefs, window = 3 }) {
   const { hour } = localClock(now, prefs.tz);
   if (SLABCall.daysLeft(start, time, prefs.tz) !== 1 || hour < prefs.hour || hour >= prefs.hour + window) return null;
   return { claim: start + ':antes', title: 'Mañana tienes videollamada',
-    body: 'Es a las ' + at + '. Si no puedes, avísale hoy a tu coach.', ttl: 6 * 3600 };
+    body: 'Es a las ' + at + '. Si no puedes, avísale hoy a Renzo.', ttl: 6 * 3600 };
 }

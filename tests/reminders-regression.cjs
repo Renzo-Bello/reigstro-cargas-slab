@@ -50,7 +50,10 @@ test('the daily message reminds a training day, suggests a comeback after two mi
   assert.equal(friday.title, 'Hoy toca Pierna');
   assert.match(friday.body, /^Llevas 2 de 3 esta semana\./);
 
-  assert.equal(dailyMessage({ state, today: '2026-11-09', name: 'Ana', trainedToday: true }).kind, 'done');
+  assert.equal(dailyMessage({ state, today: '2026-11-09', name: 'Ana', trainedToday: 'finished' }).kind, 'done');
+  const half = dailyMessage({ state, today: '2026-11-09', name: 'Ana', trainedToday: 'started' });
+  assert.equal(half.kind, 'doing', 'one set done is not a finished session');
+  assert.match(half.body, /^Sigue con /);
   assert.equal(dailyMessage({ state: {}, today: '2026-11-09', name: 'Ana' }), null, 'no plan, no message');
 
   assert.deepEqual(missedNotice(state, '2026-11-09'), {
@@ -190,4 +193,16 @@ test('a comment for the coach becomes one notice with the text', async () => {
   await put({ ...day, m1w1d1_session: { comentario: 'Me dolió la rodilla izquierda, ya pasó' } }, second.body.version);
   const comments = (await coachCall(context, 'coach/events')).body.events.filter(event => event.kind === 'session_comment');
   assert.deepEqual(comments.map(event => event.detail.text), ['Me dolió la rodilla izquierda']);
+});
+
+test('the daily message names the session the app marks as next, not the calendar one', async () => {
+  const { dailyMessage } = await load('pilot/reminders.mjs');
+  // Día 1 hecho y Día 2 pendiente: el viernes (Día 3 en el calendario) sigue tocando el Día 2.
+  const state = planState({ m1w1d1: 'done', m1w1d2: 'plan', m1w1d3: 'plan', m1w2d1: 'plan' },
+    { m1w1d2_title: 'Jalón', m1w1d3_title: 'Brazo', m1w2d1_title: 'Empuje' });
+  assert.equal(dailyMessage({ state, today: '2026-11-06', name: 'Ana' }).title, 'Hoy toca Jalón');
+  // En un día de descanso, el próximo entreno de esta semana también es el pendiente.
+  assert.match(dailyMessage({ state, today: '2026-11-05', name: 'Ana' }).body, /es mañana \(Jalón\)\./);
+  // Si el próximo ya es de la semana siguiente, se nombra ese.
+  assert.match(dailyMessage({ state, today: '2026-11-07', name: 'Ana' }).body, /retomamos el lunes|\(Empuje\)/);
 });

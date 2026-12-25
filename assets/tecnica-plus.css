@@ -28,7 +28,7 @@
   flex: none; min-height: 36px; padding: 0 15px; border: 0; border-radius: 999px; background: var(--tp-field);
   color: var(--text); font: 500 14px var(--font-body); white-space: nowrap; cursor: pointer;
 }
-.tp-filter[aria-pressed="true"] { background: var(--gold); color: #17140e; font-weight: 600; }
+.tp-filter[aria-pressed="true"] { background: var(--gold); color:var(--on-gold); font-weight: 600; }
 .tp-filter:active, .tp-muscle:active, .tp-card:active, .tp-nav-btn:active { opacity: .6; }
 #view-tecnica :is(.tp-filter, .tp-muscle, .tp-card, .tecnica-row, .tecnica-row-play):focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
 
@@ -81,7 +81,7 @@
 /* El video, a un toque: se ve de 36 px y se toca en toda la altura de la fila. */
 .tecnica-row-play { display: grid; flex: none; place-items: center; align-self: stretch; width: 60px; padding: 0; border: 0; background: none; color: var(--gold); cursor: pointer; }
 .tecnica-row-play svg { box-sizing: border-box; width: 36px; height: 36px; padding: 11px; border-radius: 50%; background: color-mix(in srgb, var(--gold) 16%, transparent); }
-.tecnica-row-play:active svg { background: var(--gold); color: #17140e; }
+.tecnica-row-play:active svg { background: var(--gold); color:var(--on-gold); }
 mark.tp-hit { border-radius: 3px; background: color-mix(in srgb, var(--gold) 32%, transparent); color: inherit; }
 
 .tecnica-empty { padding: 56px 20px 18px; color: var(--text-mid); font: 400 15px/1.45 var(--font-body); text-align: center; }

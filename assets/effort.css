@@ -72,7 +72,7 @@ body.light-mode .effort-help-text {background:rgba(0,0,0,.04)}
 #view-rir .rir-guide-row:nth-child(even),#view-rir .rir-guide-row:last-child {background:var(--card)}
 #view-rir .rir-guide-row::before {content:'';position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--effort-solid)}
 #view-rir .rir-guide-value {display:grid;place-items:center;width:46px;height:46px;border-radius:14px;background:var(--effort-soft);color:var(--effort-text);font:800 22px/1 var(--font-body)}
-#view-rir .rir-guide-value small {margin:0 0 1px;color:inherit;opacity:.75;font:700 9px var(--font-body);letter-spacing:.04em}
+#view-rir .rir-guide-value small {margin:0 0 1px;color:inherit;opacity:.75;font:700 11px var(--font-body);letter-spacing:.04em}
 #view-rir .rir-guide-row strong {font-size:14px}
 #view-rir .rir-guide-row p {font-size:12.5px;color:var(--text-mid)}
 #view-rir .rir-guide-rpe {justify-self:end;padding:5px 8px;border:1px solid var(--effort-line);border-radius:999px;color:var(--effort-text);font:700 12px var(--font-body);white-space:nowrap}

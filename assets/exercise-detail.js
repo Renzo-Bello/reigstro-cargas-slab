@@ -734,7 +734,7 @@
       host.appendChild(gear);
     }
     if (!host.children.length) {
-      host.appendChild(el('p', 'exd-note', 'Aún no hay una guía para este ejercicio. Pídele a tu entrenador que te muestre la técnica.'));
+      host.appendChild(el('p', 'exd-note', 'Aún no hay una guía para este ejercicio. Pídele a Renzo que te muestre la técnica.'));
     }
   }
 

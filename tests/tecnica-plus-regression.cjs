@@ -91,8 +91,9 @@ test('the technique list calls the extras without depending on them', () => {
   assert.match(body, /if\(hooks\)exercises=hooks\.refine\(/, 'filters only apply when the extras loaded');
   assert.match(html, /if \(window\.SLABTecnicaPlus\) window\.SLABTecnicaPlus\.opened\(/);
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-  for (const file of ['assets/tecnica-plus.js?v=app-1', 'assets/tecnica-plus.css?v=app-1', 'assets/video-player.js?v=app-1', 'assets/video-player.css?v=app-1']) {
-    assert.ok(html.includes(file), file + ' is loaded');
+  for (const name of ['tecnica-plus.js', 'tecnica-plus.css', 'video-player.js', 'video-player.css']) {
+    const file = html.match(new RegExp('assets/' + name.replace('.', '\\.') + '\\?v=[\\w-]+'))?.[0];
+    assert.ok(file, name + ' is loaded');
     assert.ok(sw.includes('./' + file), file + ' works offline');
   }
 });

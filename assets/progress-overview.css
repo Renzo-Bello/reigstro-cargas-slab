@@ -2,7 +2,7 @@
    frase «En resumen», tres cifras y «Tu camino» (12 semanas del trimestre). */
 
 /* Fila 1: semana a la izquierda, trimestre y Datos a la derecha. Fila 2: el título. */
-#view-progreso .progress-head {display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"week tools" "title title";align-items:center;column-gap:12px;row-gap:4px;padding:18px clamp(16px,3vw,32px) 18px}
+#view-progreso .progress-head {display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"week tools" "title title";align-items:center;column-gap:12px;row-gap:4px;padding:18px 4px 18px}
 #view-progreso .progress-head-copy {display:contents}
 #view-progreso .progress-week {grid-area:week;margin:0;color:var(--text-mid);font:500 14px/1.25 var(--font-body)}
 #view-progreso .progress-head h2 {grid-area:title;margin:0;color:var(--text);font:700 34px/1.08 var(--font-body);letter-spacing:-.035em}
@@ -24,7 +24,7 @@
 /* Pestañas: una fila, con una píldora dorada que se desliza a la elegida. */
 #view-progreso .progress-section-nav,
 #view-progreso .progress-section-nav[role="tablist"] {position:relative;top:auto;z-index:auto;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;
-  margin:0 clamp(14px,2.4vw,28px) 18px;padding:5px;overflow:visible;border:1px solid var(--border);border-radius:18px;background:var(--card)}
+  margin:0 0 18px;padding:5px;overflow:visible;border:1px solid var(--border);border-radius:18px;background:var(--card)}
 #view-progreso .progress-section-nav [role="tab"] {position:relative;z-index:1;min-width:0;min-height:46px;padding:0 4px;border:0;border-radius:14px;background:transparent;box-shadow:none;
   color:var(--text-mid);font:600 14px var(--font-body);letter-spacing:-.01em;transition:color .28s ease}
 #view-progreso .progress-section-nav [role="tab"]:hover,#view-progreso .progress-section-nav [role="tab"]:focus-visible {border:0;color:var(--text)}

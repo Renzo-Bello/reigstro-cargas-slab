@@ -9,19 +9,10 @@
 /* Inicio: barra de la semana y días que aparecen con rebote. */
 .home-week-bar {height:6px;margin:4px 0 14px;overflow:hidden;border-radius:6px;background:var(--border)}
 .home-week-bar i {display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#BF9C60,#E0C48E);transform:scaleX(var(--fill,0));transform-origin:left;transition:transform .8s cubic-bezier(.22,1,.36,1)}
-.home .home-day.is-today {animation:slabTodayRing 2.8s ease-in-out infinite}
 @keyframes slabTodayRing {0%,100% {outline-color:rgba(201,169,110,.95);outline-offset:2px} 50% {outline-color:rgba(201,169,110,.35);outline-offset:4px}}
 #homeTrain > span {display:inline-block;transition:transform .3s cubic-bezier(.34,1.56,.64,1)}
 #homeTrain:hover > span {transform:translate(3px,-3px)}
 #homeWeekCount {color:var(--text-mid);font:600 13px var(--font-body);letter-spacing:0}
-.home .home-day strong {font:700 19px var(--font-body);font-variant-numeric:tabular-nums}
-.home .home-day > span {font:500 12px var(--font-body)}
-.home .home-day {position:relative}
-.home .home-day img:not([hidden]) {height:clamp(44px,12vw,84px);width:100%;object-fit:cover;border-radius:11px 11px 0 0}
-.home .home-day:has(img:not([hidden])) {padding:0 0 9px;gap:3px}
-.home .home-day:has(img:not([hidden])) > span {margin-top:4px}
-.home .home-day:has(img:not([hidden])) .home-day-check {top:4px;right:4px;background:var(--gold);color:#17140f;border-radius:50%;width:18px;line-height:18px}
-.home-day-check {position:absolute;top:7px;right:9px;color:var(--gold);font:700 12px var(--font-body);font-style:normal}
 
 /* ═══ Registro: la semana a pantalla completa y, al tocar un día, sus ejercicios ═══ */
 .sr-only {position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
@@ -55,15 +46,15 @@
 .week-day-icon img:not([hidden]) {position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:12px}
 .week-day.is-done .week-day-icon:has(img:not([hidden])) svg {position:absolute;right:-3px;bottom:-3px;z-index:1;width:24px;height:24px;padding:4px;border-radius:50%;background:var(--gold);box-shadow:0 0 0 2px var(--card)}
 .week-day-text {display:grid;gap:2px;min-width:0}
-.week-day-text small {overflow:hidden;color:var(--text-dim);text-overflow:ellipsis;white-space:nowrap;font:600 10.5px/1.2 var(--font-body);letter-spacing:.07em;text-transform:uppercase}
+.week-day-text small {overflow:hidden;color:var(--text-dim);text-overflow:ellipsis;white-space:nowrap;font:600 11px/1.2 var(--font-body);}
 .week-day-text strong {overflow:hidden;font:700 17px/1.25 var(--font-body);letter-spacing:-.01em;text-overflow:ellipsis;white-space:nowrap}
 .week-day-text > span {overflow:hidden;color:var(--gold);font:500 13px/1.3 var(--font-body);text-overflow:ellipsis;white-space:nowrap}
 .week-day-state {display:flex;align-items:center;gap:4px;color:var(--text-dim)}
 .week-day-state em {padding:4px 9px;border-radius:999px;background:var(--card-alt);color:var(--text-mid);font:600 12px var(--font-body);font-style:normal;font-variant-numeric:tabular-nums}
 .week-day.is-next {border-color:rgba(201,169,110,.5)}
-.week-day.is-next .week-day-state em {background:var(--gold);color:#1b140a}
+.week-day.is-next .week-day-state em {background:var(--gold);color:var(--on-gold)}
 .week-day.is-started:not(.is-next) .week-day-state em {color:var(--gold)}
-.week-day.is-done .week-day-icon {background:var(--gold);color:#1b140a}
+.week-day.is-done .week-day-icon {background:var(--gold);color:var(--on-gold)}
 .week-day.is-done .week-day-state em {padding-inline:0;background:transparent;color:var(--gold)}
 
 /* Día */
@@ -81,7 +72,7 @@
   .week-day:has(img:not([hidden])) .week-day-state em {font-size:11px;padding-inline:6px}
   .register-day-head {gap:8px}
 }
-#registerDayEyebrow {margin:0;color:var(--text-dim);font:600 10.5px/1.2 var(--font-body);letter-spacing:.07em;text-transform:uppercase}
+#registerDayEyebrow {margin:0;color:var(--text-dim);font:600 11px/1.2 var(--font-body);}
 #journeyTitle {margin:3px 0 0;overflow-wrap:anywhere;color:var(--text);font:700 22px/1.15 var(--font-body);letter-spacing:-.02em}
 #journeyTitle:focus {outline:none}
 #registerDayFocus {margin:3px 0 0;color:var(--gold);font:500 13px/1.3 var(--font-body)}
@@ -110,7 +101,7 @@ body.light-mode .rest-bar {background:rgba(250,248,243,.92)}
 .rest-bar-btn {display:grid;flex:0 0 auto;place-items:center;min-width:42px;height:40px;padding:0 6px;border:1px solid var(--border-hover);border-radius:12px;background:transparent;color:var(--text);font:600 12.5px var(--font-body);font-variant-numeric:tabular-nums;cursor:pointer}
 .rest-bar-btn[hidden] {display:none}
 .rest-bar-btn:active {transform:scale(.94)}
-.rest-bar-main {min-width:44px;border-color:var(--gold);background:var(--gold);color:#1b140a}
+.rest-bar-main {min-width:44px;border-color:var(--gold);background:var(--gold);color:var(--on-gold)}
 
 /* Ejercicio */
 .lg-card {position:relative;margin:0 0 12px;padding:14px 14px 8px;border:1px solid var(--border);border-radius:18px;background:var(--card);scroll-margin-top:calc(var(--slab-topbar-h,0px) + 76px);transition:border-color .3s ease}
@@ -146,14 +137,14 @@ body.light-mode .rest-bar {background:rgba(250,248,243,.92)}
 /* Series: Serie · Previa · KG · Reps · RPE · ✓ */
 .lg-table {margin-top:12px}
 .lg-row {display:grid;grid-template-columns:32px minmax(40px,.85fr) minmax(50px,1.1fr) minmax(50px,1.1fr) minmax(42px,.85fr) 38px;align-items:center;gap:6px}
-.lg-row-head {padding:0 0 6px;color:var(--text-dim);font:600 10.5px var(--font-body);letter-spacing:.06em;text-transform:uppercase}
+.lg-row-head {padding:0 0 6px;color:var(--text-dim);font:600 11px var(--font-body);}
 .lg-row-head span {text-align:center}
 .lg-row-head span:first-child {text-align:left}
 .lg-set {margin:0 -8px;padding:4px 8px;border-radius:12px;transition:background-color .35s ease}
 .lg-set.is-done {background:rgba(201,169,110,.1)}
 body.light-mode .lg-set.is-done {background:rgba(168,137,90,.12)}
 .lg-num {position:relative;display:grid;place-items:center;width:30px;height:30px;padding:0;border:0;border-radius:9px;background:var(--card-alt);color:var(--text);font:700 13px/1 var(--font-body);cursor:pointer}
-.lg-num small {position:absolute;bottom:-6px;left:50%;padding:0 2px;border-radius:3px;background:var(--card);color:var(--gold);font:700 7.5px/1.3 var(--font-body);letter-spacing:.03em;transform:translateX(-50%)}
+.lg-num small {position:absolute;bottom:-6px;left:50%;padding:0 2px;border-radius:3px;background:var(--card);color:var(--gold);font:700 11px/1.3 var(--font-body);letter-spacing:.03em;transform:translateX(-50%)}
 .lg-num.is-top {box-shadow:inset 0 0 0 1px var(--gold)}
 .lg-num.is-warmup {color:var(--amber)}
 .lg-num[aria-expanded="true"] {background:var(--gold-glow)}
@@ -170,12 +161,12 @@ body.light-mode .lg-effort.has-effort {color:var(--effort-ink)}
 .lg-set.is-done .lg-box:not(:focus):not(.has-effort) {border-color:transparent;background:transparent}
 .lg-check {display:grid;place-items:center;justify-self:end;width:36px;height:36px;padding:0;border:1.5px solid var(--border-hover);border-radius:50%;background:transparent;color:transparent;cursor:pointer;transition:background-color .25s ease,border-color .25s ease,color .25s ease}
 .lg-check:hover {color:var(--text-dim)}
-.lg-check[aria-pressed="true"] {border-color:var(--gold);background:var(--gold);color:#1b140a}
+.lg-check[aria-pressed="true"] {border-color:var(--gold);background:var(--gold);color:var(--on-gold)}
 .lg-aim {padding:2px 0 4px;color:var(--gold);font:600 12.5px/1.3 var(--font-body);font-variant-numeric:tabular-nums}
 .lg-aim > span {overflow:hidden;text-align:center;text-overflow:ellipsis;white-space:nowrap}
-.lg-aim > .lg-aim-label {grid-column:span 2;color:var(--text-dim);font:600 10px/1.3 var(--font-body);letter-spacing:.06em;text-align:left;text-transform:uppercase}
+.lg-aim > .lg-aim-label {grid-column:span 2;color:var(--text-dim);font:600 11px/1.3 var(--font-body);text-align:left;}
 .lg-aim > .is-empty {color:var(--text-dim);font-weight:500}
-.lg-aim small {color:var(--text-mid);font-size:10px;font-weight:500}
+.lg-aim small {color:var(--text-mid);font-size:11px;font-weight:500}
 .lg-aim > .lg-aim-effort {justify-self:center;min-width:30px;padding:1px 7px;border-radius:999px}
 .lg-aim-effort.has-effort {background:var(--effort-soft);color:var(--effort-text)}
 body.light-mode .lg-aim {color:#765823}
@@ -226,16 +217,16 @@ body.light-mode #undoToast button {color:#765823}
 .exercise-action-start button.is-danger strong {color:#E06060}
 
 @media (prefers-reduced-motion: reduce) {
-  .home .home-day.is-today,.lg-card.complete-animate {animation:none}
+  .lg-card.complete-animate {animation:none}
   #journeyFill,.home-week-bar i,.rest-bar-fill,.lg-set,.lg-check,.week-day {transition:none}
 }
 
 /* Nota del coach en una serie concreta. */
 .lg-set-note {margin:2px 0 6px;padding:6px 9px;border-left:2px solid var(--gold);border-radius:0 8px 8px 0;background:rgba(201,169,110,.08);color:var(--text);font:400 12.5px/1.4 var(--font-body)}
-.lg-set-note > span {display:block;margin-bottom:1px;color:var(--gold);font:600 9.5px/1.3 var(--font-body);letter-spacing:.06em;text-transform:uppercase}
+.lg-set-note > span {display:block;margin-bottom:1px;color:var(--gold);font:600 11px/1.3 var(--font-body);}
 
 /* Encuesta semanal: tarjeta en Inicio, botón al terminar la sesión y hoja con las preguntas. */
-.home-checkin .home-card-heading span {color:var(--gold);font:600 10px/1.2 var(--font-mono);letter-spacing:.08em;text-transform:uppercase}
+.home-checkin .home-card-heading span {color:var(--gold);font:600 11px/1.2 var(--font-mono);}
 .home-checkin.is-done .home-card-heading span {color:var(--text-mid)}
 .home-checkin-text {margin:8px 0 14px;color:var(--text-mid);font-size:13px;line-height:1.5}
 .home-checkin .home-primary {margin-top:0;justify-content:center}
@@ -252,7 +243,7 @@ body.light-mode #undoToast button {color:#765823}
 .checkin-question {margin:0;padding:0;border:0;min-width:0}
 .checkin-question legend {margin-bottom:8px;padding:0;color:var(--text);font:600 14px var(--font-body)}
 .checkin-options {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
-.checkin-option {position:relative;display:grid;justify-items:center;gap:3px;padding:8px 2px;border:1px solid var(--border);border-radius:12px;background:var(--card-alt);color:var(--text-mid);font-size:10.5px;line-height:1.2;text-align:center;cursor:pointer}
+.checkin-option {position:relative;display:grid;justify-items:center;gap:3px;padding:8px 2px;border:1px solid var(--border);border-radius:12px;background:var(--card-alt);color:var(--text-mid);font-size:11px;line-height:1.2;text-align:center;cursor:pointer}
 .checkin-option input {position:absolute;opacity:0;pointer-events:none}
 .checkin-face {font-size:22px;line-height:1;filter:grayscale(.6)}
 .checkin-option:has(input:checked) {border-color:var(--gold);background:rgba(201,169,110,.14);color:var(--text)}
@@ -293,9 +284,9 @@ body.light-mode #undoToast button {color:#765823}
 .lg-cardio-unit {color:var(--text-mid)}
 .lg-cardio-stats {display:grid;grid-template-columns:repeat(auto-fit,minmax(88px,1fr));gap:8px;margin:0}
 .lg-cardio-stats > div {min-width:0;padding:9px 10px;border-radius:11px;background:var(--card)}
-.lg-cardio-stats dt {color:var(--text-dim);font:600 10.5px/1.3 var(--font-body)}
+.lg-cardio-stats dt {color:var(--text-dim);font:600 11px/1.3 var(--font-body)}
 .lg-cardio-stats dd {margin:3px 0 1px;color:var(--gold);font:700 15px/1.2 var(--font-body);font-variant-numeric:tabular-nums}
-.lg-cardio-stats small {color:var(--text-dim);font:500 10.5px/1.3 var(--font-body)}
-.lg-cardio-done {min-height:48px;border:0;border-radius:12px;background:var(--gold);color:#1b140a;font:700 15px var(--font-body)}
+.lg-cardio-stats small {color:var(--text-dim);font:500 11px/1.3 var(--font-body)}
+.lg-cardio-done {min-height:48px;border:0;border-radius:12px;background:var(--gold);color:var(--on-gold);font:700 15px var(--font-body)}
 .lg-cardio-done[aria-pressed="true"] {border:1px solid var(--gold);background:transparent;color:var(--gold)}
 body.light-mode :is(.lg-cardio-stats dd,.lg-cardio-step,.lg-cardio-level[aria-pressed="true"],.lg-cardio-level.is-aim,.lg-cardio-done[aria-pressed="true"]) {color:#765823}

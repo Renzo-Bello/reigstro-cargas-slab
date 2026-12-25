@@ -306,13 +306,14 @@ async function sessionView(db, tokenHash) {
   return { user, state: visible, catalog, daily: await clientDaily(db, results[0].id, visible, results[0].username) };
 }
 
-// ¿Registró hoy (en su día local) algún entrenamiento, de cualquier día del plan?
+// ¿Entrenó hoy (en su día local), en cualquier día del plan? 'finished', 'started' (a medias) o ''.
 async function trainedOn(db, clientId, now, clock) {
   const midnight = Math.floor(now.getTime() / 1000) - clock.sinceMidnight;
-  return Boolean(await db.prepare(`
-    SELECT 1 AS found FROM pilot_events WHERE client_id = ? AND kind IN ('session_started', 'session_finished')
+  const finished = await db.prepare(`
+    SELECT MAX(kind = 'session_finished') AS finished FROM pilot_events WHERE client_id = ? AND kind IN ('session_started', 'session_finished')
       AND created_at >= ? AND created_at < ?
-  `).bind(clientId, midnight, midnight + 86400).first('found'));
+  `).bind(clientId, midnight, midnight + 86400).first('finished');
+  return finished === null || finished === undefined ? '' : finished ? 'finished' : 'started';
 }
 
 // Mensaje del día en la app del cliente (el mismo que el recordatorio), en su zona horaria.
@@ -806,7 +807,7 @@ async function putState(request, env, url, ctx) {
     throw invalid('invalid_state', 'El cambio requiere una clave, un texto y una versión válidos.');
   }
   if (key === unlockKey || key === callKey || key.startsWith('slab-weekly-review-')) {
-    throw new ApiError(403, 'state_forbidden', 'Este ajuste lo cambia tu entrenador.');
+    throw new ApiError(403, 'state_forbidden', 'Este ajuste lo cambia Renzo.');
   }
   // De un plan se lee lo guardado: conserva los meses bloqueados y dice qué días empezó o terminó.
   const planKey = planQuarter(key) > 0;
@@ -2094,7 +2095,7 @@ export async function sendReminders(env, now = new Date()) {
         // Ya registró algo hoy (de cualquier día del plan): no hace falta recordarle.
         const trainedToday = await trainedOn(db, id, now, clock);
         const message = dailyMessage({ state: client.state, today: clock.date, name: client.name, trainedToday });
-        if (message && message.kind !== 'done') {
+        if (message && message.kind !== 'done' && message.kind !== 'doing') {
           await send('reminder', clock.date, { title: message.title, body: message.body, tag: 'recordatorio',
             open: message.kind === 'training' || message.kind === 'comeback' ? 'registro' : 'inicio' });
         }

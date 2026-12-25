@@ -41,7 +41,7 @@
       stops: ['5', '6', '7', '8', '9', '10'],
       intensity: function(v) { return (v - 5) / 5; },
       empty: 'Elige cuánto te costó la sesión.',
-      help: 'Qué tan dura fue la sesión completa, de 5 (liviana) a 10 (no podías dar más). Le ayuda a tu coach a ajustar las próximas.',
+      help: 'Qué tan dura fue la sesión completa, de 5 (liviana) a 10 (no podías dar más). Le ayuda a Renzo a ajustar las próximas.',
       title: '¿Qué tan dura fue la sesión?',
       info: {
         '10': ['Máxima', 'No podías dar más.'],

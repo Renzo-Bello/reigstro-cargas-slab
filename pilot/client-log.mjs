@@ -292,10 +292,13 @@ export function clientLogView(state, todayValue) {
   // Calendario del plan para el editor: cada día con rutina y cómo le fue (semana 1 a 36).
   const calendar = [];
   // assignedUntil: última semana del plan (1 a 36) con rutina que el cliente ya ve; lockedReady: hay
-  // semanas con rutina en meses que aún no desbloqueas; currentWeek: semana del plan en la que va hoy.
+  // semanas con rutina en meses que aún no desbloqueas; currentWeek: semana del plan en la que va hoy;
+  // nextDay: primer día de esta semana con rutina y sin nada registrado (ahí se abre el editor).
   const summary = { lastDate: null, logged: 0, week: { done: 0, planned: 0 }, due: { done: 0, partial: 0, planned: 0 },
-    assignedUntil: null, lockedReady: false, currentWeek: null };
-  const timeline = { today: null, next: null, past: [] };
+    assignedUntil: null, lockedReady: false, currentWeek: null, nextDay: null };
+  // `due`: la sesión que sigue en la semana en curso (el primer día con rutina sin terminar, como en la app).
+  const timeline = { today: null, next: null, due: null, past: [] };
+  const chosenMode = String(state['slab-training-mode'] || '').replace(/"/g, '');
   for (const position of positions.values()) {
     position.modes.sort((a, b) => (a.mode === 'gimnasio' ? 0 : 1) - (b.mode === 'gimnasio' ? 0 : 1));
     const status = position.modes.reduce((best, entry) => statusRank[entry.status] > statusRank[best] ? entry.status : best, 'none');
@@ -346,8 +349,13 @@ export function clientLogView(state, todayValue) {
     }
     // Para los recordatorios: lo de hoy, lo próximo y las sesiones pasadas en orden.
     if (planned) {
-      const titled = position.modes.find(item => item.title) || position.modes[0];
+      const titled = position.modes.find(item => item.title && item.mode === chosenMode) ||
+        position.modes.find(item => item.title) || position.modes[0];
       const brief = { date: position.date, day: position.day, title: titled.title, status };
+      if (status !== 'complete' && position.date >= weekStart && position.date < weekStart + 7 &&
+        (!timeline.due || position.day < timeline.due.day)) timeline.due = brief;
+      if (status === 'none' && position.date >= weekStart && position.date < weekStart + 7 &&
+        (summary.nextDay === null || position.day < summary.nextDay)) summary.nextDay = position.day;
       if (position.date === today) timeline.today = brief;
       else if (position.date > today) {
         if (!timeline.next || position.date < timeline.next.date) timeline.next = brief;
@@ -405,6 +413,7 @@ export function clientLogView(state, todayValue) {
     rhythm: {
       today: brief(timeline.today),
       next: brief(timeline.next),
+      due: brief(timeline.due),
       missedStreak,
       missedSince: missedStreak ? dayString(timeline.past[missedStreak - 1].date) : null,
       lastMissed: missedStreak ? dayString(timeline.past[0].date) : null,

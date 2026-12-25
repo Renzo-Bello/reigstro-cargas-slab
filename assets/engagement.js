@@ -92,7 +92,7 @@
     var head = node('header', 'effort-sheet-head');
     var titles = node('div');
     var title = node('h2', '', 'Añadir cardio'); title.id = 'cardioSheetTitle';
-    titles.append(title, node('p', 'effort-sheet-context', 'Lo que hiciste además de la rutina. Tu coach lo verá en tu registro.'));
+    titles.append(title, node('p', 'effort-sheet-context', 'Lo que hiciste además de la rutina. Renzo lo verá en tu registro.'));
     var close = node('button', 'effort-help cardio-close', 'Cancelar'); close.type = 'button';
     head.append(titles, close);
 
@@ -246,10 +246,10 @@
     var area = node('textarea');
     if (titled) {
       wrap.htmlFor = id;
-      wrap.appendChild(node('span', 'session-comment-label', 'Comentario para tu coach'));
+      wrap.appendChild(node('span', 'session-comment-label', 'Comentario para Renzo'));
       wrap.lastChild.appendChild(node('small', '', ' · opcional'));
     } else {
-      area.setAttribute('aria-label', 'Comentario para tu coach (opcional)');
+      area.setAttribute('aria-label', 'Comentario para Renzo (opcional)');
     }
     area.id = id; area.rows = 3; area.maxLength = 500;
     area.placeholder = '¿Cómo te sentiste? ¿Alguna molestia o algo que deba saber?';
@@ -413,16 +413,19 @@
   }
 
   /* ── Mensaje del día en Inicio ── */
-  var daily = null, trainedNow = false;
+  var daily = null, trainedNow = null;
   var ICONS = {
     training: '<path d="M6.5 6.5v11M17.5 6.5v11M3 9.5v5M21 9.5v5M6.5 12h11"/>',
     comeback: '<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v4h4"/>',
     rest: '<path d="M20.8 13A9 9 0 0111 3.2 9 9 0 1020.8 13z"/>',
     rest_comeback: '<path d="M20.8 13A9 9 0 0111 3.2 9 9 0 1020.8 13z"/>',
     done: '<path d="M5 12.5 10 17.5 19 7"/>',
+    doing: '<path d="M6.5 6.5v11M17.5 6.5v11M3 9.5v5M21 9.5v5M6.5 12h11"/>',
   };
   function currentDaily() {
     if (!daily) return null;
+    var left = trainedNow ? trainedNow() : '';
+    if (left) return {kind: 'doing', title: 'Vas a medio camino', body: 'Sigue con ' + left + ' justo donde quedaste.'};
     if (trainedNow && daily.kind !== 'done') {
       return {kind: 'done', title: '¡Bien hecho!', body: 'Hoy ya entrenaste. Así se construye el hábito.'};
     }
@@ -479,8 +482,10 @@
     coachCardio: coachCardio,
     cardioText: cardioText,
     valueText: valueText,
-    // Se marcó una serie hoy: el mensaje del día pasa a «¡Bien hecho!».
-    trained: function() { if (!trainedNow) { trainedNow = true; renderDaily(); } },
+    // Se marcó una serie hoy. `left()` dice qué sesión falta terminar; vacío si ya está completa,
+    // y entonces el mensaje del día pasa a «¡Bien hecho!».
+    trained: function(left) { trainedNow = left; renderDaily(); },
+    refresh: renderDaily,
     reminders: {
       enable: enable, disable: disable, on: reminderOn,
       // Se ofrece una vez; en la app recién instalada del iPhone, aunque los activara en otro teléfono.

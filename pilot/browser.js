@@ -87,16 +87,23 @@
       <button type="button" id="pilot-password-back" class="pilot-auth-link" hidden>Volver al inicio de sesión</button>
       <section id="pilot-coach" aria-label="Gestionar clientes" hidden>
         <header class="pilot-coach-bar">
-          <div class="pilot-coach-bar-title">
-            <span class="pilot-coach-bar-brand">StrengthLab</span>
-            <span class="pilot-coach-bar-heading" role="heading" aria-level="1">Entrenador</span>
-          </div>
-          <button type="button" id="pilot-menu-open" class="pilot-menu-open" aria-haspopup="dialog" aria-controls="pilot-coach-menu">
+          <button type="button" id="pilot-menu-open" class="pilot-menu-open" aria-label="Menú" aria-haspopup="dialog" aria-controls="pilot-coach-menu">
             <span class="pilot-menu-icon" aria-hidden="true"><span></span></span>
-            <span class="pilot-menu-label">Menú</span>
             <span id="pilot-menu-dot" class="pilot-menu-dot" hidden></span>
           </button>
+          <button type="button" id="pilot-client-back" class="pilot-bar-button" aria-label="Volver a clientes" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14.5 5-7 7 7 7"/></svg></button>
+          <div class="pilot-coach-bar-title">
+            <span id="pilot-bar-heading" class="pilot-coach-bar-heading" role="heading" aria-level="1">Clientes</span>
+            <span id="pilot-bar-sub" class="pilot-coach-bar-sub"></span>
+          </div>
+          <button type="button" id="pilot-client-options" class="pilot-bar-button" aria-label="Más opciones del cliente" aria-haspopup="dialog" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg></button>
+          <div id="pilot-client-nav" class="pilot-client-nav" role="group" aria-label="Secciones del cliente" hidden>
+            <button type="button" data-view="plan" aria-pressed="false">Rutina</button>
+            <button type="button" data-view="log" aria-pressed="false">Registros</button>
+            <button type="button" data-view="editor" aria-pressed="false">Editar</button>
+          </div>
         </header>
+        <dialog id="pilot-client-sheet" class="pilot-client-sheet" aria-labelledby="pilot-client-sheet-title"></dialog>
         <dialog id="pilot-coach-menu" class="pilot-coach-menu" aria-labelledby="pilot-menu-title">
           <div class="pilot-menu-body">
           <div class="pilot-menu-head">
@@ -114,8 +121,8 @@
             <p id="pilot-menu-accounts-status" class="pilot-menu-status" role="status"></p>
           </section>
           <section class="pilot-menu-section" aria-labelledby="pilot-menu-view-title">
-            <h3 id="pilot-menu-view-title">Vista registro</h3>
-            <p class="pilot-menu-hint">Mira la app de un cliente tal como la ve en su teléfono. Es solo lectura: nada de lo que toques se guarda.</p>
+            <h3 id="pilot-menu-view-title">Ver la app de un cliente</h3>
+            <p class="pilot-menu-hint">Tal como la ve en su teléfono. Es solo lectura: nada de lo que toques se guarda.</p>
             <div id="pilot-menu-view-list" class="pilot-menu-view-list"></div>
           </section>
           <section class="pilot-menu-section" aria-labelledby="pilot-menu-library-title">
@@ -215,7 +222,7 @@
         <section id="pilot-clients" aria-labelledby="pilot-clients-title">
         <div class="pilot-clients-head">
           <h2 id="pilot-clients-title">Tus clientes</h2>
-          <button type="button" id="pilot-invite-open" aria-expanded="false" aria-controls="pilot-coach-invite">Invitar cliente</button>
+          <button type="button" id="pilot-invite-open" aria-expanded="false" aria-controls="pilot-coach-invite">Añadir cliente</button>
         </div>
         <form id="pilot-coach-invite" class="pilot-invite-form" aria-labelledby="pilot-invite-title" hidden>
           <h3 id="pilot-invite-title">Nuevo cliente</h3>
@@ -318,7 +325,7 @@
               <p id="pilot-log-client"></p>
             </div>
             <div class="pilot-log-actions">
-              <button type="button" id="pilot-log-view" class="pilot-secondary">Vista registro</button>
+              <button type="button" id="pilot-log-view" class="pilot-secondary">Ver su app</button>
               <button type="button" id="pilot-log-pdf" class="pilot-secondary" disabled>Descargar PDF</button>
               <button type="button" id="pilot-log-export" class="pilot-secondary" disabled>Descargar CSV</button>
               <button type="button" id="pilot-log-weekly" class="pilot-secondary">Revisar semana</button>
@@ -904,7 +911,7 @@
     }
     if (inviteToken !== null) {
       root.classList.add('pilot-locked');
-      show('invite', 'Tu entrenador te invitó a StrengthLab. Crea una contraseña y entra a tu plan.' + keptAccountNote());
+      show('invite', 'Renzo te invitó a StrengthLab. Crea una contraseña y entra a tu plan.' + keptAccountNote());
       const name = inviteName();
       if (name) heading.textContent = 'Hola, ' + name.split(' ')[0];
       updatePasswordHint();
@@ -918,7 +925,7 @@
       } catch {}
       show('login', passwordChanged
         ? 'Contraseña actualizada. Inicia sesión con tu nueva contraseña.'
-        : 'Inicia sesión con la cuenta que te asignó tu entrenador.');
+        : 'Inicia sesión con la cuenta que te asignó Renzo.');
       return;
     }
     if (user.role === 'coach') {
@@ -930,7 +937,7 @@
       return;
     }
     if (!user.onboarded) {
-      show('onboarding', '¿Cómo te llamas? Así te saludará la app y te reconocerá tu entrenador.');
+      show('onboarding', '¿Cómo te llamas? Así te saludará la app y te reconocerá Renzo.');
       onboarding.elements.username.focus();
       return;
     }
@@ -1036,7 +1043,7 @@
       accountChanged(user.email);
     } catch (error) {
       if (error.code === 'account_suspended') {
-        message.textContent = 'Tu acceso está suspendido. Comunícate con tu entrenador.';
+        message.textContent = 'Tu acceso está suspendido. Comunícate con Renzo.';
       } else if (error.code === 'login_limited') {
         message.textContent = 'Hubo demasiados intentos. Vuelve a probar en unos minutos.';
       } else {
@@ -1067,7 +1074,7 @@
     try {
       await request('password/request', 'POST', {email: passwordRequest.elements.email.value.trim()});
       if (!passwordRequest.hidden) {
-        show('password-requested', 'Si hay una cuenta activa con ese correo, tu entrenador verá la solicitud y podrá compartirte un enlace.');
+        show('password-requested', 'Si hay una cuenta activa con ese correo, Renzo verá la solicitud y podrá compartirte un enlace.');
       }
       passwordRequest.reset();
     } catch {
@@ -1377,7 +1384,7 @@
       if (error.status === 400 || error.status === 404 || error.status === 409 || error.status === 410) {
         message.textContent = error.code === 'invalid_password'
           ? 'Elige una contraseña de 12 a 512 caracteres.'
-          : 'Este enlace ya no está disponible. Pídele a tu entrenador una nueva invitación.';
+          : 'Este enlace ya no está disponible. Pídele a Renzo una nueva invitación.';
       } else {
         message.textContent = 'No pudimos activar tu cuenta. Inténtalo de nuevo.';
       }
@@ -1464,15 +1471,6 @@
     }[status] || 'Estado sin confirmar';
   }
 
-  function clientAction(label, email, action) {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.textContent = label;
-    button.setAttribute('aria-label', label + ' · ' + email);
-    button.addEventListener('click', () => action(button));
-    return button;
-  }
-
   const statusOrder = { active: 0, invited: 1, suspended: 2 };
   const clientName = client => client.alias || client.username || client.email;
   const searchText = text => String(text).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
@@ -1504,17 +1502,15 @@
     }
   }
 
-  function moreActions(buttons) {
-    const more = document.createElement('details');
-    more.className = 'pilot-client-more';
-    more.name = 'pilot-client-options';
-    const toggle = document.createElement('summary');
-    toggle.textContent = 'Más opciones';
-    const menu = document.createElement('div');
-    menu.className = 'pilot-client-more-menu';
-    menu.append(...buttons);
-    more.append(toggle, menu);
-    return more;
+  // Avatar con las iniciales; el aro muestra cuánto lleva de la semana.
+  function clientAvatar(client) {
+    const avatar = document.createElement('span');
+    avatar.className = 'pilot-client-avatar';
+    avatar.setAttribute('aria-hidden', 'true');
+    const initials = document.createElement('span');
+    initials.textContent = clientName(client).split(/[\s@.]+/).filter(Boolean).slice(0, 2).map(word => word[0]).join('').toUpperCase();
+    avatar.append(initials);
+    return avatar;
   }
 
   function activityText(summary, today) {
@@ -1522,12 +1518,14 @@
     const week = summary.week.planned ? ' · ' + summary.week.done + ' de ' + summary.week.planned + ' esta semana' : '';
     if (!summary.logged) {
       return summary.due.planned
-        ? { text: 'No registró ningún entrenamiento', attention: true }
-        : { text: 'Todavía no tiene entrenamientos', attention: false };
+        ? { text: 'No registró ningún entrenamiento', short: 'No registró ningún entrenamiento', attention: true }
+        : { text: 'Todavía no tiene entrenamientos', short: 'Todavía no tiene entrenamientos', attention: false };
     }
-    if (since === null) return { text: summary.logged + (summary.logged === 1 ? ' entrenamiento registrado' : ' entrenamientos registrados') + week, attention: false };
-    if (since > 7) return { text: 'Sin entrenar hace ' + since + ' días' + week, attention: true };
-    return { text: 'Entrenó ' + (since <= 0 ? 'hoy' : since === 1 ? 'ayer' : 'hace ' + since + ' días') + week, attention: false };
+    // En la lista la semana va aparte («2/5»), así que ahí se usa el texto corto.
+    const short = since === null ? summary.logged + (summary.logged === 1 ? ' entrenamiento registrado' : ' entrenamientos registrados')
+      : since > 7 ? 'Sin entrenar hace ' + since + ' días'
+      : 'Entrenó ' + (since <= 0 ? 'hoy' : since === 1 ? 'ayer' : 'hace ' + since + ' días');
+    return { text: short + week, short, attention: since > 7 };
   }
 
   // Semana del plan (1 a 36) como la ve el cliente: «Mes 2 · Sem. 1».
@@ -1587,7 +1585,7 @@
       open.type = 'button';
       open.className = 'pilot-roster-name';
       open.textContent = clientName(client);
-      open.addEventListener('click', () => (client.status === 'active' ? openLog(client, open) : openRoutine(client, open)));
+      open.addEventListener('click', () => (client.status === 'active' ? openLog(client, open) : openPlan(client, open)));
       who.append(open);
       if (client.status === 'invited') {
         const note = document.createElement('small');
@@ -1608,7 +1606,6 @@
         button.addEventListener('click', () => run(button));
         return button;
       };
-      if (client.status === 'active') actions.append(action('Registros', button => openLog(client, button)));
       actions.append(action('Ver rutina', button => openPlan(client, button)));
 
       if (client.status !== 'active') {
@@ -1676,30 +1673,33 @@
     const entry = clientActivity.get(clientId);
     if (item?.dataset.status !== 'active' || !entry) return;
     const line = item.querySelector('.pilot-client-activity');
-    const meter = item.querySelector('.pilot-client-week');
+    const avatar = item.querySelector('.pilot-client-avatar');
+    const count = item.querySelector('.pilot-client-count');
     if (entry.failed) {
       line.textContent = 'No pudimos revisar su actividad';
       item.dataset.attention = 'false';
-      meter.hidden = true;
+      count.hidden = true;
       return;
     }
-    const { text, attention } = activityText(entry.summary, entry.today);
+    const { short, attention } = activityText(entry.summary, entry.today);
     const routine = routineState(entry.summary);
-    line.textContent = text;
+    line.textContent = short;
+    line.dataset.level = attention ? 'warn' : '';
     // Sin rutina para lo que viene también es algo que revisar.
     item.dataset.attention = String(attention || routine.level === 'alert');
+    // La rutina solo ocupa una línea cuando hay algo que hacer con ella.
     const plan = item.querySelector('.pilot-client-plan');
-    if (plan) {
-      plan.hidden = false;
-      plan.textContent = routine.text;
-      plan.dataset.level = routine.level;
-    }
-    // La barra de la semana: entrenamientos completos de los que tenía programados.
+    plan.hidden = !['warn', 'alert'].includes(routine.level);
+    plan.textContent = routine.text;
+    plan.dataset.level = routine.level;
+    // La semana: entrenamientos completos de los que tenía programados.
     const { done, planned } = entry.summary.week;
-    meter.hidden = !planned;
+    count.hidden = !planned;
     if (planned) {
-      meter.style.setProperty('--week', String(Math.min(1, done / planned)));
-      meter.dataset.full = String(done >= planned);
+      count.textContent = done + '/' + planned;
+      count.setAttribute('aria-label', done + ' de ' + planned + ' esta semana');
+      count.dataset.full = String(done >= planned);
+      avatar.style.setProperty('--week', String(Math.min(1, done / planned)));
     }
   }
 
@@ -1719,6 +1719,7 @@
     filterClients();
     sortClients();
     renderRoster();
+    renderCoachBar();
   }
 
   // La actividad de todos los clientes llega en una sola petición. Sin `force`, solo se
@@ -1893,104 +1894,44 @@
       item.dataset.client = client.id;
       item.dataset.status = client.status;
       item.dataset.search = searchText([clientName(client), client.username, client.email].filter(Boolean).join(' '));
-      const top = document.createElement('div');
-      top.className = 'pilot-client-top';
-      const identity = document.createElement('div');
-      identity.className = 'pilot-client-identity';
-      const name = document.createElement('strong');
-      name.textContent = clientName(client);
-      identity.append(name);
-      if (clientName(client) !== client.email) {
-        const email = document.createElement('span');
-        email.textContent = client.email;
-        identity.append(email);
-      }
-      if (client.alias && client.username && client.alias !== client.username) {
-        const own = document.createElement('span');
-        own.className = 'pilot-client-own';
-        own.textContent = 'En su app: ' + client.username;
-        identity.append(own);
-      }
-      const status = document.createElement('span');
-      status.textContent = clientStatus(client.status);
-      status.className = 'pilot-client-status';
-      status.dataset.status = client.status;
-      top.append(identity, status);
-
-      const facts = document.createElement('p');
-      facts.className = 'pilot-client-facts';
-      const activity = document.createElement('span');
-      activity.className = 'pilot-client-activity';
-      activity.textContent = client.status === 'invited' ? 'Aún no activa su cuenta'
-        : client.status === 'suspended' ? 'No puede entrar a la app' : 'Revisando su actividad…';
-      const unlocked = document.createElement('span');
-      unlocked.className = 'pilot-client-unlock';
-      unlocked.dataset.client = client.id;
-      unlocked.textContent = unlockedText(client.unlocked);
-      facts.append(activity, unlocked);
-      if (client.status !== 'suspended') facts.append(callButton(client, item));
+      const part = (tag, className, text) => {
+        const node = document.createElement(tag);
+        node.className = className;
+        if (text !== undefined) node.textContent = text;
+        return node;
+      };
+      // Tocar la fila abre lo que más se usa: su rutina (o sus registros si está suspendido).
+      const open = part('button', 'pilot-client-open');
+      open.type = 'button';
+      const identity = part('span', 'pilot-client-identity');
+      identity.append(part('strong', '', clientName(client)), part('span', 'pilot-client-activity',
+        client.status === 'invited' ? 'Aún no activa su cuenta' : client.status === 'suspended' ? 'Acceso suspendido' : 'Revisando su actividad…'));
       if (client.status === 'active') {
-        const plan = document.createElement('span');
-        plan.className = 'pilot-client-plan';
+        const plan = part('span', 'pilot-client-plan');
         plan.hidden = true;
-        facts.append(plan);
+        identity.append(plan);
+        if (client.passwordRequested) {
+          item.dataset.recovery = 'true';
+          identity.append(part('span', 'pilot-password-requested', 'Pidió recuperar su contraseña'));
+        }
       }
-      item.append(top, facts);
-      if (client.status === 'active') {
-        const week = document.createElement('span');
-        week.className = 'pilot-client-week';
-        week.setAttribute('aria-hidden', 'true');
-        week.hidden = true;
-        week.append(document.createElement('span'));
-        item.append(week);
-      }
-
-      const passwordRequested = client.status === 'active' && client.passwordRequested;
-      if (passwordRequested) {
-        item.dataset.recovery = 'true';
-        const note = document.createElement('p');
-        note.className = 'pilot-password-requested';
-        note.textContent = 'Pidió recuperar su contraseña';
-        item.append(note);
-      }
-
-      const recovery = () => clientAction('Enviar enlace de recuperación', client.email, button => issueRecovery(client, button));
-      const access = () => clientAction(client.status === 'suspended' ? 'Reactivar acceso' : 'Suspender acceso', client.email,
-        button => changeAccess(client, client.status === 'suspended', button));
-      const viewApp = () => clientAction('Vista registro', client.email, button => openRegistroView(client, button));
-      const alias = () => clientAction('Editar alias', client.email, () => editAlias(client, item));
-      const main = [];
-      const extra = [];
-      if (client.status === 'active') {
-        main.push(clientAction('Ver registros', client.email, button => openLog(client, button)),
-          clientAction('Ver rutina', client.email, button => openPlan(client, button)),
-          clientAction('Asignar rutina', client.email, button => openRoutine(client, button)),
-          clientAction('Revisar semana', client.email, button => openWeekly(client, button)));
-        // En el modo iPhone quedan dos: rutina (con ajuste rápido) y registros.
-        main[0].dataset.role = 'log';
-        main[1].dataset.role = 'plan';
-        main[2].dataset.role = 'editor';
-        main[3].dataset.role = 'weekly';
-        extra.push(viewApp(), alias());
-        (passwordRequested ? main : extra).push(recovery());
-        extra.push(access());
-      } else if (client.status === 'invited') {
-        main.push(clientAction('Asignar rutina', client.email, button => openRoutine(client, button)),
-          clientAction('Nuevo enlace de invitación', client.email, button => reissue(client, button)),
-          clientAction('Ver rutina', client.email, button => openPlan(client, button)));
-        main[0].dataset.role = 'editor';
-        main[2].dataset.role = 'plan-simple';
-        extra.push(alias(), access());
-      } else {
-        main.push(clientAction('Ver registros', client.email, button => openLog(client, button)), access());
-        extra.push(viewApp(), alias());
-      }
-      main[0].classList.add('is-primary');
-      const actions = document.createElement('div');
-      actions.className = 'pilot-client-actions';
-      actions.append(...main);
-      if (extra.length) actions.append(moreActions(extra));
-      item.append(actions);
+      const call = callSoon(client.call);
+      if (call && client.status !== 'suspended') identity.append(part('span', 'pilot-client-soon', call));
+      const count = part('span', 'pilot-client-count');
+      count.hidden = true;
+      open.append(clientAvatar(client), identity, count);
+      open.addEventListener('click', () => {
+        listScroll = window.scrollY;
+        if (client.status === 'suspended') openLog(client, open);
+        else openPlan(client, open);
+      });
+      const more = part('button', 'pilot-client-more');
+      more.type = 'button';
+      more.setAttribute('aria-label', 'Más opciones de ' + clientName(client));
+      more.setAttribute('aria-haspopup', 'dialog');
+      more.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg>';
+      more.addEventListener('click', () => openClientSheet(client, open));
+      item.append(open, more);
       return item;
     });
     clientList.replaceChildren(...rows);
@@ -2007,19 +1948,107 @@
     const day = new Date(start).toLocaleDateString('es-CL', { weekday: 'short', day: 'numeric', month: 'short', timeZone: coachZone() }).replace(',', '');
     return { text: 'Videollamada: ' + day + ', ' + SLABCall.clock(start, coachZone()), level: '' };
   }
-  function callButton(client, item) {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'pilot-client-call';
-    const { text, level } = callText(client.call);
-    button.textContent = text;
-    button.dataset.level = level;
-    button.setAttribute('aria-label', text + '. Cambiar la videollamada de ' + clientName(client));
-    button.addEventListener('click', () => editCall(client, item, button));
-    return button;
+  // En la lista solo aparece la videollamada que está por venir (hoy o mañana).
+  function callSoon(call) {
+    const start = call?.incluye ? SLABCall.next(call, Date.now()) : null;
+    return start !== null && start - Date.now() < 48 * 3600000 ? callText(call).text : '';
   }
-  function editCall(client, item, trigger) {
-    const opened = item.querySelector('.pilot-call-form');
+
+  /* ── Opciones de un cliente: una hoja con todo lo que no es rutina ni registros ── */
+  const clientSheet = document.getElementById('pilot-client-sheet');
+  const sheetIcons = {
+    plan: 'M5 4h14v16H5zM8.5 9h7M8.5 13h7M8.5 17h4', log: 'M4 19V5M4 19h16M8 15l3.5-4 3 2.5L20 7',
+    editor: 'm5 19 .8-3.8L16.5 4.5l3 3L8.8 18.2z', weekly: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M9 15l2 2 4-4',
+    call: 'M4 7h11v10H4zM15 11l5-3v8l-5-3', view: 'M8 3h8a1.5 1.5 0 0 1 1.5 1.5v15A1.5 1.5 0 0 1 16 21H8a1.5 1.5 0 0 1-1.5-1.5v-15A1.5 1.5 0 0 1 8 3zM11 18h2',
+    alias: 'M4 12V5h7l9 9-7 7zM8 9h.01', key: 'M14 10a4 4 0 1 0-3.5 4L12 15.5h2V18h2.5v2.5H20V17l-6.5-6.5',
+    link: 'M10 14a4 4 0 0 0 5.7 0l3-3A4 4 0 0 0 13 5.3l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1', access: 'M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z',
+  };
+  function openClientSheet(client, trigger, note = '') {
+    const inside = Boolean(openPanels().length);
+    const part = (tag, className, text) => {
+      const node = document.createElement(tag);
+      node.className = className;
+      if (text !== undefined) node.textContent = text;
+      return node;
+    };
+    const head = part('header', 'pilot-client-sheet-head');
+    const who = part('div', 'pilot-client-sheet-who');
+    const title = part('h2', '', clientName(client));
+    title.id = 'pilot-client-sheet-title';
+    title.tabIndex = -1;
+    who.append(title);
+    if (clientName(client) !== client.email) who.append(part('span', '', client.email));
+    if (client.alias && client.username && client.alias !== client.username) who.append(part('span', '', 'En su app: ' + client.username));
+    const close = part('button', 'pilot-menu-close', '×');
+    close.type = 'button';
+    close.setAttribute('aria-label', 'Cerrar opciones');
+    close.addEventListener('click', () => clientSheet.close());
+    head.append(clientAvatar(client), who, close);
+
+    const entry = clientActivity.get(client.id);
+    const facts = part('p', 'pilot-client-sheet-facts');
+    const status = part('span', 'pilot-client-status', clientStatus(client.status));
+    status.dataset.status = client.status;
+    facts.append(status, part('span', '', unlockedText(client.unlocked)));
+    if (entry && !entry.failed) facts.append(part('span', '', routineState(entry.summary).text));
+
+    const message = part('p', 'pilot-client-sheet-note', note);
+    message.setAttribute('role', 'status');
+    const list = part('div', 'pilot-client-sheet-list');
+    // `keep` deja la hoja abierta: el formulario aparece debajo de la opción.
+    const option = (icon, label, detail, run, { keep = false, danger = false } = {}) => {
+      const button = part('button', 'pilot-client-option' + (danger ? ' is-danger' : ''));
+      button.type = 'button';
+      button.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + sheetIcons[icon] + '"/></svg>';
+      const text = part('span', '');
+      text.append(part('strong', '', label));
+      if (detail) text.append(part('small', '', detail));
+      button.append(text);
+      button.addEventListener('click', () => {
+        if (keep) return run(button);
+        clientSheet.close();
+        run(trigger);
+      });
+      list.append(button);
+    };
+    // Los enlaces para enviar aparecen sobre la lista de clientes: primero se vuelve a ella.
+    const fromList = run => button => { if (closePanels()) run(button); };
+    const active = client.status === 'active';
+    if (!inside) {
+      if (client.status !== 'suspended') option('plan', 'Rutina', 'Su semana, día por día', button => openPlan(client, button));
+      if (client.status !== 'invited') option('log', 'Registros', 'Lo que ha entrenado', button => openLog(client, button));
+      if (client.status !== 'suspended') option('editor', 'Editar rutina', 'Asignar días, series y ejercicios', button => openRoutine(client, button));
+    }
+    if (active) option('weekly', 'Revisar semana', 'Aprobar la semana que viene', button => openWeekly(client, button));
+    if (client.status === 'invited') option('link', 'Nuevo enlace de invitación', 'El anterior deja de funcionar', fromList(button => reissue(client, button)));
+    if (client.status !== 'suspended') {
+      const { text } = callText(client.call);
+      option('call', 'Videollamada', text.replace(/^Videollamada: /, '').replace(/^./, letter => letter.toUpperCase()), button => editCall(client, button), { keep: true });
+    }
+    if (client.status !== 'invited') option('view', 'Ver su app', 'Como la ve en su teléfono, solo lectura', button => openRegistroView(client, button));
+    option('alias', 'Cambiar alias', 'El nombre que ves tú', button => editAlias(client, button), { keep: true });
+    if (active) {
+      option('key', 'Enlace para nueva contraseña', client.passwordRequested ? 'Lo pidió: envíaselo' : 'Si no puede entrar',
+        fromList(button => issueRecovery(client, button)));
+    }
+    if (client.status === 'suspended') option('access', 'Reactivar acceso', '', button => changeAccess(client, true, button));
+    else option('access', 'Suspender acceso', 'Su registro se conserva', button => changeAccess(client, false, button), { danger: true });
+
+    clientSheet.replaceChildren(head, facts, message, list);
+    clientSheet.scrollTop = 0;
+    if (!clientSheet.open) clientSheet.showModal();
+    title.focus();
+  }
+  // Tocar fuera de la hoja la cierra.
+  clientSheet.addEventListener('click', event => { if (event.target === clientSheet) clientSheet.close(); });
+  // Después de guardar algo, la hoja sigue abierta con el dato nuevo y la confirmación.
+  function refreshClientSheet(client, note) {
+    if (clientSheet.open) openClientSheet(listedClients.find(item => item.id === client.id) || client, clientRow(client.id), note);
+  }
+  const clientRow = id => clientList.querySelector('[data-client="' + CSS.escape(id) + '"] .pilot-client-open');
+
+  function editCall(client, trigger) {
+    const opened = clientSheet.querySelector('.pilot-call-form');
     if (opened) {
       opened.remove();
       return;
@@ -2050,7 +2079,8 @@
     const update = () => { form.querySelector('.pilot-call-fields').hidden = !included.checked; };
     included.addEventListener('change', update);
     update();
-    item.querySelector('.pilot-client-facts').after(form);
+    clientSheet.querySelector('.pilot-alias-form')?.remove();
+    trigger.after(form);
     included.focus();
     cancel.addEventListener('click', () => {
       form.remove();
@@ -2077,7 +2107,9 @@
       status.textContent = '';
       try {
         const { client: updated } = await request('coach/call', 'PUT', { clientId: client.id, ...next });
-        await refreshClients(clientName(updated) + ' · ' + callText(updated.call).text + '.');
+        const note = clientName(updated) + ' · ' + callText(updated.call).text + '.';
+        await refreshClients(note);
+        refreshClientSheet(updated, note);
       } catch (error) {
         if (isSessionChange(error)) {
           lockAndReload();
@@ -2092,13 +2124,10 @@
   }
 
   // Alias del cliente: solo lo ve el entrenador (panel y avisos). Vacío vuelve al nombre que eligió el cliente.
-  function editAlias(client, item) {
-    const opened = item.querySelector('.pilot-alias-form');
-    if (opened) {
-      opened.elements.alias.focus();
-      return;
-    }
-    item.querySelector('.pilot-client-more')?.removeAttribute('open');
+  function editAlias(client, trigger) {
+    const opened = clientSheet.querySelector('.pilot-alias-form');
+    opened?.remove();
+    if (opened?.elements.alias) return;
     const form = document.createElement('form');
     form.className = 'pilot-alias-form';
     const label = document.createElement('label');
@@ -2129,12 +2158,12 @@
     save.textContent = 'Guardar alias';
     actions.append(cancel, save);
     form.append(label, hint, status, actions);
-    item.querySelector('.pilot-client-top').after(form);
+    trigger.after(form);
     input.focus();
     input.select();
     cancel.addEventListener('click', () => {
       form.remove();
-      item.querySelector('.pilot-client-more summary')?.focus();
+      trigger.focus();
     });
     form.addEventListener('submit', async event => {
       event.preventDefault();
@@ -2144,9 +2173,11 @@
       status.textContent = '';
       try {
         const {client: updated} = await request('coach/client-alias', 'PUT', {clientId: client.id, alias: input.value});
-        await refreshClients(updated.alias
+        const note = updated.alias
           ? 'Listo: ahora ves a ' + (updated.username || updated.email) + ' como «' + updated.alias + '».'
-          : 'Listo: vuelves a ver el nombre que eligió ' + clientName(updated) + '.');
+          : 'Listo: vuelves a ver el nombre que eligió ' + clientName(updated) + '.';
+        await refreshClients(note);
+        refreshClientSheet(updated, note);
         loadNews();
       } catch (error) {
         if (isSessionChange(error)) {
@@ -2392,8 +2423,14 @@
     newsSectionButton.setAttribute('aria-pressed', String(coachSection === 'news'));
   }
   function placeNews() {
-    if (wideCoach.matches) coachMain.prepend(newsSection);
-    else coachSections.after(newsSection);
+    // En pantallas anchas la lista queda a la izquierda y, a la derecha: resumen, tabla y novedades.
+    if (wideCoach.matches) {
+      coachMain.prepend(overview);
+      coachMain.append(newsSection);
+    } else {
+      clientSearchTools.before(overview);
+      coachSections.after(newsSection);
+    }
     renderCoachSections();
   }
   clientsSectionButton.addEventListener('click', () => {
@@ -2422,6 +2459,8 @@
   const simpleCoach = () => !wideCoach.matches && readLayout() === 'simple';
   function applyCoachLayout() {
     const simple = simpleCoach();
+    // Esos dos filtros solo existen en el modo completo.
+    if (simple && ['active', 'suspended'].includes(clientFilter)) setClientFilter('all');
     coach.dataset.layout = simple ? 'simple' : 'full';
     document.documentElement.classList.toggle('pilot-coach-simple', simple);
     mobileTabs.hidden = !simple;
@@ -2435,7 +2474,68 @@
     for (const button of mobileTabs.querySelectorAll('button')) {
       button.setAttribute('aria-pressed', String(button.dataset.tab === tab));
     }
+    coach.dataset.tab = tab;
+    renderCoachBar();
   }
+
+  /* ── Cabecera: la sección en la que estás o, con un cliente abierto, su nombre y sus tres pantallas ── */
+  const coachBar = coach.querySelector('.pilot-coach-bar');
+  const barHeading = document.getElementById('pilot-bar-heading');
+  const barSub = document.getElementById('pilot-bar-sub');
+  const clientBack = document.getElementById('pilot-client-back');
+  const clientOptions = document.getElementById('pilot-client-options');
+  const clientNav = document.getElementById('pilot-client-nav');
+  function openedClient() {
+    const id = openPanels()[0];
+    if (!id) return null;
+    const [view, client] = id === 'pilot-coach-plan' ? ['plan', plan.client] : id === 'pilot-coach-log' ? ['log', logClient] : ['editor', routineClient];
+    return client ? { view, client: listedClients.find(item => item.id === client.id) || client } : null;
+  }
+  function renderCoachBar() {
+    const opened = openedClient();
+    coachBar.dataset.client = String(Boolean(opened));
+    for (const node of [clientBack, clientOptions, clientNav]) node.hidden = !opened;
+    document.getElementById('pilot-menu-open').hidden = Boolean(opened);
+    if (opened) {
+      const { client, view } = opened;
+      const entry = clientActivity.get(client.id);
+      barHeading.textContent = clientName(client);
+      barSub.textContent = entry && !entry.failed ? activityText(entry.summary, entry.today).text : client.status === 'active' ? '' : clientStatus(client.status);
+      for (const button of clientNav.children) {
+        const { view: target } = button.dataset;
+        button.hidden = (target === 'log' && client.status === 'invited') || (target !== 'log' && client.status === 'suspended');
+        button.setAttribute('aria-pressed', String(target === view));
+      }
+    } else {
+      const tab = wideCoach.matches ? 'clients' : coach.dataset.tab;
+      const review = [...clientList.children].filter(item => item.dataset.status === 'active' &&
+        (item.dataset.attention === 'true' || item.dataset.recovery === 'true')).length;
+      barHeading.textContent = tab === 'news' ? 'Novedades' : tab === 'invite' ? 'Añadir cliente' : 'Clientes';
+      barSub.textContent = tab !== 'clients' || !listedClients.length ? ''
+        : plural(listedClients.length, 'cliente', 'clientes') + (review ? ' · ' + review + ' por revisar' : '');
+    }
+    barSub.hidden = !barSub.textContent;
+  }
+  let listScroll = 0;
+  clientBack.addEventListener('click', () => {
+    if (closePanels()) window.scrollTo({ top: listScroll });
+  });
+  clientOptions.addEventListener('click', () => {
+    const opened = openedClient();
+    if (opened) openClientSheet(opened.client, clientRow(opened.client.id));
+  });
+  clientNav.addEventListener('click', event => {
+    const target = event.target.closest('button[data-view]')?.dataset.view;
+    const opened = openedClient();
+    if (!target || !opened || target === opened.view) return;
+    const { client, view } = opened;
+    const row = clientRow(client.id);
+    // Entre Rutina y Editar se mantiene la semana que estabas viendo.
+    if (target === 'log') openLog(client, row);
+    else if (target === 'plan') openPlan(client, row, view === 'editor' ? routineLocationValues() : undefined);
+    else openRoutine(client, row, view === 'plan' ? planEditSlot() : undefined);
+    if (openedClient()?.view === target) window.scrollTo({ top: 0 });
+  });
   // Volver a la lista: cierra lo que esté abierto (el editor pregunta si hay cambios sin guardar).
   function closePanels() {
     for (const id of openPanels()) {
@@ -2866,7 +2966,7 @@
         </div>
         <p class="pilot-goal-hint pilot-cardio-hint"></p>
       </div>
-      <button type="button" class="pilot-cardio-on" data-cardio-mode="time" hidden>⏱ Es cardio: pautar por tiempo</button>
+      <button type="button" class="pilot-cardio-on" data-cardio-mode="time" hidden>Es cardio: pautar por tiempo</button>
       <div class="pilot-goal">
         <div class="pilot-goal-bar">
           <p class="pilot-goal-title">Objetivo de cada serie</p>
@@ -3592,7 +3692,7 @@
     if (reps.length && !timed && (!same(reps) || !same(efforts))) facts.push('Objetivo distinto en cada serie');
     if (!facts.length && !exercise.note) return null;
     const box = previewNode('section', 'coach-brief');
-    box.append(previewNode('p', 'coach-brief-title', 'Indicaciones del coach'));
+    box.append(previewNode('p', 'coach-brief-title', 'Indicaciones de Renzo'));
     if (facts.length) {
       const list = previewNode('ul', 'coach-brief-facts');
       list.append(...facts.map(fact => previewNode('li', '', fact)));
@@ -3628,7 +3728,7 @@
     row.append(head, table);
     if (set.note) {
       const note = previewNode('p', 'lg-set-note');
-      note.append(previewNode('span', '', 'Nota del coach'), document.createTextNode(set.note));
+      note.append(previewNode('span', '', 'Nota de Renzo'), document.createTextNode(set.note));
       row.append(note);
     }
     return row;
@@ -3654,8 +3754,8 @@
       if (brief) card.append(brief);
       if (isTimed(exercise)) {
         card.append(previewNode('p', 'pilot-preview-cardio', cardio.kind(exercise.name, exercise.tipo || groupOf(exercise.name)).pace
-          ? '⏱ Anota minutos, intensidad y distancia. Ve sus calorías aproximadas, su ritmo y el cardio de la semana.'
-          : '⏱ Anota minutos e intensidad. Ve sus calorías aproximadas y el cardio de la semana.'));
+          ? 'Anota minutos, intensidad y distancia. Ve sus calorías aproximadas, su ritmo y el cardio de la semana.'
+          : 'Anota minutos e intensidad. Ve sus calorías aproximadas y el cardio de la semana.'));
         nodes.push(card);
         return;
       }
@@ -3847,8 +3947,8 @@
       routineClient.unlocked = result.months;
       unlockStatus.textContent = 'Listo: el cliente ve hasta el Mes ' + result.months + '.';
       loadRoutineLog();
-      const label = clientList.querySelector('.pilot-client-unlock[data-client="' + CSS.escape(routineClient.id) + '"]');
-      if (label) label.textContent = unlockedText(result.months);
+      const listed = listedClients.find(client => client.id === routineClient.id);
+      if (listed) listed.unlocked = result.months;
     } catch (error) {
       unlockSelect.value = String(clientUnlocked());
       if (isSessionChange(error)) lockAndReload();
@@ -4121,7 +4221,8 @@
     const now = clientActivity.get(client.id)?.summary?.currentWeek;
     if (!slot && now) {
       const place = planPlace(now);
-      slot = { mode: 'gimnasio', quarter: place.quarter, month: place.month, week: place.week };
+      // Se abre en el primer día sin registrar: los que ya hizo no se pueden cambiar.
+      slot = { mode: 'gimnasio', quarter: place.quarter, month: place.month, week: place.week, day: clientActivity.get(client.id).summary.nextDay };
     }
     if (slot) {
       for (const name of ['mode', 'quarter', 'month', 'week']) routineSlot.elements[name].value = slot[name];
@@ -4177,7 +4278,6 @@
   const weeklyRetry = document.getElementById('pilot-weekly-retry');
   const weeklyAssign = document.getElementById('pilot-weekly-assign');
   const weeklyDateFormat = new Intl.DateTimeFormat('es-CL', { day: 'numeric', month: 'long', timeZone: 'UTC' });
-  const weeklyDayFormat = new Intl.DateTimeFormat('es-CL', { weekday: 'long', timeZone: 'UTC' });
   let weeklyClient;
   let weeklyTrigger;
   let weeklyTicket = 0;
@@ -4200,10 +4300,11 @@
     weeklyAssign.hidden = ['ready', 'preview'].includes(data.status);
     weeklyApprove.hidden = data.approved || !['ready', 'preview'].includes(data.status) ||
       !data.days.some(day => day.exercises.length);
+    const bothModes = new Set(data.days.map(day => day.mode)).size > 1;
     weeklyDays.replaceChildren(...data.days.map(day => {
       const card = logNode('section', 'pilot-weekly-day');
-      const label = weeklyDayFormat.format(new Date(day.date + 'T00:00:00Z')) + ' · ' +
-        (day.mode === 'casa' ? 'Casa' : 'Gimnasio') + (day.title ? ' · ' + day.title : '');
+      // Sin días de la semana fijos: Día 1, 2, 3… El modo solo se nombra si el cliente usa los dos.
+      const label = 'Día ' + day.day + (day.title ? ' · ' + day.title : '') + (bothModes ? day.mode === 'casa' ? ' · Casa' : ' · Gimnasio' : '');
       const heading = logNode('h3', '', label);
       card.append(heading);
       if (day.locked) card.append(logNode('p', 'pilot-weekly-set', 'Mes bloqueado para el cliente'));
@@ -4216,7 +4317,7 @@
           set.rpe && exercise.coachEffort.toUpperCase() + ' ' + set.rpe, set.coachType,
         ].filter(Boolean).join(' · '));
         const unique = new Set(targets);
-        const text = unique.size === 1 ? exercise.series.length + ' × ' + targets[0] : targets.map(
+        const text = targets.length === 1 && / min\b/.test(targets[0]) ? targets[0] : unique.size === 1 ? exercise.series.length + ' × ' + targets[0] : targets.map(
           (target, index) => (index + 1) + '. ' + (target || 'Sin meta'),
         ).join('  /  ');
         if (text) item.append(logNode('span', 'pilot-weekly-set', text));
@@ -4417,7 +4518,7 @@
         since === null ? (summary.logged ? 'Sin fecha' : 'Ninguno') : since <= 0 ? 'Hoy' : since === 1 ? 'Ayer' : 'Hace ' + since + ' días',
         summary.lastDate ? longDate(summary.lastDate) : ''),
       statTile('Esta semana', week.planned ? week.done + ' de ' + week.planned : '—',
-        week.planned ? 'entrenamientos completos' : 'Sin rutina esta semana'),
+        week.planned ? 'completos' : 'Sin rutina esta semana'),
       statTile('Hasta hoy', due.planned ? due.done + ' de ' + due.planned : '—', dueDetail),
     );
     logSummary.hidden = false;
@@ -4684,7 +4785,7 @@
     else if (week.count.due && !week.count.done) count.dataset.level = 'alert';
     summary.append(title, chips, count);
     const cardioTotal = Math.round(week.sessions.reduce((total, session) => total + cardioMinutes(session), 0));
-    if (cardioTotal) summary.append(logNode('span', 'pilot-hist-feel', '⏱ Cardio ' + cardioTotal + ' min'));
+    if (cardioTotal) summary.append(logNode('span', 'pilot-hist-feel', 'Cardio ' + cardioTotal + ' min'));
     if (week.checkin) {
       const feel = logNode('span', 'pilot-hist-feel', week.checkin.score === null ? 'Encuesta: comentario'
         : 'Se siente ' + checkinWord(week.checkin.score).toLowerCase() + ' · ' + scoreText(week.checkin.score) + '/5');
@@ -4988,7 +5089,7 @@
 
   // «3 × 8–10 · RPE 8 · 80 kg · Descanso 2 min»
   function prescription(exercise) {
-    if (isTimed(exercise)) return '⏱ ' + cardioGoal(exercise);
+    if (isTimed(exercise)) return cardioGoal(exercise);
     const parts = [exercise.sets + ' × ' + (exercise.series ? 'por serie' : repsText(exercise.reps || '—'))];
     if (!exercise.series && exercise.rpe) parts.push(exercise.effort.toUpperCase() + ' ' + exercise.rpe.replace('.', ','));
     if (!exercise.series && exercise.weight) parts.push(exercise.weight.replace('.', ',') + ' kg');
@@ -5015,7 +5116,7 @@
     const done = Math.round((plan.log?.sessions || []).filter(session => session.mode === slot.mode && session.month === month && session.week === Number(slot.week))
       .reduce((total, session) => total + cardioMinutes(session), 0));
     line.hidden = !timed.length && !done;
-    line.textContent = '⏱ Cardio de la semana: ' + [timed.length ? Math.max(1, Math.round(timed.reduce((a, b) => a + b, 0))) + ' min pautados en ' + plural(timed.length, 'día', 'días') : 'sin pauta',
+    line.textContent = 'Cardio de la semana: ' + [timed.length ? Math.max(1, Math.round(timed.reduce((a, b) => a + b, 0))) + ' min pautados en ' + plural(timed.length, 'día', 'días') : 'sin pauta',
       done ? 'lleva ' + done + ' min hechos' : plan.log ? 'aún sin registrar' : ''].filter(Boolean).join(' · ');
   }
 
@@ -5072,14 +5173,14 @@
       adjust.className = 'pilot-plan-adjust';
       adjust.dataset.day = String(day.day);
       adjust.dataset.index = String(index);
-      adjust.textContent = '✎ Ajustar';
+      adjust.textContent = 'Ajustar';
       adjust.setAttribute('aria-label', 'Ajustar ' + exercise.name + ' del Día ' + day.day);
       const swap = document.createElement('button');
       swap.type = 'button';
       swap.className = 'pilot-plan-swap';
       swap.dataset.day = String(day.day);
       swap.dataset.index = String(index);
-      swap.textContent = '⇄ Cambiar';
+      swap.textContent = 'Cambiar';
       swap.setAttribute('aria-label', 'Cambiar ' + exercise.name + ' del Día ' + day.day);
       tools.append(adjust, swap);
       item.append(tools);
@@ -5274,15 +5375,19 @@
     planSection.hidden = true;
     (plan.trigger?.isConnected ? plan.trigger : coachInvite.querySelector('input')).focus();
   });
-  document.getElementById('pilot-plan-edit').addEventListener('click', event => {
-    const first = plan.data?.days.find(day => day.exercises.length && day.editable)?.day ||
-      (plan.client.schedule || [1]).findIndex(Boolean) + 1 || 1;
-    planSection.hidden = true;
-    openRoutine(plan.client, event.currentTarget, planSlot(first));
+  document.getElementById('pilot-plan-edit').addEventListener('click', () => {
+    openRoutine(plan.client, plan.trigger, planEditSlot());
   });
+  function planEditSlot() {
+    // Si la semana aún está cargando, sirve el día pendiente que ya se conoce de la semana en curso.
+    const { currentWeek, nextDay } = clientActivity.get(plan.client.id)?.summary || {};
+    const pending = !plan.data && currentWeek === (Number(planQuarter.value) - 1) * 12 + plan.week ? nextDay : null;
+    return planSlot(plan.data?.days.find(day => day.exercises.length && day.editable)?.day || pending ||
+      (plan.client.schedule || [1]).findIndex(Boolean) + 1 || 1);
+  }
   document.getElementById('pilot-routine-week').addEventListener('click', event => {
     if (!routineClient) return;
-    openPlan(routineClient, event.currentTarget, routineLocationValues());
+    openPlan(routineClient, routineTrigger, routineLocationValues());
   });
 
   planDays.addEventListener('click', event => {
@@ -5500,7 +5605,7 @@
       body.append(...quickCardio(draft));
     } else {
       if (isCardio(draft)) {
-        const byTime = quickButton('⏱ Es cardio: pautar por tiempo', 'pilot-quick-swap');
+        const byTime = quickButton('Es cardio: pautar por tiempo', 'pilot-quick-swap');
         byTime.addEventListener('click', () => openQuick(day, index, trigger, cardio.adapt(draft, draft.name, groupOf(draft.name))));
         body.append(byTime);
       }
@@ -5547,8 +5652,12 @@
       body.append(weightRow);
     }
     const restField = quickNode('div', 'pilot-quick-field');
+    // Un descanso fuera de la lista (1:30, por ejemplo) también se ve, en su lugar.
+    const restNow = String(draft.rest || '');
+    const restOptions = quickRest.some(([value]) => value === restNow) ? quickRest
+      : [...quickRest, [restNow, restText(Number(restNow))]].sort((a, b) => Number(a[0]) - Number(b[0]));
     restField.append(quickNode('span', 'pilot-quick-label', 'Descanso'),
-      chipRow(quickRest, value => value === String(draft.rest || ''), value => { draft.rest = value; }, 'Descanso'));
+      chipRow(restOptions, value => value === String(draft.rest || ''), value => { draft.rest = value; }, 'Descanso'));
     const noteField = quickNode('div', 'pilot-quick-field');
     const noteLabel = quickNode('label', 'pilot-quick-label', 'Nota para el cliente');
     const note = quickNode('textarea', 'pilot-quick-input');
@@ -6146,7 +6255,7 @@
       open.type = 'button';
       open.dataset.client = event.clientId;
       const [title, detail] = newsText(event);
-      open.append(logNode('strong', 'pilot-news-title', title), logNode('span', 'pilot-news-detail', detail),
+      open.append(clientAvatar({ username: event.name, email: '' }), logNode('strong', 'pilot-news-title', title), logNode('span', 'pilot-news-detail', detail),
         logNode('span', 'pilot-news-time', newsTime(event.at)));
       item.append(open);
       return item;

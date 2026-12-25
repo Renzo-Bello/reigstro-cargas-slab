@@ -58,10 +58,10 @@
 .vp-play .vp-i-pause, .is-playing .vp-play .vp-i-play { display: none; }
 .is-playing .vp-play .vp-i-pause { display: block; }
 #tecnicaPlayer .vp-speed { width: 52px; font-variant-numeric: tabular-nums; }
-#tecnicaPlayer .vp-speed.is-on { border-radius: 999px; background: var(--gold); color: #17140e; }
+#tecnicaPlayer .vp-speed.is-on { border-radius: 999px; background: var(--gold); color:var(--on-gold); }
 .vp-sound .vp-i-off, .vp-sound.is-off .vp-i-on { display: none; }
 .vp-sound.is-off .vp-i-off { display: block; }
-#tecnicaPlayer .vp-sound.is-off { border-radius: 999px; background: var(--gold); color: #17140e; }
+#tecnicaPlayer .vp-sound.is-off { border-radius: 999px; background: var(--gold); color:var(--on-gold); }
 #tecnicaPlayer .vp-cc[aria-pressed="true"] { color: var(--gold); }
 
 /* Con video horizontal sobra pantalla: las claves del ejercicio quedan debajo. */

@@ -113,7 +113,7 @@
     {id: 'corporal', label: 'Peso corporal'}
   ];
   var EMPTY_TEXT = {
-    rutina: 'Tu entrenador todavía no te asigna ejercicios en este plan.',
+    rutina: 'Renzo todavía no te asigna ejercicios en este plan.',
     casa: 'No hay ejercicios para casa con esta búsqueda.'
   };
 

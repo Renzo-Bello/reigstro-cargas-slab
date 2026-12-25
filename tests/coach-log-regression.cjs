@@ -104,6 +104,8 @@ test('the coach file sums up the last training, this week and the days due so fa
     due: { done: 2, partial: 2, planned: 5 },
     // Rutina hasta la semana 2 del plan, que es la semana en curso; ninguna sesión pendiente seguida.
     assignedUntil: 2, lockedReady: false, currentWeek: 2, missedStreak: 0, checkin: null,
+    // El Día 1 está hecho y el 2 a medias: el editor se abre en el 3.
+    nextDay: 3,
   });
 });
 

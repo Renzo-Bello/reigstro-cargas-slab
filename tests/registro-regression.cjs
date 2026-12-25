@@ -527,7 +527,7 @@ test('a set row shows its number and type, the last time, kg, reps, effort and c
     document: {createElement: () => Object.assign(element(), {focus() {}})}, getPrevSeriesData: () => [{peso: '100', reps: '6'}],
     SET_TYPE_SHORT: {'Top set': 'TOP', 'Back off': 'BACK', 'Calentamiento': 'CAL'},
     scheduleSave() {}, rebuildSeriesRows() {}, refreshSetHints() {}, showToast() {}, syncAutoDone() {},
-    updateSessionJourney() {}, offerWorkoutNotice() {}, dayComplete: () => false, startRestTimer() {}, calcOrm1RM: () => 0,
+    updateSessionJourney() {}, offerWorkoutNotice() {}, noteTrained() {}, dayComplete: () => false, startRestTimer() {}, calcOrm1RM: () => 0,
     STATE: {month: 1, week: 1, day: 1}, confirm: () => false, navigator: {}, openSetOptions: null });
   vm.runInContext(section('  function workSetsDone(', '  // Migración:'), c);
   vm.runInContext(section('      function buildSerieRow(', '      function rebuildSeriesRows('), c);
@@ -536,7 +536,7 @@ test('a set row shows its number and type, the last time, kg, reps, effort and c
   const [aim, line, extra] = row.children;
   // Encima de lo que anota el cliente, el objetivo del coach: el RIR 1 se ve como RPE 9.
   assert.equal(aim.className, 'lg-row lg-aim');
-  assert.deepEqual(aim.children.map(n => n.textContent), ['Objetivo del coach: 6 reps, RPE 9', 'Objetivo', '—', '6', '9']);
+  assert.deepEqual(aim.children.map(n => n.textContent), ['Objetivo de Renzo: 6 reps, RPE 9', 'Objetivo', '—', '6', '9']);
   const [num, prev, weight, reps, effort, check] = line.children;
   assert.equal(num.className, 'lg-num is-top');
   assert.deepEqual(num.children.map(n => n.textContent), ['1', 'TOP']);
@@ -555,7 +555,7 @@ test('a set row shows its number and type, the last time, kg, reps, effort and c
   assert.equal(extra.children[0].textContent, 'Top set');
   const backOff = c.buildSerieRow({assigned: true, coachType: 'Back off', targetReps: '10/lado', targetPeso: '42.5', rpe: '2'}, 1);
   const [backAim, backRow] = backOff.children;
-  assert.equal(backAim.children[0].textContent, 'Objetivo del coach: 42,5 kg, 10 reps por lado, RPE 8');
+  assert.equal(backAim.children[0].textContent, 'Objetivo de Renzo: 42,5 kg, 10 reps por lado, RPE 8');
   assert.deepEqual(backAim.children.slice(2).map(n => n.textContent), ['42,5', '10', '8']);
   assert.equal(backAim.children[3].children[0].textContent, '/lado');
   const backLine = backRow.children;
